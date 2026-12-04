@@ -286,7 +286,7 @@ namespace ApeRadar
             var rowStyle = new Style(typeof(DataGridRow));
             rowStyle.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new Binding(nameof(HistoryPlayer.RowBrush))));
             var grid = new DataGrid { RowStyle = rowStyle, RowHeight = 30, ColumnHeaderHeight = 30 };
-            grid.MouseDoubleClick += Roster_DoubleClick;
+            grid.PreviewMouseLeftButtonDown += Roster_DoubleClick;
             grid.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             grid.Columns.Add(new DataGridTemplateColumn {
                 Header = T(Headers[0]), CellTemplate = (DataTemplate)FindResource("HistoryPlayerName"),

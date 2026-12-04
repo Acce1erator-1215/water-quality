@@ -95,6 +95,23 @@ internal static class Program
             new[] { HistoryRow.FromPlayer(a).Cells() }, Array.Empty<string[]>() }))[0][0])
             is { AccountId: "2012345678", AccountServer: "ASIA" }, "Keep player identity in history");
 
+        var release = JObject.Parse("""
+            {"tag_name":"v2.2.1","assets":[{"name":"water-quality-windows-x64-lite.zip","size":1024,
+             "digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+             "browser_download_url":"https://github.com/Acce1erator-1215/water-quality/releases/download/v2.2.1/water-quality-windows-x64-lite.zip"}]}
+            """);
+        Check(ApplicationUpdate.Select(release, new Version(2, 2, 0), lite: true)?.Version == new Version(2, 2, 1),
+            "Select the latest verified package for the installed edition");
+        Check(ApplicationUpdate.Select(release, new Version(2, 2, 1), lite: true) == null, "Do not reinstall the same version");
+        string installation = Directory.CreateDirectory(Path.Combine(root, "installed")).FullName;
+        string payload = Directory.CreateDirectory(Path.Combine(root, "payload")).FullName;
+        File.WriteAllText(Path.Combine(installation, "README.txt"), "old");
+        File.WriteAllText(Path.Combine(installation, "placement.config"), "user");
+        File.WriteAllText(Path.Combine(payload, "README.txt"), "new");
+        ApplicationUpdate.InstallFiles(payload, installation, Path.Combine(root, "backup"));
+        Check(File.ReadAllText(Path.Combine(installation, "README.txt")) == "new" &&
+            File.ReadAllText(Path.Combine(installation, "placement.config")) == "user", "Preserve user files when updating");
+
         var fake = new ReplayStatsClient((url, _) =>
         {
             if (url.Contains("search/"))

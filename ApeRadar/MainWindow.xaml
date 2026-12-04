@@ -504,7 +504,7 @@
                 <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="6,0" FontSize="11" TextTrimming="CharacterEllipsis"/>
                         </Grid>
                     </Grid>
-                    <DataGrid Grid.Row="1" x:Name="DataGridAlliesList" ItemsSource="{Binding Allies}" RowStyle="{StaticResource DataGridPlayerListRowStyle}" CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="14" CanUserResizeColumns="True" ColumnHeaderHeight="30" RowHeight="44" SizeChanged="Roster_SizeChanged" MouseDoubleClick="Roster_DoubleClick"/>
+                    <DataGrid Grid.Row="1" x:Name="DataGridAlliesList" ItemsSource="{Binding Allies}" RowStyle="{StaticResource DataGridPlayerListRowStyle}" CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="14" CanUserResizeColumns="True" ColumnHeaderHeight="30" RowHeight="44" SizeChanged="Roster_SizeChanged" PreviewMouseLeftButtonDown="Roster_DoubleClick"/>
                     <Border Grid.Row="2" Padding="9,0" Background="{DynamicResource Canvas}">
                         <Border.ToolTip><TextBlock><Run Text="{DynamicResource TeamWeighted}"/> <Run Text="{Binding AllyAvgWeightedWinrate, Mode=OneWay, StringFormat=P1}"/>　<Run Text="{DynamicResource TeamBattles}"/> <Run Text="{Binding AllyAvgBattleCount, Mode=OneWay, StringFormat=F0}"/></TextBlock></Border.ToolTip>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,1,0,0">
@@ -518,7 +518,7 @@
                     <Grid Background="{DynamicResource TeamStripe}">
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold" Text="{DynamicResource LabelEnemies}"/>
                     </Grid>
-                    <DataGrid Grid.Row="1" x:Name="DataGridEnemiesList" ItemsSource="{Binding Enemies}" RowStyle="{StaticResource DataGridPlayerListRowStyle}" CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="14" CanUserResizeColumns="True" ColumnHeaderHeight="30" RowHeight="44" SizeChanged="Roster_SizeChanged" MouseDoubleClick="Roster_DoubleClick"/>
+                    <DataGrid Grid.Row="1" x:Name="DataGridEnemiesList" ItemsSource="{Binding Enemies}" RowStyle="{StaticResource DataGridPlayerListRowStyle}" CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="14" CanUserResizeColumns="True" ColumnHeaderHeight="30" RowHeight="44" SizeChanged="Roster_SizeChanged" PreviewMouseLeftButtonDown="Roster_DoubleClick"/>
                     <Border Grid.Row="2" Padding="9,0" Background="{DynamicResource Canvas}">
                         <Border.ToolTip><TextBlock><Run Text="{DynamicResource TeamWeighted}"/> <Run Text="{Binding EnemyAvgWeightedWinrate, Mode=OneWay, StringFormat=P1}"/>　<Run Text="{DynamicResource TeamBattles}"/> <Run Text="{Binding EnemyAvgBattleCount, Mode=OneWay, StringFormat=F0}"/></TextBlock></Border.ToolTip>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,1,0,0">

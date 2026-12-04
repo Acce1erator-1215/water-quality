@@ -201,7 +201,7 @@ namespace ApeRadar
             }
 
             LogUtils.WriteDebug("Debug Mode");
-            LogUtils.WriteInfo($"SoftwareVersion: {Properties.Settings.Default.SoftwareVersion}");
+            LogUtils.WriteInfo($"SoftwareVersion: {ApplicationUpdate.Current}");
             LogUtils.WriteInfo($"SoftwareDate: {Properties.Settings.Default.SoftwareDate}");
 
             LogUtils.WriteInfo($"OS Version: {Environment.OSVersion.VersionString}");
@@ -446,7 +446,9 @@ namespace ApeRadar
             var settings = Properties.Settings.Default;
             bool wasShowingDevastatingStrikes = settings.ShowDevastatingStrikes;
             string previousLanguage = settings.Language;
+            bool wasUpdatingAutomatically = settings.AutomaticUpdates;
             if (configWindow.ShowDialog() != true) return;
+            if (!wasUpdatingAutomatically && settings.AutomaticUpdates) _ = CheckForUpdate();
             if (previousLanguage != settings.Language)
                 SwitchLanguage(LanguageExt.GetLanguageByName(settings.Language));
             ApplyAppearance();
@@ -497,9 +499,8 @@ namespace ApeRadar
 
         private async void Roster_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (e.ChangedButton != System.Windows.Input.MouseButton.Left ||
-                e.OriginalSource is not DependencyObject origin || sender is not DataGrid grid ||
-                ItemsControl.ContainerFromElement(grid, origin) is not DataGridRow row)
+            if (e.ClickCount != 2 || e.ChangedButton != System.Windows.Input.MouseButton.Left ||
+                sender is not DataGrid grid || FindPlayerRow(e.OriginalSource as DependencyObject, grid) is not DataGridRow row)
                 return;
 
             var owner = Window.GetWindow(grid) ?? this;
@@ -508,6 +509,22 @@ namespace ApeRadar
                 await OpenWoWsNumbers(owner, player.Name, player.ID, player.Server);
             else if (row.Item is HistoryPlayer history)
                 await OpenWoWsNumbers(owner, history.PlayerName, history.AccountId, history.AccountServer);
+        }
+
+        private static DataGridRow? FindPlayerRow(DependencyObject? source, DataGrid grid)
+        {
+            while (source != null && !ReferenceEquals(source, grid))
+            {
+                if (source is DataGridRow row && ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(row), grid))
+                    return row;
+                source = source switch
+                {
+                    Visual or System.Windows.Media.Media3D.Visual3D => VisualTreeHelper.GetParent(source),
+                    FrameworkContentElement content => content.Parent,
+                    _ => LogicalTreeHelper.GetParent(source),
+                };
+            }
+            return null;
         }
 
         private async void ContextMenuCheckOnWoWSNumbers_Click(object sender, RoutedEventArgs e)

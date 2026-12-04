@@ -15,6 +15,7 @@ namespace ApeRadar
         private void StartUpdateChecks()
         {
             string[] args = Environment.GetCommandLineArgs();
+            _ = Task.Run(ApplicationUpdate.PruneOldStages);
             if (args.Contains(ApplicationUpdate.InstalledArgument, StringComparer.Ordinal))
                 _ = NotifyUpdate(T("UpdateInstalled"), ApplicationUpdate.Current);
             else if (args.Contains(ApplicationUpdate.FailedArgument, StringComparer.Ordinal))

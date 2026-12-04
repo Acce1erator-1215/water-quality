@@ -262,6 +262,26 @@ namespace ApeRadar.Utils
             using var process = Process.Start(launch) ?? throw new InvalidOperationException("Could not restart the application.");
         }
 
+        public static void PruneOldStages()
+        {
+            try
+            {
+                var root = new DirectoryInfo(Updates);
+                if (!root.Exists || root.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+                foreach (var stage in root.EnumerateDirectories())
+                {
+                    if (!Guid.TryParseExact(stage.Name, "N", out _) || stage.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                        stage.CreationTimeUtc >= DateTime.UtcNow.AddDays(-2))
+                        continue;
+                    try { stage.Delete(recursive: true); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    { LogUtils.WriteError("Remove old update staging", ex); }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { LogUtils.WriteError("Find old update staging", ex); }
+        }
+
         public static bool Recoverable(Exception ex) => ex is IOException or UnauthorizedAccessException or HttpRequestException or
             OperationCanceledException or JsonException or Newtonsoft.Json.JsonException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception;
     }
