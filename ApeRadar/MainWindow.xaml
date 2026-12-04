@@ -1,0 +1,592 @@
+<Window x:Class="ApeRadar.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ApeRadar"
+        xmlns:utils="clr-namespace:ApeRadar.Utils"
+        xmlns:cvt="clr-namespace:ApeRadar.Utils.Converters"
+        xmlns:model="clr-namespace:ApeRadar.Models"
+        xmlns:p="clr-namespace:ApeRadar.Properties"
+        xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+        mc:Ignorable="d"
+        Icon="/Resources/Image/water-quality.ico" MinWidth="760" MinHeight="470" Width="1400" Height="820" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource InterfaceFont}" Title="{DynamicResource WindowTitleApeRadar}" ResizeMode="CanResize" AllowDrop="True" Drop="Window_Drop" WindowStartupLocation="CenterScreen" WindowState="Maximized" UseLayoutRounding="True" FontSize="13" TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <Style x:Key="Divider" TargetType="GridSplitter">
+            <Setter Property="Background" Value="{DynamicResource Edge}"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Muted}"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <cvt:RosterMetricConverter x:Key="RosterMetric"/>
+        <DropShadowEffect x:Key="StatShadow" Color="#2A2A2A" Direction="310" ShadowDepth=".7" BlurRadius="1" Opacity=".65"/>
+        <cvt:ShipTierConverter x:Key="CvtShipTier"/>
+        <cvt:BattleDataAvailabilityConverter x:Key="CvtBattleData"/>
+        <cvt:TagDataConverter x:Key="CvtTagData"/>
+        <cvt:TagBackgroundColorConverter x:Key="CvtBackgroundColor"/>
+        <cvt:ClanColorConverter x:Key="CvtClanColor"/>
+        <cvt:DataGridColumnVisibilityConverter x:Key="CvtDataGridColumnVisibility"/>
+        <cvt:DataGridColumnFadedColorConverter x:Key="CvtDataGridColumnFadedColor"/>
+        <cvt:LabelGamePathIsSetContentConverter x:Key="CvtGamePathIsSetText"/>
+        <cvt:LabelGamePathIsSetColorConverter x:Key="CvtGamePathIsSetColor"/>
+        <cvt:ContextMenuItemCopyPlayerStatisticsIsEnabledConverter x:Key="CvtContextMenuItemCopyPlayerStatisticsIsEnabled"/>
+        <cvt:ContextMenuItemCheckOnWoWSOfficialSiteIsEnabledConverter x:Key="CvtContextMenuItemCheckOnWoWSOfficialSiteIsEnabled"/>
+        <cvt:ContextMenuItemCheckOnWoWSNumbersIsEnabledConverter x:Key="CvtContextMenuItemCheckOnWoWSNumbersIsEnabled"/>
+        <cvt:PlayerNamesVisibilityConverter x:Key="CvtPlayerNamesVisibility"/>
+        <cvt:NotificationMessageColorConverter x:Key="CvtNotificationMessageColor"/>
+        
+        <ToolTip x:Key="ToolTipStatisticsLegend">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" Width="90" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridToolTipAccount}" HorizontalAlignment="Center" FontSize="15" Margin="5"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipBattles}" HorizontalAlignment="Center" FontSize="15" Margin="5,5,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipWinrate}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipAvgExp}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,5" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Vertical" Width="90" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridToolTipWeighted}" HorizontalAlignment="Center" FontSize="15" Margin="5"/>
+                        <TextBlock Text="" HorizontalAlignment="Center" FontSize="15" Margin="5,5,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipWinrate}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,5"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" Width="90" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridToolTipShip}" HorizontalAlignment="Center" FontSize="15" Margin="5"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipBattles}" HorizontalAlignment="Center" FontSize="15" Margin="5,5,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipWinrate}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipAvgExp}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipAvgDmg}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,5" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgDmgVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </ToolTip>
+        <Style x:Key="DataGridStatisticsColumnHeaderStyle" TargetType="DataGridColumnHeader">
+            <Setter Property="ToolTip" Value="{StaticResource ToolTipStatisticsLegend}"/>
+        </Style>
+
+        <ToolTip x:Key="ToolTipStatisticsLegendMirrored">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" Width="90" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridToolTipShip}" HorizontalAlignment="Center" FontSize="15" Margin="5"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipBattles}" HorizontalAlignment="Center" FontSize="15" Margin="5,5,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipWinrate}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipAvgExp}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipAvgDmg}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,5" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgDmgVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Vertical" Width="90" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridToolTipWeighted}" HorizontalAlignment="Center" FontSize="15" Margin="5"/>
+                        <TextBlock Text="" HorizontalAlignment="Center" FontSize="15" Margin="5,5,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipWinrate}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,5"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" Width="90" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridToolTipAccount}" HorizontalAlignment="Center" FontSize="15" Margin="5"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipBattles}" HorizontalAlignment="Center" FontSize="15" Margin="5,5,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipWinrate}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,0"/>
+                        <TextBlock Text="{DynamicResource DataGridToolTipAvgExp}" HorizontalAlignment="Center" FontSize="15" Margin="5,0,5,5" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </ToolTip>
+        <Style x:Key="DataGridStatisticsColumnHeaderMirroredStyle" TargetType="DataGridColumnHeader">
+            <Setter Property="ToolTip" Value="{StaticResource ToolTipStatisticsLegendMirrored}"/>
+        </Style>
+
+        <DataTemplate x:Key="DevastatingStrikeBadge">
+            <TextBlock FontFamily="{DynamicResource StatisticsFont}" FontSize="13" FontWeight="SemiBold"
+                       Margin="6,0,0,0" Foreground="{DynamicResource CurrentKarmaInk}"
+                       ToolTip="{DynamicResource DevastatingStrikesTotal}"
+                       Text="{Binding DevastatingStrikeCount, StringFormat='ds({0})'}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Source={x:Static p:Settings.Default}, Path=ShowDevastatingStrikes}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding DevastatingStrikeCount}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DataTemplate>
+        <DataTemplate x:Key="NameHeaderTemplate">
+            <TextBlock Text="{DynamicResource DataGridHeaderPlayer}" FontSize="15"/>
+        </DataTemplate>
+        <DataTemplate x:Key="NameTemplate">
+            <StackPanel Orientation="Vertical" VerticalAlignment="Center" >
+                <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,-5,0,0">
+                    <Run Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}" Foreground="{Binding ClanColor, Converter={StaticResource CvtClanColor}}"/> <Run Text="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}"/> <Run BaselineAlignment="Superscript" FontSize="12" Text="{Binding Karma, Converter={StaticResource CvtBattleData}}"/><InlineUIContainer BaselineAlignment="Center"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource DevastatingStrikeBadge}"/></InlineUIContainer>
+                </TextBlock>
+                <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,0,0,-5">
+                    <Run Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/> <Run Text="{Binding ShipName}"/>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="StatisticsHeaderTemplate">
+            <Grid Margin="-4,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridHeaderStatisticsAccount}" HorizontalAlignment="Center" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridHeaderStatisticsWeighted}" HorizontalAlignment="Center" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridHeaderStatisticsShip}" HorizontalAlignment="Center" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="StatisticsTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{Binding Battles, Converter={StaticResource CvtBattleData}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding AccountWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p2}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding AvgExpPerBattle, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=AccountAvgExpVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding WeightedWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p2}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{Binding ShipBattles, Converter={StaticResource CvtBattleData}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding ShipWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p2}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding ShipAvgExpPerBattle, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgExpVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                        <TextBlock Text="{Binding ShipAvgDmgPerBattle, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgDmgVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgDmgVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="TagHeaderTemplate">
+            <StackPanel Orientation="Vertical" Width="60" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=TagVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}" HorizontalAlignment="Center">
+                <TextBlock Text="{DynamicResource DataGridHeaderTag}" HorizontalAlignment="Center" FontSize="15"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="TagTemplate">
+            <StackPanel Orientation="Vertical" Width="60" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=TagVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}">
+                    <TextBlock.Text>
+                        <MultiBinding Converter="{StaticResource CvtTagData}">
+                            <Binding Path="AccountWinrate"/>
+                            <Binding Path="WeightedWinrate"/>
+                            <Binding Path="Battles"/>
+                            <Binding Path="IsHidden"/>
+                        </MultiBinding>
+                    </TextBlock.Text>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="NameTemplateMirrored">
+            <StackPanel Orientation="Vertical" VerticalAlignment="Center">
+                <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,-5,0,0" HorizontalAlignment="Right">
+                    <Run Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}" Foreground="{Binding ClanColor, Converter={StaticResource CvtClanColor}}"/> <Run Text="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}"/> <Run BaselineAlignment="Superscript" FontSize="12" Text="{Binding Karma, Converter={StaticResource CvtBattleData}}"/><InlineUIContainer BaselineAlignment="Center"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource DevastatingStrikeBadge}"/></InlineUIContainer>
+                </TextBlock>
+                <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,0,0,-5" HorizontalAlignment="Right">
+                    <Run Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/> <Run Text="{Binding ShipName}"/>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="StatisticsHeaderTemplateMirrored">
+            <Grid Margin="-4,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridHeaderStatisticsShip}" HorizontalAlignment="Center" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridHeaderStatisticsWeighted}" HorizontalAlignment="Center" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{DynamicResource DataGridHeaderStatisticsAccount}" HorizontalAlignment="Center" FontSize="15"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="StatisticsTemplateMirrored">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Row="0" Grid.Column="0">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{Binding ShipBattles, Converter={StaticResource CvtBattleData}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding ShipWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p2}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding ShipAvgExpPerBattle, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgExpVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                        <TextBlock Text="{Binding ShipAvgDmgPerBattle, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgDmgVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=ShipAvgDmgVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="1">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding WeightedWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p2}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=WeightedWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Grid.Row="0" Grid.Column="2">
+                    <StackPanel Orientation="Vertical" Width="80" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}">
+                        <TextBlock Text="{Binding Battles, Converter={StaticResource CvtBattleData}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding AccountWinrate, Converter={StaticResource CvtBattleData}, StringFormat={}{0:p2}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=AccountWinrateVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0"/>
+                        <TextBlock Text="{Binding AvgExpPerBattle, Converter={StaticResource CvtBattleData}, StringFormat={}{0:f0}}" Foreground="{Binding Source={x:Static p:Settings.Default}, Path=AccountAvgExpVisibility, Converter={StaticResource CvtDataGridColumnFadedColor}}" HorizontalAlignment="Center" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=StatisticsColumnFontSize}" Margin="5,0,5,0" Visibility="{Binding Source={x:Static p:Settings.Default}, Path=AccountAvgExpVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="TagCellStyle" TargetType="DataGridCell">
+            <Setter Property="Visibility" Value="{Binding Source={x:Static p:Settings.Default}, Path=TagVisibility, Converter={StaticResource CvtDataGridColumnVisibility}}"/>
+            <Setter Property="Background">
+                <Setter.Value>
+                    <MultiBinding Converter="{StaticResource CvtBackgroundColor}">
+                        <Binding Path="AccountWinrate"/>
+                        <Binding Path="WeightedWinrate"/>
+                    </MultiBinding>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataGridTemplateColumn x:Key="AlliesNameColumn" HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" MinWidth="340" MaxWidth="340"/>
+        <DataGridTemplateColumn x:Key="AlliesStatisticsColumn" HeaderTemplate="{StaticResource StatisticsHeaderTemplate}" HeaderStyle="{StaticResource DataGridStatisticsColumnHeaderStyle}" CellTemplate="{StaticResource StatisticsTemplate}" MinWidth="0" MaxWidth="240"/>
+        <DataGridTemplateColumn x:Key="AlliesTagColumn" HeaderTemplate="{StaticResource TagHeaderTemplate}" CellTemplate="{StaticResource TagTemplate}" CellStyle="{StaticResource TagCellStyle}" MinWidth="0" MaxWidth="60"/>
+        <DataGridTemplateColumn x:Key="EnemiesNameColumn" HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplate}" MinWidth="340" MaxWidth="340"/>
+        <DataGridTemplateColumn x:Key="EnemiesStatisticsColumn" HeaderTemplate="{StaticResource StatisticsHeaderTemplate}" HeaderStyle="{StaticResource DataGridStatisticsColumnHeaderStyle}" CellTemplate="{StaticResource StatisticsTemplate}" MinWidth="0" MaxWidth="240"/>
+        <DataGridTemplateColumn x:Key="EnemiesTagColumn" HeaderTemplate="{StaticResource TagHeaderTemplate}" CellTemplate="{StaticResource TagTemplate}" CellStyle="{StaticResource TagCellStyle}" MinWidth="0" MaxWidth="60"/>
+
+        <DataGridTemplateColumn x:Key="EnemiesNameColumnMirrored" HeaderTemplate="{StaticResource NameHeaderTemplate}" CellTemplate="{StaticResource NameTemplateMirrored}" MinWidth="340" MaxWidth="340">
+            <DataGridTemplateColumn.HeaderStyle>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="HorizontalContentAlignment" Value="Right"/>
+                </Style>
+            </DataGridTemplateColumn.HeaderStyle>
+        </DataGridTemplateColumn>
+        <DataGridTemplateColumn x:Key="EnemiesStatisticsColumnMirrored" HeaderTemplate="{StaticResource StatisticsHeaderTemplateMirrored}" HeaderStyle="{StaticResource DataGridStatisticsColumnHeaderMirroredStyle}" CellTemplate="{StaticResource StatisticsTemplateMirrored}" MinWidth="0" MaxWidth="240"/>
+
+        <ContextMenu x:Key="RowMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem x:Name="ContextMenuCopyPlayerStatistics" Header="{DynamicResource ContextMenuCopyPlayerStatistics}" Click="ContextMenuCopyPlayerStatistics_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemCopyPlayerStatisticsIsEnabled}}"/>
+            <Separator/>
+            <MenuItem x:Name="ContextMenuCheckOnWoWSOfficialSite" Header="{DynamicResource ContextMenuCheckOnWoWSOfficialSite}" Click="ContextMenuCheckOnWoWSOfficialSite_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemCheckOnWoWSOfficialSiteIsEnabled}}">
+            </MenuItem>
+            <MenuItem x:Name="ContextMenuCheckOnWoWSNumbers" Header="{DynamicResource ContextMenuCheckOnWoWSNumbers}" Click="ContextMenuCheckOnWoWSNumbers_Click" IsEnabled="{Binding Path=., Converter={StaticResource CvtContextMenuItemCheckOnWoWSNumbersIsEnabled}}">
+            </MenuItem>
+        </ContextMenu>
+
+        <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow">
+            <Setter Property="Background">
+                <Setter.Value><MultiBinding Converter="{StaticResource CvtBackgroundColor}" ConverterParameter="Row">
+                    <Binding Path="AccountWinrate"/><Binding Path="WeightedWinrate"/>
+                    <Binding Source="{x:Static p:Settings.Default}" Path="DarkMode"/>
+                    <Binding Source="{x:Static p:Settings.Default}" Path="ColorStyle"/>
+                    <Binding Source="{x:Static p:Settings.Default}" Path="WinrateTypeUsed"/>
+                </MultiBinding></Setter.Value>
+            </Setter>
+            <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
+        </Style>
+
+
+
+        <DataTemplate x:Key="HistoryPlayerName">
+            <TextBlock Margin="5,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Cells[0]}">
+                <Run Text="{Binding ClanTag, Mode=OneWay}" Foreground="{Binding ClanBrush}" FontSize="14" FontWeight="SemiBold"/><Run Text="{Binding PlayerName, Mode=OneWay}"/>
+            </TextBlock>
+        </DataTemplate>
+        <Style x:Key="HistoryEntryContainer" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="{Binding OutcomeFill}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="EntrySurface" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="EntrySurface" Property="BorderBrush" Value="#99FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="EntrySurface" Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="HistoryEntry">
+            <StackPanel>
+                <TextBlock Text="{Binding VisibleDetail}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                <DockPanel Margin="0,2,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding OutcomeLabel}" FontSize="12"
+                               FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SourceLabel}" Margin="6,0,0,0" FontSize="11" Opacity=".9"/>
+                    <TextBlock Text="{Binding Stamp}" FontSize="12" Opacity=".9"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DockPanel>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="RosterName">
+            <StackPanel Margin="5,0" VerticalAlignment="Center">
+                <DockPanel LastChildFill="True">
+                    <ContentControl DockPanel.Dock="Right" Content="{Binding}"
+                                    ContentTemplate="{StaticResource DevastatingStrikeBadge}"/>
+                    <TextBlock FontSize="14" FontWeight="SemiBold" Margin="0,0,3,2" Foreground="{Binding DisplayedClanColor, Converter={StaticResource CvtClanColor}}"
+                               TextTrimming="CharacterEllipsis" Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UsesCurrentClanColor}" Value="True">
+                                        <Setter Property="ToolTip" Value="{DynamicResource CurrentClanColorLabel}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Right" FontFamily="{DynamicResource StatisticsFont}" FontSize="14"
+                               FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                               Text="{Binding DisplayedKarma, Converter={StaticResource CvtBattleData}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                                <Setter Property="ToolTip" Value="{DynamicResource KarmaLabel}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding UsesCurrentKarma}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource CurrentKarmaInk}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource CurrentKarmaLabel}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding DisplayedKarma}" Value="-1">
+                                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource HistoricalKarmaMissing}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock TextTrimming="CharacterEllipsis" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" ToolTip="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}">
+                        <Run Text="{Binding Name, Mode=OneWay, Converter={StaticResource CvtPlayerNamesVisibility}}"/>
+                    </TextBlock>
+                </DockPanel>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="RosterShip">
+            <Grid Margin="4,0" VerticalAlignment="Center" ToolTip="{Binding ShipName}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Path Width="19" Height="10" HorizontalAlignment="Left" Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource ShipMark}">
+                    <Path.Style><Style TargetType="Path">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShipType}" Value="Destroyer"><Setter Property="Data" Value="M0,0 L20,5 L0,10 Z"/></DataTrigger>
+                            <DataTrigger Binding="{Binding ShipType}" Value="AirCarrier"><Setter Property="Data" Value="M0,0 H12 V4 H0 Z M0,6 H12 V10 H0 Z M14,0 H15 L20,5 L15,10 H14 Z"/></DataTrigger>
+                            <DataTrigger Binding="{Binding ShipType}" Value="Battleship"><Setter Property="Data" Value="M0,0 H7 L2,10 H0 Z M9,0 H12 L7,10 H4 Z M14,0 H15 L20,5 L15,10 H9 Z"/></DataTrigger>
+                            <DataTrigger Binding="{Binding ShipType}" Value="Cruiser"><Setter Property="Data" Value="M0,0 H10 L5,10 H0 Z M12,0 H15 L20,5 L15,10 H7 Z"/></DataTrigger>
+                            <DataTrigger Binding="{Binding ShipType}" Value="Submarine"><Setter Property="Data" Value="M0,0 H2 V10 H0 Z M4,1.5 L20,5 L4,8.5 Z"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style></Path.Style>
+                </Path>
+                <TextBlock Grid.Column="1" TextAlignment="Center" VerticalAlignment="Center" Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/>
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ShipName}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="MainWindowGrid" ClipToBounds="True" Background="{DynamicResource Canvas}">
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="136" MinWidth="46" MaxWidth="290"/><ColumnDefinition x:Name="GripColumn" Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Image x:Name="WallpaperImage" Grid.RowSpan="2" Grid.ColumnSpan="3" Stretch="UniformToFill"
+               Visibility="Collapsed" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <Border x:Name="GlassHighlight" Grid.RowSpan="2" Grid.ColumnSpan="3" Visibility="Collapsed" IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+                    <GradientStop Color="#18D8EBF5" Offset="0"/>
+                    <GradientStop Color="#08D8EBF5" Offset="0.48"/>
+                    <GradientStop Color="#20091929" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+        <Border x:Name="WallpaperShade" Grid.RowSpan="2" Grid.ColumnSpan="3"
+                Visibility="Collapsed" IsHitTestVisible="False"/>
+        <Border x:Name="SidebarPanel" Margin="5,5,1,5" CornerRadius="10" Background="{DynamicResource Rail}"
+                BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="NavigationItems" Margin="3,9" SizeChanged="Navigation_SizeChanged"><Button x:Name="HideSidebarButton" Click="ToggleSidebar_Click" Height="32" Padding="4,0" HorizontalContentAlignment="Stretch" ToolTip="{DynamicResource HideSidebar}" AutomationProperties.Name="{DynamicResource HideSidebar}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="‹" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource HideSidebar}" VerticalAlignment="Center"/></Grid></Button>
+                <Button x:Name="TeamsNav" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Teams_Click" ToolTip="{DynamicResource Roster}" AutomationProperties.Name="{DynamicResource Roster}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE80A;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource Roster}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Button x:Name="HistoryButton" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="History_Click" ToolTip="{DynamicResource History}" AutomationProperties.Name="{DynamicResource History}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource History}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Button x:Name="AnalysisNav" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Analysis_Click" ToolTip="{DynamicResource Analysis}" AutomationProperties.Name="{DynamicResource Analysis}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource Analysis}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Border Height="1" Margin="7,7" Background="{DynamicResource Edge}"/>
+                <Button x:Name="BtnOpen" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnOpen_Click" ToolTip="{DynamicResource BtnOpen}" AutomationProperties.Name="{DynamicResource BtnOpen}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnOpen}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Button x:Name="BtnRefresh" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnRefresh_Click" ToolTip="{DynamicResource BtnRefresh}" AutomationProperties.Name="{DynamicResource BtnRefresh}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnRefresh}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Button x:Name="LayoutButton" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Layout_Click" ToolTip="{DynamicResource Layout}" AutomationProperties.Name="{DynamicResource Layout}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE8A1;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource LayoutShort}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Button x:Name="ExportButton" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Export_Click" ToolTip="{DynamicResource Export}" AutomationProperties.Name="{DynamicResource Export}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource Export}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Button x:Name="BtnScreenshot" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnScreenshot_Click" ToolTip="{DynamicResource BtnScreenshot}" AutomationProperties.Name="{DynamicResource BtnScreenshot}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnScreenshot}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
+<Border Height="1" Margin="7,7" Background="{DynamicResource Edge}"/>
+                <Button x:Name="BtnConfig" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnConfig_Click" ToolTip="{DynamicResource BtnConfig}" AutomationProperties.Name="{DynamicResource BtnConfig}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnConfig}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button><Border Height="1" Margin="7,7" Background="{DynamicResource Edge}"/>
+                <WrapPanel x:Name="ZoomBar" HorizontalAlignment="Center">
+                    <Button x:Name="ZoomOut" Tag="-1" Content="−" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomOutHint}"/>
+                    <Button x:Name="ZoomReset" Tag="0" Content="100%" Click="Zoom_Click" MinWidth="42" Height="26" Padding="1,0" ToolTip="{DynamicResource ZoomResetHint}"/>
+                    <Button x:Name="ZoomIn" Tag="1" Content="+" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomInHint}"/>
+                </WrapPanel>
+            </StackPanel></ScrollViewer>
+        </Border>
+        <GridSplitter x:Name="SidebarGrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource Divider}" ToolTip="{DynamicResource SidebarResize}"/>
+        <Grid Grid.Column="2" Margin="4,0,8,0" PreviewMouseWheel="Content_Wheel">
+            <Grid.LayoutTransform><ScaleTransform x:Name="ContentScale"/></Grid.LayoutTransform>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+            <Border x:Name="HistoryMatchBanner" CornerRadius="8" Visibility="Collapsed" Background="{DynamicResource Surface}"
+                    Padding="44,8,12,8" Margin="0,0,0,4">
+                <DockPanel>
+                    <Button x:Name="QueryCurrentKarmaButton" DockPanel.Dock="Right" Content="{DynamicResource QueryCurrentKarma}"
+                            Click="QueryCurrentKarma_Click" Margin="10,0,0,0" Padding="10,4"/>
+                    <TextBlock x:Name="HistoryMatchCaption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                </DockPanel>
+            </Border>
+            <Grid Grid.Row="1" x:Name="TeamsView">
+                <Grid.ColumnDefinitions><ColumnDefinition MinWidth="120"/><ColumnDefinition Width="6"/><ColumnDefinition MinWidth="120"/></Grid.ColumnDefinitions>
+                <GridSplitter x:Name="TeamGrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource Divider}" ToolTip="{DynamicResource TeamResize}"/>
+                <Grid x:Name="FriendlyPanel" Grid.Column="0" Margin="0,2" SizeChanged="RosterFrame_SizeChanged">
+                    <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition/><RowDefinition Height="28"/></Grid.RowDefinitions>
+                    <Grid Background="{DynamicResource TeamStripe}">
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold" Text="{DynamicResource LabelAllies}"/>
+                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="0.38*"/><ColumnDefinition Width="0.62*"/></Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="6,0" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </Grid>
+                    <DataGrid Grid.Row="1" x:Name="DataGridAlliesList" ItemsSource="{Binding Allies}" RowStyle="{StaticResource DataGridPlayerListRowStyle}" CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="14" CanUserResizeColumns="True" ColumnHeaderHeight="30" RowHeight="44" SizeChanged="Roster_SizeChanged" MouseDoubleClick="Roster_DoubleClick"/>
+                    <Border Grid.Row="2" Padding="9,0" Background="{DynamicResource Canvas}">
+                        <Border.ToolTip><TextBlock><Run Text="{DynamicResource TeamWeighted}"/> <Run Text="{Binding AllyAvgWeightedWinrate, Mode=OneWay, StringFormat=P1}"/>　<Run Text="{DynamicResource TeamBattles}"/> <Run Text="{Binding AllyAvgBattleCount, Mode=OneWay, StringFormat=F0}"/></TextBlock></Border.ToolTip>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,1,0,0">
+                            <TextBlock FontSize="13"><Run Text="{DynamicResource ColWR}"/> <Run x:Name="AllyAvgAccountWinrateValue" FontWeight="SemiBold" Foreground="{Binding AllyAvgAccountWinrate, Converter={StaticResource RosterMetric}, ConverterParameter=AccountWinrate}" Text="{Binding AllyAvgAccountWinrate, Mode=OneWay, Converter={StaticResource CvtBattleData}, StringFormat=P1, FallbackValue=—}"/></TextBlock>
+                            <TextBlock FontSize="13" Margin="18,0,0,0"><Run Text="{DynamicResource ColDmg}"/> <Run x:Name="AllyAvgDamageValue" FontWeight="SemiBold" Foreground="{Binding AllyAvgDamage, Converter={StaticResource RosterMetric}, ConverterParameter=AccountAvgDamage}" Text="{Binding AllyAvgDamage, Mode=OneWay, Converter={StaticResource CvtBattleData}, StringFormat=F0, FallbackValue=—}"/></TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Grid x:Name="EnemyPanel" Grid.Column="2" Margin="0,2" SizeChanged="RosterFrame_SizeChanged">
+                    <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition/><RowDefinition Height="28"/></Grid.RowDefinitions>
+                    <Grid Background="{DynamicResource TeamStripe}">
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold" Text="{DynamicResource LabelEnemies}"/>
+                    </Grid>
+                    <DataGrid Grid.Row="1" x:Name="DataGridEnemiesList" ItemsSource="{Binding Enemies}" RowStyle="{StaticResource DataGridPlayerListRowStyle}" CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="14" CanUserResizeColumns="True" ColumnHeaderHeight="30" RowHeight="44" SizeChanged="Roster_SizeChanged" MouseDoubleClick="Roster_DoubleClick"/>
+                    <Border Grid.Row="2" Padding="9,0" Background="{DynamicResource Canvas}">
+                        <Border.ToolTip><TextBlock><Run Text="{DynamicResource TeamWeighted}"/> <Run Text="{Binding EnemyAvgWeightedWinrate, Mode=OneWay, StringFormat=P1}"/>　<Run Text="{DynamicResource TeamBattles}"/> <Run Text="{Binding EnemyAvgBattleCount, Mode=OneWay, StringFormat=F0}"/></TextBlock></Border.ToolTip>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Margin="0,1,0,0">
+                            <TextBlock FontSize="13"><Run Text="{DynamicResource ColWR}"/> <Run x:Name="EnemyAvgAccountWinrateValue" FontWeight="SemiBold" Foreground="{Binding EnemyAvgAccountWinrate, Converter={StaticResource RosterMetric}, ConverterParameter=AccountWinrate}" Text="{Binding EnemyAvgAccountWinrate, Mode=OneWay, Converter={StaticResource CvtBattleData}, StringFormat=P1, FallbackValue=—}"/></TextBlock>
+                            <TextBlock FontSize="13" Margin="18,0,0,0"><Run Text="{DynamicResource ColDmg}"/> <Run x:Name="EnemyAvgDamageValue" FontWeight="SemiBold" Foreground="{Binding EnemyAvgDamage, Converter={StaticResource RosterMetric}, ConverterParameter=AccountAvgDamage}" Text="{Binding EnemyAvgDamage, Mode=OneWay, Converter={StaticResource CvtBattleData}, StringFormat=F0, FallbackValue=—}"/></TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Border Grid.RowSpan="3" Grid.ColumnSpan="3" CornerRadius="12" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24,18" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+                    <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                    <StackPanel><TextBlock Text="{DynamicResource WaitBattle}" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="{DynamicResource WaitHint}" Foreground="{DynamicResource Muted}" Margin="0,7,0,0"/></StackPanel>
+                </Border>
+            </Grid>
+            <Grid Grid.Row="1" x:Name="AnalysisView" Visibility="Collapsed">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                <WrapPanel x:Name="AnalysisToolbar" Margin="0,0,0,12">                <CheckBox  x:Name="ThemeToggle" VerticalAlignment="Center" Content="{DynamicResource DarkMode}" Margin="0,20,12,0" Checked="Theme_Changed" Unchecked="Theme_Changed"/>
+                <ComboBox  x:Name="ComboBoxLanguage" AutomationProperties.Name="{DynamicResource LanguageLabel}" DisplayMemberPath="Content" SelectedValuePath="Value" VerticalAlignment="Center" Margin="0,20,12,0" Width="110" SelectionChanged="ComboBoxLanguage_SelectionChanged"/>
+                <Label x:Name="LabelGamePathIsSetOrNot"  Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Content="{Binding Source={x:Static p:Settings.Default}, Path=GamePath, Converter={StaticResource CvtGamePathIsSetText}}"/>
+                    <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxSortBy" Width="175" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxSortBy_SelectionChanged"/></StackPanel>
+                    <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelDisplayStyle}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxMirrored" Width="120" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>
+                    <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelPlayerNames}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxPlayerNamesVisibility" Width="105" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxPlayerNamesVisibility_SelectionChanged"/></StackPanel>
+                    <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelChartType}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxChartType" Width="210" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxChartType_SelectionChanged"/></StackPanel>
+                </WrapPanel>
+                <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                    <Grid Margin="0,0,12,0" Background="{DynamicResource Panel}"><Grid.RowDefinitions><RowDefinition Height="3*"/><RowDefinition/></Grid.RowDefinitions>
+                        <lvc:CartesianChart x:Name="WinrateChart" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="8"/>
+                        <lvc:CartesianChart x:Name="KDEChart" Grid.Row="1" Margin="8"/>
+                    </Grid>
+                    <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                        <TextBlock Text="{DynamicResource Summary}" FontSize="16" Margin="0,0,0,8"/>
+                        <TextBox Grid.Row="1" x:Name="TxtOutputText" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
+                        <TextBlock Grid.Row="2" Text="{DynamicResource LogTitle}" FontSize="16" Margin="0,12,0,8"/>
+<DataGrid x:Name="DataGridNotificationMessages" Margin="0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" HeadersVisibility="Column" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}" CanUserReorderColumns="False" CanUserSortColumns="False" Grid.Row="3">
+                <DataGrid.Resources>
+                    <DataTemplate x:Key="TimeHeaderTemplate">
+                        <TextBlock Text="{DynamicResource DataGridHeaderTime}" FontSize="11"/>
+                    </DataTemplate>
+                    <DataTemplate x:Key="TimeTemplate">
+                        <TextBlock Text="{Binding Time, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" FontSize="11" Foreground="{Binding Type, Converter={StaticResource CvtNotificationMessageColor}}" Margin="5,0,0,0"/>
+                    </DataTemplate>
+                    <DataTemplate x:Key="MessageHeaderTemplate">
+                        <TextBlock Text="{DynamicResource DataGridHeaderMessage}" FontSize="11"/>
+                    </DataTemplate>
+                    <DataTemplate x:Key="MessageTemplate">
+                        <TextBlock Text="{Binding Message}" FontSize="11" Foreground="{Binding Type, Converter={StaticResource CvtNotificationMessageColor}}" Margin="5,0,0,0"/>
+                    </DataTemplate>
+                </DataGrid.Resources>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn HeaderTemplate="{StaticResource TimeHeaderTemplate}" CellTemplate="{StaticResource TimeTemplate}" MinWidth="120"/>
+                    <DataGridTemplateColumn HeaderTemplate="{StaticResource MessageHeaderTemplate}" CellTemplate="{StaticResource MessageTemplate}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+        </Grid>
+        <Button Grid.Column="2" x:Name="ShowSidebarButton" Click="ToggleSidebar_Click" HorizontalAlignment="Left" VerticalAlignment="Top" Width="32" Height="25" Margin="2,1,0,0" Padding="0" Visibility="Collapsed" Content="☰" ToolTip="{DynamicResource ShowSidebar}" AutomationProperties.Name="{DynamicResource ShowSidebar}"/>
+        <Border x:Name="ReplayBatchFooter" Grid.Row="1" Grid.ColumnSpan="3" Margin="5,0,5,4" CornerRadius="7" Padding="12,6"
+                Visibility="Collapsed" Background="{DynamicResource Surface}"
+                BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+            <DockPanel>
+                <TextBlock x:Name="ReplayBatchStatus" DockPanel.Dock="Right" VerticalAlignment="Center"
+                           Margin="12,0,0,0" FontSize="12" FontWeight="SemiBold"/>
+                <ProgressBar x:Name="ReplayBatchProgress" Height="7" VerticalAlignment="Center"
+                             Foreground="{DynamicResource CurrentKarmaInk}" Background="{DynamicResource Edge}"
+                             AutomationProperties.Name="{DynamicResource ReplayProgressLabel}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

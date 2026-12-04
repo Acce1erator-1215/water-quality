@@ -1,0 +1,33 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test and package
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') {
+            throw 'A release tag must use vMAJOR.MINOR.PATCH'
+          }
+          .\Publish.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'water-quality-release') -Version ($env:GITHUB_REF_NAME.Substring(1)) -GitHubAssets
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'water-quality-release') -Filter '*.zip' -File).FullName
+          if ($assets.Count -ne 3) { throw 'Release did not contain the three expected archives' }
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }

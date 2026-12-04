@@ -1,0 +1,837 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using ApeRadar.Utils;
+using ApeRadar.Utils.Converters;
+using Microsoft.Data.Sqlite;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using ApeRadar.Models;
+
+namespace ApeRadar
+{
+    partial class MainWindow
+    {
+        private static readonly string LocalDb = HistoryStore.LocalDb;
+        private static readonly string PotatoDb = HistoryStore.PotatoDb;
+        private static readonly string[] Fields = {"name","ship","battles","win_rate","avg_dmg","battles_ship","win_rate_ship","avg_dmg_ship","karma"};
+        private static readonly string[] Headers = {"DataGridHeaderPlayer","ColShip","ColBattles","ColWR","ColDmg","ColSB","ColSW","ColSD","KarmaLabel"};
+        private sealed record MatchEntry(string File, long Id, string Stamp, string Map, string PlayerName, bool Imported, string Outcome, bool ReplayOnly = false, string Region = "", string ShipId = "", string? ReplayPath = null, string? ReplayRevision = null, string RecordedShip = "")
+        {
+            public string? LookupPath => ReplayOnly ? File : ReplayPath;
+            public string Label => $"{Stamp}   {VisibleDetail}";
+            public string VisibleDetail =>
+                $"{ShipInfoUtils.LocalizeArchivedName(RecordedShip, ShipId)}   {Map}";
+            public string SourceLabel => ReplayOnly ? (string)Application.Current.FindResource("ReplayOnlyHistory") : "";
+            public string OutcomeLabel => (string)Application.Current.FindResource(Outcome switch {
+                "win" => "HistoryWin", "loss" => "HistoryLoss", "draw" => "HistoryDraw", _ => "HistoryUnknown"
+            });
+            public Brush OutcomeFill => (Brush)Application.Current.FindResource(Outcome switch {
+                "win" => "OutcomeWin", "loss" => "OutcomeLoss", _ => "OutcomeNeutral"
+            });
+            public override string ToString() => Label;
+        }
+        private string T(string key) => (string)FindResource(key);
+
+        private static SqliteConnection OpenDb(string path, bool readOnly) => HistoryStore.Open(path, readOnly);
+
+        private static string[][][] Rows(Battlefield battle) => [
+            battle.Allies.Select(player => HistoryRow.FromPlayer(player).Cells()).ToArray(),
+            battle.Enemies.Select(player => HistoryRow.FromPlayer(player).Cells()).ToArray()
+        ];
+
+        private static HistoryStore.BattleRecord CreateHistoryRecord(Battlefield battle, string map)
+        {
+            var owner = battle.Allies.FirstOrDefault(player => player.Relation == "0");
+            return new HistoryStore.BattleRecord(battle.BattleStartTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                owner?.Name ?? "", map, owner?.ShipName ?? "", Rows(battle));
+        }
+
+        private static List<MatchEntry> Matches(string path,bool imported)
+        {
+            var list=new List<MatchEntry>();
+            if(!File.Exists(path)) return list;
+            using var db=OpenDb(path,true); using var cmd=db.CreateCommand();
+            cmd.CommandText = imported
+                ? "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region FROM matches"
+                : "SELECT rowid,stamp,map,ship,owner FROM battles";
+            using var reader=cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                string outcome = "unknown";
+                if (imported && reader[5].ToString() is string summary && summary.Length > 0)
+                {
+                    try { outcome = (string?)JObject.Parse(summary)["outcome"] ?? "unknown"; }
+                    catch (JsonException) { }
+                }
+                list.Add(new MatchEntry(path, reader.GetInt64(0), reader[1].ToString() ?? "",
+                    reader[2].ToString() ?? "", reader[4].ToString() ?? "", imported, outcome,
+                    Region: imported ? reader[6].ToString() ?? "" : "", RecordedShip: reader[3].ToString() ?? ""));
+            }
+            return list;
+        }
+
+        private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null)
+        {
+            var known = entries.Select((entry, index) => (entry, index))
+                .ToLookup(item => (item.entry.Stamp, item.entry.PlayerName), item => item.index);
+            var replayKeys = new HashSet<(string, string)>();
+            var result = new List<MatchEntry>(entries);
+            var replays = ReplayCatalog.Scan(gamePath);
+            if (replays.Count == 0 && cachedFiles is { Length: > 0 })
+                replays = ReplayCatalog.FromKnownFiles(cachedFiles);
+            foreach (var replay in replays)
+            {
+                var key = (replay.Stamp, replay.Player);
+                if (!replayKeys.Add(key)) continue;
+                if (known.Contains(key))
+                {
+                    foreach (int index in known[key])
+                        result[index] = result[index] with { ShipId = replay.Ship, ReplayPath = replay.Path, ReplayRevision = replay.Revision };
+                    continue;
+                }
+
+                result.Add(new MatchEntry(replay.Path, 0, replay.Stamp, replay.Map, replay.Player,
+                    false, "unknown", ReplayOnly: true, ShipId: replay.Ship, ReplayRevision: replay.Revision));
+            }
+            return result;
+        }
+
+        private static string[][][] ReplayRows(MatchEntry entry)
+        {
+            var arena = FileUtils.ReadReplayArenaInfo(entry.File);
+            var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
+            var allies = new List<string[]>();
+            var enemies = new List<string[]>();
+            foreach (var vehicle in (JArray)arena["vehicles"]!)
+            {
+                long relation = (long?)vehicle["relation"] ?? -1;
+                if (relation is < 0 or > 2 || (string?)vehicle["name"] is not string name || name.Length == 0) continue;
+                string id = (string?)vehicle["shipId"] ?? "-1";
+                var row = Enumerable.Repeat("—", Fields.Length).ToArray();
+                row[0] = name;
+                row[1] = ShipInfoUtils.GetShipNameByID(id, language);
+                (relation is 0 or 1 ? allies : enemies).Add(row.Concat(new[] { "", "", id,
+                    ShipInfoUtils.GetShipTierByID(id).ToString(CultureInfo.InvariantCulture),
+                    ShipInfoUtils.GetShipTypeByID(id), "", "", "", "", "" }).ToArray());
+            }
+            return new[] { allies.ToArray(), enemies.ToArray() };
+        }
+
+        private static string[][][] LoadRows(MatchEntry entry)
+        {
+            if (entry.ReplayOnly) return ReplayRows(entry);
+
+            using var db=OpenDb(entry.File,true); using var cmd=db.CreateCommand();
+            cmd.CommandText = entry.Imported ? "SELECT Json,ArenaInfo FROM matches WHERE Id=$id" : "SELECT data FROM battles WHERE rowid=$id";
+            cmd.Parameters.AddWithValue("$id", entry.Id);
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read()) throw new InvalidDataException("Match not found");
+            string data = reader.GetString(0);
+
+            JObject? arena = null;
+            if (entry.LookupPath is string replay)
+            {
+                try { arena = FileUtils.ReadReplayArenaInfo(replay); }
+                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException)
+                { LogUtils.WriteError("Read stored match replay", ex); }
+            }
+
+            string[][][] teams;
+            if (entry.Imported)
+            {
+                if (arena == null && !reader.IsDBNull(1))
+                {
+                    string savedArena = reader.GetString(1);
+                    if (savedArena.Length is > 0 and <= FileUtils.MaxArenaBytes)
+                    {
+                        try { arena = JObject.Parse(savedArena); }
+                        catch (JsonException ex) { LogUtils.WriteError("Read archived arena", ex); }
+                    }
+                }
+                var json = JObject.Parse(data);
+                var sides = new[] { (JArray)json["team1"]!["players"]!, (JArray)json["team2"]!["players"]! };
+                if (sides[1].Any(p => string.Equals((string?)p["name"], entry.PlayerName, StringComparison.OrdinalIgnoreCase)))
+                    Array.Reverse(sides);
+                teams = sides.Select(side => side.Select(p => ImportedPlayerRow((JObject)p)).ToArray()).ToArray();
+            }
+            else
+            {
+                teams = HistoryStore.Decode(data);
+            }
+
+            ArchivedShips.Restore(teams, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage), arena);
+            return teams;
+        }
+
+        private static string[] ImportedPlayerRow(JObject player)
+        {
+            var ship = player["ship"] as JObject;
+            var clan = player["clan"] as JObject;
+            string name = (string?)player["name"] ?? "";
+            string? tag = (string?)clan?["tag"];
+            var identity = WoWsNumbers.ReadRecordedProfile((string?)player["wows_numbers_link"]);
+            return Fields.Select(key => key switch
+            {
+                "name" => string.IsNullOrEmpty(tag) ? name : $"[{tag}] {name}",
+                "ship" => (string?)ship?["name"] ?? "",
+                _ => player[key] is JObject metric ? (string?)metric["string"] ?? "—" :
+                    key == "karma" ? ArchivedShips.Scalar(player[key]) ?? "—" : "—",
+            }).Concat(new[] { ClanColors.Read(clan?["color"]) ?? "", "", ArchivedShips.Scalar(ship?["id"]) ?? "",
+                ArchivedShips.Scalar(ship?["tier"]) ?? "", (string?)ship?["class"] ?? "", "", "", "",
+                identity.Id ?? "", identity.Server.ToString() }).ToArray();
+        }
+
+        private void ExportRows(string[][][] teams, Window owner, DateTimeOffset? queriedAt = null, bool replayOnlySnapshot = false)
+        {
+            var dialog=new Microsoft.Win32.SaveFileDialog { Filter="CSV (*.csv)|*.csv", FileName="水質檢測器-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".csv" };
+            if(dialog.ShowDialog(owner)!=true) return;
+            try
+            {
+                using var writer=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));
+                var headers = new[] { T("Roster") }.Concat(Headers.Select(T)).Append(T("CurrentKarmaLabel")).Append(T("DevastatingStrikesTotal"));
+                if (queriedAt.HasValue) headers = headers.Append(T("CurrentReplayStats"));
+                writer.WriteLine(string.Join(",", headers.Select(HistoryStore.CsvCell)));
+                for (int i = 0; i < 2; i++)
+                {
+                    foreach (var row in teams[i])
+                    {
+                        var metrics = HistoryRow.FromCells(row);
+                        if (replayOnlySnapshot) metrics = metrics with { CurrentKarma = metrics.Karma, Karma = "—" };
+                        var cells = new[] { T(i == 0 ? "LabelAllies" : "LabelEnemies") }.Concat(metrics.Cells().Take(Headers.Length))
+                            .Append(metrics.CurrentKarma).Append(metrics.DevastatingStrikes);
+                        if (queriedAt.HasValue) cells = cells.Append(queriedAt.Value.ToString("yyyy-MM-dd HH:mm:ss zzz"));
+                        writer.WriteLine(string.Join(",", cells.Select(HistoryStore.CsvCell)));
+                    }
+                }
+            }
+            catch(IOException e){MessageBox.Show(owner,e.Message,T("Export"));}
+        }
+
+        private void Export_Click(object sender,RoutedEventArgs e)
+        {
+            if (DataContext is not Battlefield battle) return;
+            ExportRows(Rows(battle), this, activeArchive is MatchEntry entry ? FindReplaySnapshot(entry)?.QueriedAt : null);
+        }
+
+        private sealed class HistoryPlayer : System.ComponentModel.INotifyPropertyChanged
+        {
+            public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+            public string[] Cells { get; }
+            public string ClanTag { get; }
+            public string PlayerName { get; }
+            public string ShipName => Cells[1];
+            public string ShipType => Cells[13];
+            public int ShipTier => int.TryParse(Cells[12], out int tier) ? tier : 0;
+            public string AccountId => Cells[17];
+            public Server AccountServer { get; }
+            public Brush ClanBrush { get; private set; }
+
+            public async System.Threading.Tasks.Task LoadClanColor(Server server)
+            {
+                if (ClanTag.Length == 0)
+                    return;
+
+                if (await ClanColors.QueryAsync(server, ClanTag) is string color)
+                {
+                    ClanBrush = ClanColors.Brush(color);
+                    PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(ClanBrush)));
+                }
+            }
+            public bool UsesCurrentKarma { get; }
+            public string DisplayedKarma { get; }
+            public Brush RowBrush { get; }
+            public Brush[] MetricBrushes { get; }
+
+            public HistoryPlayer(string[] cells, bool currentSnapshot, Server fallbackServer)
+            {
+                Cells = cells;
+                var recordedServer = WoWsNumbers.ReadServer(cells[18]);
+                AccountServer = recordedServer == Server.AUTO ? fallbackServer : recordedServer;
+                string supplementalKarma = cells.ElementAtOrDefault(14) ?? "";
+                DisplayedKarma = ReadMetric(supplementalKarma, false) >= 0 ? supplementalKarma : cells[8];
+                UsesCurrentKarma = (currentSnapshot || DisplayedKarma != cells[8]) && ReadMetric(DisplayedKarma, false) >= 0;
+                int clanEnd = cells[0].StartsWith("[") ? cells[0].IndexOf(']') : -1;
+                ClanTag = clanEnd > 0 ? cells[0][..(clanEnd + 1)] + " " : "";
+                PlayerName = cells[0][(clanEnd + 1)..].TrimStart();
+                ClanBrush = ClanColors.Brush(string.IsNullOrEmpty(cells.ElementAtOrDefault(15)) ? cells[9] : cells[15]);
+                double accountWinrate = ReadMetric(cells[3], true);
+                string? weighted = cells.ElementAtOrDefault(Headers.Length + 1);
+                double weightedWinrate = weighted == null ? accountWinrate : ReadMetric(weighted, true);
+                RowBrush = (Brush)new TagBackgroundColorConverter().Convert(
+                    new object[] { accountWinrate, weightedWinrate }, typeof(Brush), "Row", CultureInfo.InvariantCulture);
+                var converter = new RosterMetricConverter();
+                var metrics = new[] { "", "", "Battles", "AccountWinrate", "AccountAvgDamage",
+                    "ShipBattles", "ShipWinrate", "ShipAvgDmgPerBattle", "Karma" };
+                MetricBrushes = metrics.Select((metric, index) => (Brush)converter.Convert(
+                    ReadMetric(cells[index], index is 3 or 6), typeof(Brush), metric, CultureInfo.InvariantCulture)).ToArray();
+            }
+
+            internal static double ReadMetric(string text, bool percent) =>
+                double.TryParse(text.Trim().TrimEnd('%'), NumberStyles.Float | NumberStyles.AllowThousands,
+                    CultureInfo.InvariantCulture, out double value) && double.IsFinite(value) && value >= 0
+                    ? value / (percent ? 100 : 1) : -1;
+        }
+
+        private DataGrid CreateHistoryGrid()
+        {
+            var rowStyle = new Style(typeof(DataGridRow));
+            rowStyle.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new Binding(nameof(HistoryPlayer.RowBrush))));
+            var grid = new DataGrid { RowStyle = rowStyle, RowHeight = 30, ColumnHeaderHeight = 30 };
+            grid.MouseDoubleClick += Roster_DoubleClick;
+            grid.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
+            grid.Columns.Add(new DataGridTemplateColumn {
+                Header = T(Headers[0]), CellTemplate = (DataTemplate)FindResource("HistoryPlayerName"),
+                Width = new DataGridLength(2, DataGridLengthUnitType.Star), MinWidth = 134
+            });
+            grid.Columns.Add(new DataGridTemplateColumn {
+                Header = T(Headers[1]), CellTemplate = (DataTemplate)FindResource("RosterShip"),
+                Width = new DataGridLength(2, DataGridLengthUnitType.Star), MinWidth = 110
+            });
+            for (int i = 2; i < Fields.Length; i++)
+            {
+                var style = new Style(typeof(TextBlock));
+                style.Setters.Add(new Setter(MarginProperty, new Thickness(5, 0, 5, 0)));
+                style.Setters.Add(new Setter(VerticalAlignmentProperty, VerticalAlignment.Center));
+                style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
+                style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right));
+                style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+                style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new Binding($"MetricBrushes[{i}]")));
+                if (i == 8)
+                {
+                    var current = new DataTrigger { Binding = new Binding(nameof(HistoryPlayer.UsesCurrentKarma)), Value = true };
+                    current.Setters.Add(new Setter(TextBlock.ForegroundProperty, FindResource("CurrentKarmaInk")));
+                    current.Setters.Add(new Setter(ToolTipProperty, T("CurrentKarmaLabel")));
+                    style.Triggers.Add(current);
+                }
+
+                grid.Columns.Add(new DataGridTextColumn {
+                    Header = T(Headers[i]), Binding = new Binding(i == 8 ? nameof(HistoryPlayer.DisplayedKarma) : $"Cells[{i}]") { Mode = BindingMode.OneWay },
+                    Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                    MinWidth = i is 2 or 3 or 8 ? 48 : 62,
+                    ElementStyle = style
+                });
+            }
+            return grid;
+        }
+
+        private static List<MatchEntry> ResolveHistoryOutcomes(List<MatchEntry> entries, string gamePath)
+        {
+            var saved = new Dictionary<(string Stamp, string Player), string>();
+            Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
+            using var db = OpenDb(LocalDb, false);
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "CREATE TABLE IF NOT EXISTS battle_outcomes (stamp TEXT, owner TEXT, outcome TEXT, PRIMARY KEY(stamp, owner))";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "SELECT stamp,owner,outcome FROM battle_outcomes";
+            using (var reader = cmd.ExecuteReader())
+                while (reader.Read())
+                    saved[(reader.GetString(0), reader.GetString(1))] = reader.GetString(2);
+
+            var wanted = entries.Where(entry => entry.Outcome == "unknown")
+                .Select(entry => (entry.Stamp, entry.PlayerName)).Where(key => !saved.ContainsKey(key)).ToHashSet();
+            var discovered = ReplayOutcomes.Find(gamePath, wanted);
+            if (discovered.Count > 0)
+            {
+                using var transaction = db.BeginTransaction();
+                cmd.Transaction = transaction;
+                cmd.CommandText = "INSERT OR IGNORE INTO battle_outcomes VALUES($stamp,$owner,$outcome)";
+                foreach (var result in discovered)
+                {
+                    cmd.Parameters.Clear();
+                    cmd.Parameters.AddWithValue("$stamp", result.Key.Stamp);
+                    cmd.Parameters.AddWithValue("$owner", result.Key.Player);
+                    cmd.Parameters.AddWithValue("$outcome", result.Value);
+                    cmd.ExecuteNonQuery();
+                    saved[result.Key] = result.Value;
+                }
+                transaction.Commit();
+            }
+            return entries.Select(entry => entry.Outcome == "unknown" &&
+                saved.TryGetValue((entry.Stamp, entry.PlayerName), out string? outcome)
+                ? entry with { Outcome = outcome } : entry).ToList();
+        }
+
+        private sealed record ReplayStatsSnapshot(string[][][] Rows, DateTimeOffset QueriedAt, bool IncludesPlayerDetails, string? Revision = null);
+
+        private ReplayStatsSnapshot? FindReplaySnapshot(MatchEntry entry) =>
+            entry.LookupPath is string path && replayStats.TryGetValue(path, out var value) ? value : null;
+
+        private string[][][] GetArchivedRows(MatchEntry entry)
+        {
+            var snapshot = FindReplaySnapshot(entry);
+            if (entry.ReplayOnly && snapshot != null) return snapshot.Rows;
+
+            var rows = LoadRows(entry);
+            if (snapshot == null) return rows;
+
+            var currentPlayers = snapshot.Rows.SelectMany(team => team)
+                .ToLookup(row => ArchivedShips.PlayerName(row[0]), StringComparer.OrdinalIgnoreCase);
+            foreach (var team in rows)
+            {
+                for (int i = 0; i < team.Length; i++)
+                {
+                    var original = team[i];
+                    var matches = currentPlayers[ArchivedShips.PlayerName(original[0])];
+                    var current = matches.FirstOrDefault();
+                    if (current == null || matches.Skip(1).Any()) continue;
+
+                    var copy = new string[original.Length];
+                    Array.Copy(original, copy, original.Length);
+                    if (HistoryPlayer.ReadMetric(copy[8], false) < 0)
+                        copy[14] = current[8];
+                    if (string.IsNullOrEmpty(copy[9]) && !string.IsNullOrEmpty(current.ElementAtOrDefault(9)) &&
+                        copy[0].StartsWith("[") && current[0].StartsWith(copy[0].Split(']')[0] + "]", StringComparison.OrdinalIgnoreCase))
+                        copy[15] = current[9];
+                    if (string.IsNullOrEmpty(copy[16])) copy[16] = current[16];
+                    if (WoWsNumbers.AccountId(copy[17]) == null && WoWsNumbers.AccountId(current[17]) != null)
+                    {
+                        copy[17] = current[17];
+                        copy[18] = current[18];
+                    }
+                    team[i] = copy;
+                }
+            }
+            return rows;
+        }
+        private readonly Dictionary<string, ReplayStatsSnapshot> replayStats = new(StringComparer.OrdinalIgnoreCase);
+
+        private async System.Threading.Tasks.Task<ReplayStatsSnapshot> QueryReplayStats(MatchEntry entry)
+        {
+            JObject arena = await Task.Run(() => FileUtils.ReadReplayArenaInfo(entry.LookupPath!));
+            if (arena["vehicles"] is not JArray vehicles || vehicles.Count == 0)
+                throw new FileFormatException("FileFormatIncorrect");
+
+            var settings = Properties.Settings.Default;
+            Server primary = ResolveArchiveServer(entry);
+            if (primary == Server.AUTO) throw new IOException("ServerAutoDetectionFailed");
+            string revision = SnapshotRevision(entry, primary);
+            Server? secondary = settings.SecondaryServerEnabled ? ServerExt.GetServerByName(settings.SecondaryServer) : null;
+            var result = await replayLookupClient.QueryRoster(vehicles, primary, secondary, includeShipStats: entry.ReplayOnly, background: true);
+            var players = result.Players;
+            if (settings.ShowDevastatingStrikes)
+                await Task.WhenAll(players.Where(player => !player.IsHidden && !player.Name.StartsWith(":")).Select(async player =>
+                    player.DevastatingStrikeCount = await replayLookupClient.QueryDevastatingStrikes(player, player.Server)));
+
+            var start = DateTimeOffset.ParseExact(entry.Stamp, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            var language = LanguageExt.GetLanguageByName(settings.ShipNameLanguage);
+            foreach (var player in players)
+            {
+                player.ShipName = ShipInfoUtils.GetShipNameByID(player.ShipID, language);
+                player.ShipTier = ShipInfoUtils.GetShipTierByID(player.ShipID);
+                player.ShipType = ShipInfoUtils.GetShipTypeByID(player.ShipID);
+            }
+            var battle = new Battlefield((string?)arena["matchGroup"] ?? "history", start, players, archived: true);
+            return new ReplayStatsSnapshot(Rows(battle), DateTimeOffset.Now, result.Complete, revision);
+        }
+
+        private MatchEntry? activeArchive;
+        private static bool CanSupplement(Player player) =>
+            player.Name.Length > 0 && !player.Name.StartsWith(":") && player.DisplayedKarma < 0;
+
+        private static Server ResolveArchiveServer(MatchEntry entry, Server? fallback = null)
+        {
+            if (Enum.TryParse(entry.Region.Trim(), ignoreCase: true, out Server server) &&
+                Enum.IsDefined(server) && server != Server.AUTO)
+                return server;
+            return fallback ?? ResolveConfiguredArchiveServer();
+        }
+
+        private static Server ResolveProfileArchiveServer(MatchEntry entry)
+        {
+            var server = ResolveArchiveServer(entry);
+            if (server != Server.AUTO || entry.LookupPath == null) return server;
+
+            for (var folder = new FileInfo(entry.LookupPath).Directory; folder != null; folder = folder.Parent)
+            {
+                if (!string.Equals(folder.Name, "replays", StringComparison.OrdinalIgnoreCase)) continue;
+                if (folder.Parent == null) break;
+                try { return ServerExt.AutoDetectServer(Path.Combine(folder.Parent.FullName, "profile", "clientrunner.log")); }
+                catch (Exception ex) when (ex.Message == "ServerAutoDetectionFailed") { break; }
+            }
+            return Server.AUTO;
+        }
+
+        private static Server ResolveConfiguredArchiveServer()
+        {
+            var settings = Properties.Settings.Default;
+            var server = ServerExt.GetServerByName(settings.Server);
+            if (server != Server.AUTO)
+                return server;
+
+            try
+            {
+                return ServerExt.AutoDetectServer(Path.Combine(settings.GamePath, "profile", "clientrunner.log"));
+            }
+            catch (Exception ex) when (ex.Message == "ServerAutoDetectionFailed")
+            {
+                return Server.AUTO;
+            }
+        }
+
+        private static Task LoadClanColors(Battlefield battle, Server archiveServer, bool historical) =>
+            Task.WhenAll(battle.Allies.Concat(battle.Enemies)
+                .Where(player => player.ClanTag.Length > 0)
+                .Select(async player =>
+                {
+                    var server = player.Server == Server.AUTO ? archiveServer : player.Server;
+                    if (!historical && !string.IsNullOrEmpty(player.ClanColor)) return;
+                    if (await ClanColors.QueryAsync(server, player.ClanTag) is not string color)
+                        return;
+
+                    if (historical) player.CurrentClanColor = color;
+                    else player.ClanColor = color;
+                }));
+
+        private async void QueryCurrentKarma_Click(object sender, RoutedEventArgs e)
+        {
+            if (activeArchive is not MatchEntry source || DataContext is not Battlefield battle) return;
+            Server server = ResolveArchiveServer(source);
+            if (server == Server.AUTO)
+            {
+                MessageBox.Show(this, T("KarmaUnavailable"), T("CurrentKarmaLabel"));
+                return;
+            }
+
+            QueryCurrentKarmaButton.IsEnabled = false;
+            string caption = HistoryMatchCaption.Text;
+            HistoryMatchCaption.Text += $" · {T("QueryingKarma")}";
+            var players = battle.Allies.Concat(battle.Enemies).Where(CanSupplement).ToArray();
+            var values = await ApiUtils.GetCurrentKarma(players, server);
+            if (!ReferenceEquals(DataContext, battle)) return;
+
+            int updated = 0;
+            foreach (var player in players)
+            {
+                if (!values.TryGetValue(player.Name, out double karma)) continue;
+                player.CurrentKarma = karma;
+                updated++;
+            }
+
+            HistoryMatchCaption.Text = caption + $" · {T(updated > 0 ? "CurrentKarmaNote" : "KarmaUnavailable")}";
+            QueryCurrentKarmaButton.IsEnabled = players.Any(CanSupplement);
+        }
+
+        private void ShowArchivedBattle(MatchEntry entry, string[][][] teams)
+        {
+            if (!DateTimeOffset.TryParseExact(entry.Stamp, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeLocal, out var start)) return;
+
+            var currentSnapshot = entry.ReplayOnly && ReferenceEquals(teams, FindReplaySnapshot(entry)?.Rows);
+            var players = new List<Player>();
+            var archiveServer = ResolveProfileArchiveServer(entry);
+            for (int team = 0; team < teams.Length; team++)
+            {
+                foreach (var row in teams[team])
+                {
+                    int clanEnd = row[0].StartsWith("[") ? row[0].IndexOf(']') : -1;
+                    string name = row[0][(clanEnd + 1)..].TrimStart();
+                    string shipName = row[1];
+                    string? shipId = row.ElementAtOrDefault(11);
+                    if (string.IsNullOrEmpty(shipId) || shipId == "-1")
+                        shipId = ShipInfoUtils.FindArchivedShipId(shipName) ?? "-1";
+                    if (!int.TryParse(row.ElementAtOrDefault(12), out int tier) || tier is < 1 or > 11)
+                        tier = ShipInfoUtils.GetShipTierByID(shipId);
+                    string? shipClass = row.ElementAtOrDefault(13);
+                    double winrate = HistoryPlayer.ReadMetric(row[3], true);
+                    double weighted = HistoryPlayer.ReadMetric(row.ElementAtOrDefault(10) ?? "", true);
+                    string relation = team == 0 ? (name == entry.PlayerName ? "0" : "1") : "2";
+                    var recordedServer = WoWsNumbers.ReadServer(row[18]);
+                    players.Add(new Player(name, recordedServer == Server.AUTO ? archiveServer : recordedServer, relation, shipId) {
+                        ID = WoWsNumbers.AccountId(row[17]) ?? "-1",
+                        ClanTag = clanEnd > 0 ? row[0][..(clanEnd + 1)] : "",
+                        ClanColor = currentSnapshot ? null : row.ElementAtOrDefault(9),
+                        ShipName = shipName,
+                        ShipTier = tier,
+                        ShipType = string.IsNullOrEmpty(shipClass) || shipClass == "Unknown" ? ShipInfoUtils.GetShipTypeByID(shipId) : shipClass,
+                        Battles = HistoryPlayer.ReadMetric(row[2], false),
+                        AccountWinrate = winrate,
+                        WeightedWinrate = weighted,
+                        AccountAvgDamage = HistoryPlayer.ReadMetric(row[4], false),
+                        ShipBattles = HistoryPlayer.ReadMetric(row[5], false),
+                        ShipWinrate = HistoryPlayer.ReadMetric(row[6], true),
+                        ShipAvgDmgPerBattle = HistoryPlayer.ReadMetric(row[7], false),
+                        Karma = currentSnapshot ? -1 : HistoryPlayer.ReadMetric(row[8], false),
+                        CurrentKarma = HistoryPlayer.ReadMetric(currentSnapshot ? row[8] : row.ElementAtOrDefault(14) ?? "", false),
+                        CurrentClanColor = row.ElementAtOrDefault(currentSnapshot ? 9 : 15),
+                        DevastatingStrikeCount = int.TryParse(row.ElementAtOrDefault(16), out int strikes) ? strikes : null
+                    });
+                }
+            }
+
+            var battle = new Battlefield("history", start, players, archived: true);
+            liveRequest?.Cancel();
+            activeArchive = entry;
+            DataContext = battle;
+            _ = LoadClanColors(battle, archiveServer, historical: true);
+            _ = LoadDevastatingStrikes(battle);
+            QueryCurrentKarmaButton.IsEnabled = !currentSnapshot && players.Any(CanSupplement);
+            UpdateHistoryBanner(entry, battle);
+            TxtOutputText.Text = TextUtils.GenerateGeneralStatisticsOutputText(battle);
+            ExportButton.IsEnabled = true;
+            SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
+            if (entry.ReplayOnly && !currentSnapshot)
+            {
+                WinrateChart.Series = Array.Empty<LiveChartsCore.ISeries>();
+                WinrateChart.Sections = Array.Empty<LiveChartsCore.SkiaSharpView.RectangularSection>();
+                KDEChart.Series = Array.Empty<LiveChartsCore.ISeries>();
+            }
+            else
+            {
+                SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
+                KDEChart.Series = ChartUtils.GetKDEChartSeries(battle);
+            }
+            SetPage(true);
+        }
+
+        private void UpdateHistoryBanner(MatchEntry entry, Battlefield battle)
+        {
+            var players = battle.Allies.Concat(battle.Enemies);
+            bool currentSnapshot = FindReplaySnapshot(entry) != null;
+            var tiers = players.Select(player => player.ShipTier).Where(tier => tier > 0).Distinct().OrderBy(tier => tier).ToArray();
+            var formatTier = (ShipTierConverter)FindResource("CvtShipTier");
+            string Tier(int number) => (string)formatTier.Convert(number, null, null, null);
+            string range = tiers.Length == 0 ? "—" : tiers.Length == 1 ? Tier(tiers[0]) : $"{Tier(tiers[0])}–{Tier(tiers[^1])}";
+            HistoryMatchCaption.Text = $"{T("History")} · {entry.Label} · {entry.OutcomeLabel} · {T("HistoryTierRange")} {range}";
+            if (entry.ReplayOnly) HistoryMatchCaption.Text += $" · {T(currentSnapshot
+                ? SnapshotComplete(entry) ? "CurrentReplayStats" : "ReplayStatsPartial" : "ReplayOnlyHistory")}";
+            else if (players.Any(player => player.UsesCurrentKarma))
+                HistoryMatchCaption.Text += $" · {T("CurrentKarmaNote")}";
+            HistoryMatchBanner.Visibility = Visibility.Visible;
+        }
+
+        private void History_Click(object sender,RoutedEventArgs e)
+        {
+            var win=new Window {Title=T("History")+" · 水質檢測器", Owner=this, Width=Math.Min(1360,ActualWidth),Height=Math.Min(800,ActualHeight),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+            win.SetResourceReference(FontFamilyProperty, "InterfaceFont");
+            win.FontSize = FontSize;
+            System.Windows.Media.TextOptions.SetTextFormattingMode(win, System.Windows.Media.TextFormattingMode.Display);
+            win.MinWidth = 740;
+            win.MinHeight = 390;
+            win.SourceInitialized+=(_,_)=>App.ThemeCaption(win);
+            var body=new DockPanel {Margin=new Thickness(12)};win.Content=body;
+            var toolbar=new DockPanel {Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(toolbar,Dock.Top);body.Children.Add(toolbar);
+            var export=new Button {Content=T("Export"), IsEnabled=false};DockPanel.SetDock(export,Dock.Right);toolbar.Children.Add(export);
+            var open = new Button { Content = T("OpenHistoryMatch"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+            DockPanel.SetDock(open, Dock.Right);
+            toolbar.Children.Add(open);
+            var clear = new Button { Content="×", Width=30, Padding=new Thickness(0), ToolTip=T("ClearSearch"), Margin=new Thickness(4,0,10,0) };
+            System.Windows.Automation.AutomationProperties.SetName(clear,T("ClearSearch"));
+            DockPanel.SetDock(clear,Dock.Right);toolbar.Children.Add(clear);
+            toolbar.Children.Add(new Label {Content=T("SearchMatches")});var search=new TextBox();toolbar.Children.Add(search);
+            var panes = new Grid();
+            panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(.26, GridUnitType.Star), MinWidth=150 });
+            panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(6) });
+            panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(.74, GridUnitType.Star), MinWidth=310 });
+            body.Children.Add(panes);
+            var sidebar = new DockPanel();
+            panes.Children.Add(sidebar);
+            var divider = new GridSplitter { ResizeDirection=GridResizeDirection.Columns,
+                ResizeBehavior=GridResizeBehavior.PreviousAndNext, HorizontalAlignment=HorizontalAlignment.Stretch,
+                VerticalAlignment=VerticalAlignment.Stretch, Style=(Style)FindResource("Divider"), ToolTip=T("SidebarResize") };
+            Grid.SetColumn(divider,1);
+            panes.Children.Add(divider);
+            var count = new TextBlock {Margin=new Thickness(6,0,0,6), FontWeight=FontWeights.SemiBold};
+            DockPanel.SetDock(count,Dock.Top);sidebar.Children.Add(count);
+            var list = new ListBox {ItemTemplate=(DataTemplate)FindResource("HistoryEntry"), Background=Background, Foreground=Foreground};
+            list.ItemContainerStyle = (Style)FindResource("HistoryEntryContainer");
+            ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
+            sidebar.Children.Add(list);
+            System.Windows.Automation.AutomationProperties.SetName(search,T("SearchMatches"));
+            clear.Click += (_,_) => { search.Clear(); search.Focus(); };
+            win.ContentRendered += (_,_) => search.Focus();
+            win.PreviewKeyDown += (_,args) =>
+            {
+                if(args.Key==System.Windows.Input.Key.F && System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control)
+                { search.Focus();search.SelectAll();args.Handled=true; }
+                if(args.Key==System.Windows.Input.Key.Escape)
+                { if(search.Text.Length>0) search.Clear();else win.Close();args.Handled=true; }
+            };
+            var detail = new DockPanel { Margin = new Thickness(10, 0, 0, 0) };
+            Grid.SetColumn(detail, 2);
+            panes.Children.Add(detail);
+            var matchTitle = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 3, 0, 7) };
+            DockPanel.SetDock(matchTitle, Dock.Top);
+            detail.Children.Add(matchTitle);
+            var replayNotice = new DockPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(5, 0, 0, 8) };
+            DockPanel.SetDock(replayNotice, Dock.Top);
+            detail.Children.Add(replayNotice);
+            var lookup = new Button { Content = T("QueryReplayStats"), Margin = new Thickness(10, 0, 0, 0) };
+            DockPanel.SetDock(lookup, Dock.Right);
+            replayNotice.Children.Add(lookup);
+            var replayDescription = new TextBlock { TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center };
+            replayNotice.Children.Add(replayDescription);
+            var stack = new Grid();
+            detail.Children.Add(stack);
+            var grids=new List<DataGrid>();
+            foreach(var key in new[]{"LabelAllies","LabelEnemies"}){
+                stack.RowDefinitions.Add(new RowDefinition());var panel=new DockPanel();Grid.SetRow(panel,grids.Count);stack.Children.Add(panel);
+                var title=new Label{Content=T(key),FontSize=16,FontWeight=FontWeights.SemiBold};DockPanel.SetDock(title,Dock.Top);panel.Children.Add(title);
+                var grid = CreateHistoryGrid();
+                panel.Children.Add(grid);
+                grids.Add(grid);
+            }
+            var entries=new List<MatchEntry>();
+            string[][][]? current = null;
+            bool filtering = false;
+            var loadingReplays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            void RenderMatch(MatchEntry entry)
+            {
+                var snapshot = FindReplaySnapshot(entry);
+                current = GetArchivedRows(entry);
+                Server historyServer = ResolveProfileArchiveServer(entry);
+                for (int i = 0; i < grids.Count; i++)
+                {
+                    var players = RosterOrdering.GroupShips(current[i], row => RosterOrdering.ShipKey(
+                        row.ElementAtOrDefault(11), row.ElementAtOrDefault(1)))
+                        .Select(row => new HistoryPlayer(row, entry.ReplayOnly && snapshot != null, historyServer)).ToArray();
+                    grids[i].ItemsSource = players;
+                    grids[i].SelectedIndex = -1;
+                    _ = System.Threading.Tasks.Task.WhenAll(players.Select(player => player.LoadClanColor(historyServer)));
+                }
+
+                matchTitle.Text = entry.Label;
+                export.IsEnabled = open.IsEnabled = true;
+                replayNotice.Visibility = entry.LookupPath != null ? Visibility.Visible : Visibility.Collapsed;
+                lookup.Visibility = Visibility.Visible;
+                lookup.IsEnabled = entry.LookupPath is string path && !loadingReplays.Contains(path);
+                replayDescription.Text = snapshot != null
+                    ? $"{T(SnapshotComplete(entry) ? "CurrentReplayStats" : "ReplayStatsPartial")} · {snapshot.QueriedAt:yyyy-MM-dd HH:mm:ss}"
+                    : T(entry.LookupPath is string queuedPath && (loadingReplays.Contains(queuedPath) || pendingReplayLookups.ContainsKey(queuedPath)) ? "QueryingReplayStats" : "ReplayStatsExplanation");
+            }
+
+            list.SelectionChanged += (_, _) =>
+            {
+                current = null;
+                export.IsEnabled = open.IsEnabled = false;
+                matchTitle.Text = "";
+                replayNotice.Visibility = Visibility.Collapsed;
+                foreach (var grid in grids) grid.ItemsSource = null;
+                if (list.SelectedItem is not MatchEntry entry) return;
+                try
+                {
+                    RenderMatch(entry);
+                    if (!filtering && current != null) ShowArchivedBattle(entry, current);
+                }
+                catch (Exception ex) { MessageBox.Show(win, ex.Message, T("History")); }
+            };
+
+            lookup.Click += async (_, _) =>
+            {
+                if (list.SelectedItem is not MatchEntry { LookupPath: string path } entry || !loadingReplays.Add(path)) return;
+                lookup.IsEnabled = false;
+                replayDescription.Text = T("QueryingReplayStats");
+                bool success = false;
+                try
+                {
+                    await LoadAndSaveReplayStats(entry, force: true);
+                    success = true;
+                }
+                catch (Exception ex)
+                {
+                    LogUtils.WriteError("Replay statistics", ex);
+                }
+                finally
+                {
+                    loadingReplays.Remove(path);
+                }
+
+                if (!win.IsLoaded || list.SelectedItem is not MatchEntry selected || selected.File != entry.File) return;
+                if (success)
+                {
+                    RenderMatch(selected);
+                    if (current != null) ShowArchivedBattle(selected, current);
+                }
+                else
+                {
+                    replayDescription.Text = T("ReplayStatsFailed");
+                    lookup.IsEnabled = true;
+                }
+            };
+            void OpenInMain()
+            {
+                if (list.SelectedItem is not MatchEntry entry || current == null) return;
+                ShowArchivedBattle(entry, current);
+                win.Close();
+            }
+
+            open.Click += (_, _) => OpenInMain();
+            list.MouseDoubleClick += (_, args) =>
+            {
+                if (args.OriginalSource is DependencyObject origin &&
+                    ItemsControl.ContainerFromElement(list, origin) is ListBoxItem) OpenInMain();
+            };
+            export.Click += (_, _) =>
+            {
+                if (current == null || list.SelectedItem is not MatchEntry entry) return;
+                var snapshot = FindReplaySnapshot(entry);
+                ExportRows(current, win, snapshot?.QueriedAt, entry.ReplayOnly && ReferenceEquals(current, snapshot?.Rows));
+            };
+            void Filter()
+            {
+                var selected=list.SelectedItem as MatchEntry;
+                string query=search.Text.Trim();
+                filtering = true;
+                list.ItemsSource=entries.Where(x=>x.Label.Contains(query,StringComparison.CurrentCultureIgnoreCase)).ToList();
+                var retained = selected == null ? null : entries.FirstOrDefault(entry =>
+                    entry.File == selected.File && entry.Id == selected.Id && list.Items.Contains(entry));
+                if (retained != null) list.SelectedItem = retained;
+                else list.SelectedIndex = list.Items.Count > 0 ? 0 : -1;
+                filtering = false;
+                count.Text=list.Items.Count==0 ? T(query.Length==0?"NoMatches":"NoSearchResults") : string.Format(T("MatchCount"),list.Items.Count);
+                clear.IsEnabled=search.Text.Length>0;
+            }
+            search.TextChanged+=(_,_)=>Filter();
+            Filter();
+            win.Loaded += async (_, _) =>
+            {
+                try
+                {
+                    string gamePath = Properties.Settings.Default.GamePath;
+                    await EnsureReplaySnapshotsLoaded();
+                    var cachedFiles = replayStats.Keys.ToArray();
+                    var resolved = await Task.Run(() => ResolveHistoryOutcomes(
+                        AddMissingReplays(ReadMatchCatalog(), gamePath, cachedFiles), gamePath));
+                    if (!win.IsLoaded) return;
+                    entries = resolved.OrderByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
+                    Filter();
+                }
+                catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException or JsonException)
+                {
+                    LogUtils.WriteError("Replay results", ex);
+                }
+            };
+            void UpdateSelectedReplay(string file)
+            {
+                if (list.SelectedItem is MatchEntry selected && selected.LookupPath == file)
+                    RenderMatch(selected);
+            }
+            ReplayStatsReady += UpdateSelectedReplay;
+            try { win.ShowDialog(); }
+            finally { ReplayStatsReady -= UpdateSelectedReplay; }
+        }
+
+        private void Layout_Click(object sender,RoutedEventArgs e)
+        {
+            bool vertical=TeamsView.RowDefinitions.Count==0;
+            TeamsView.ColumnDefinitions.Clear();TeamsView.RowDefinitions.Clear();
+            foreach(var length in new[]{new GridLength(1,GridUnitType.Star),new GridLength(8),new GridLength(1,GridUnitType.Star)})
+                if(vertical)TeamsView.RowDefinitions.Add(new RowDefinition{Height=length,MinHeight=length.IsStar?96:0});else TeamsView.ColumnDefinitions.Add(new ColumnDefinition{Width=length,MinWidth=length.IsStar?120:0});
+            TeamGrip.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
+            Grid.SetRow(TeamGrip,vertical?1:0); Grid.SetColumn(TeamGrip,vertical?0:1);
+            Grid.SetRow(EnemyPanel,vertical?2:0);Grid.SetColumn(EnemyPanel,vertical?0:2);
+            SetPage(true);
+        }
+    }
+}

@@ -1,0 +1,105 @@
+﻿param(
+    [Parameter(Mandatory = $true)][string]$OutputDirectory,
+    [string]$DotNet = 'dotnet',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.2.0',
+    [switch]$GitHubAssets
+)
+
+$ErrorActionPreference = 'Stop'
+$projectRoot = $PSScriptRoot
+$projectFile = Join-Path $projectRoot 'ApeRadar/ApeRadar.csproj'
+$stage = Join-Path ([IO.Path]::GetTempPath()) ('water-release-' + [guid]::NewGuid())
+$nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
+
+function Run-DotNet {
+    & $DotNet @args
+    if ($LASTEXITCODE -ne 0) { throw "dotnet exited with code $LASTEXITCODE" }
+}
+
+function New-Archive($root, $name) {
+    $archive = Join-Path $stage $name
+    [IO.Compression.ZipFile]::CreateFromDirectory($root, $archive, [IO.Compression.CompressionLevel]::Optimal, $false, [Text.Encoding]::UTF8)
+    $archive
+}
+
+function Copy-Notices($publish, $selfContained) {
+    $notices = Join-Path $publish 'ThirdParty'
+    New-Item -ItemType Directory -Path $notices | Out-Null
+    $locks = Get-Content -LiteralPath (Join-Path $projectRoot 'ApeRadar/packages.win-x64.lock.json') -Raw | ConvertFrom-Json -AsHashtable
+    $versions = [ordered]@{}
+    foreach ($framework in $locks.dependencies.Values) {
+        foreach ($package in $framework.GetEnumerator()) {
+            if ($package.Value.resolved) { $versions[$package.Key] = $package.Value.resolved }
+        }
+    }
+    if ($selfContained) {
+        $assets = Get-Content -LiteralPath (Join-Path $projectRoot 'ApeRadar/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
+        foreach ($framework in $assets.project.frameworks.Values) {
+            foreach ($package in $framework.downloadDependencies) {
+                if ($package.name -match '^Microsoft\.(NETCore|WindowsDesktop|AspNetCore)\.App\.Runtime\.win-x64$') {
+                    $versions[$package.name] = ($package.version.Trim('[', ']') -split ',')[0].Trim()
+                }
+            }
+        }
+    }
+    foreach ($name in $versions.Keys) {
+        $version = $versions[$name]
+        "$name $version https://www.nuget.org/packages/$name/$version" | Add-Content -LiteralPath (Join-Path $notices 'dependencies.txt')
+        $packageDir = Join-Path $nuget ($name.ToLowerInvariant() + '/' + $version)
+        if (!(Test-Path -LiteralPath $packageDir)) { continue }
+        $legal = Get-ChildItem -LiteralPath $packageDir -File | Where-Object { $_.Name -match '^(license|licence|copyright|third.?party.?notice|notice)' }
+        if ($legal) {
+            $destination = Join-Path $notices $name
+            New-Item -ItemType Directory -Path $destination | Out-Null
+            foreach ($file in $legal) { Copy-Item -LiteralPath $file.FullName -Destination $destination }
+        }
+    }
+
+}
+
+New-Item -ItemType Directory -Path $stage | Out-Null
+New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+Run-DotNet run --project (Join-Path $projectRoot 'Regression/ApeRadar.Regression.csproj') -c Release
+
+$lightName = if ($GitHubAssets) { 'water-quality-windows-x64-lite.zip' } else { '水質檢測器-Windows-x64_lite.zip' }
+$fullName = if ($GitHubAssets) { 'water-quality-windows-x64.zip' } else { '水質檢測器-Windows-x64.zip' }
+$sourceName = if ($GitHubAssets) { 'water-quality-source.zip' } else { '水質檢測器-原始碼.zip' }
+$jobs = @(
+    @{ Style = 'light'; Name = $lightName; SelfContained = 'false' },
+    @{ Style = 'full'; Name = $fullName; SelfContained = 'true' }
+)
+$archives = foreach ($job in $jobs) {
+    $container = Join-Path $stage $job.Style
+    $publish = Join-Path $container '水質檢測器'
+    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' "-p:Version=$Version" -o $publish | Out-Host
+    Get-ChildItem -LiteralPath $publish -Recurse -File -Filter '*.pdb' |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName }
+    if ($job.Style -eq 'light') { New-Item -ItemType File -Path (Join-Path $publish 'edition-lite') | Out-Null }
+    Copy-Notices $publish ($job.SelfContained -eq 'true')
+    New-Archive $container $job.Name
+}
+
+$sourceRoot = Join-Path $stage 'source/水質檢測器'
+New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
+foreach ($path in 'ApeRadar', 'Regression', 'ThirdParty', 'ApeRadar.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
+    $original = Join-Path $projectRoot $path
+    if (Test-Path -LiteralPath $original -PathType Leaf) {
+        Copy-Item -LiteralPath $original -Destination $sourceRoot
+    }
+    else {
+        Get-ChildItem -LiteralPath $original -File -Recurse | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($projectRoot, $_.FullName)
+            if ($relative -notmatch '(^|[\\/])(obj|bin|\.vs|Log|Screenshot)([\\/]|$)' -and $_.Name -notin @('user.config','matches.db','placement.config')) {
+                $destination = Join-Path $sourceRoot $relative
+                New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+                Copy-Item -LiteralPath $_.FullName -Destination $destination
+            }
+        }
+    }
+}
+$archives += New-Archive (Join-Path $stage 'source') $sourceName
+foreach ($archive in $archives) {
+    Copy-Item -LiteralPath $archive -Destination $OutputDirectory
+    Get-FileHash -LiteralPath (Join-Path $OutputDirectory (Split-Path -Leaf $archive)) -Algorithm SHA256
+}
+Write-Host "Publish staging: $stage"

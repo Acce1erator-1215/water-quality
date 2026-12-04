@@ -1,0 +1,64 @@
+using System.Windows;
+using RestoreWindowPlace;
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
+using System.Threading;
+using ApeRadar.Utils;
+
+namespace ApeRadar
+{
+    /// <summary>
+    /// Interaction logic for App.xaml
+    /// </summary>
+    public partial class App : Application
+    {
+        private Mutex? windowMarker;
+        public WindowPlace WindowPlace { get; private set; } = null!;
+
+        public App()
+        {
+            System.IO.Directory.SetCurrentDirectory(System.AppContext.BaseDirectory);
+        }
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            windowMarker = GameStartup.MarkOpenWindow(e.Args.Length == 1 && e.Args[0] == GameStartup.OpenArgument);
+            if (windowMarker == null)
+            {
+                Shutdown();
+                return;
+            }
+
+            WindowPlace = new WindowPlace("placement.config");
+            base.OnStartup(e);
+            MainWindow = new MainWindow();
+            MainWindow.Show();
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        internal static void ThemeCaption(Window window)
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            if (handle != IntPtr.Zero && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
+            {
+                int dark = ApeRadar.Properties.Settings.Default.DarkMode ? 1 : 0;
+                DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                {
+                    int caption = dark == 1 ? 0x002A2A2A : -1;
+                    DwmSetWindowAttribute(handle, 35, ref caption, sizeof(int));
+                }
+            }
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            base.OnExit(e);
+            WindowPlace?.Save();
+            windowMarker?.Dispose();
+        }
+    }
+}

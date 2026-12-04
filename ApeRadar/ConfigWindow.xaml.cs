@@ -1,0 +1,304 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows;
+using System.Windows.Forms;
+using ApeRadar.Models;
+using ApeRadar.Utils;
+using Microsoft.Win32;
+
+namespace ApeRadar
+{
+    partial class ConfigWindow : Window
+    {
+        private sealed record ColorPreset(string Title, string Hex, Brush Brush);
+        private bool syncingBackgroundPreset;
+        private string[]? installedFonts;
+        private string gamePathDraft = "";
+
+        private void LoadSettings()
+        {
+            var settings = Properties.Settings.Default;
+            SetGamePathDraft(settings.GamePath);
+            AutomaticUpdates.IsChecked = settings.AutomaticUpdates;
+            try { AutoStartWithGame.IsChecked = GameStartup.IsEnabled; }
+            catch (Exception ex) when (GameStartup.IsConfigurationError(ex))
+            {
+                LogUtils.WriteError("Read automatic game startup", ex);
+                AutoStartWithGame.IsEnabled = false;
+            }
+            ComboBoxServer.SelectedValue = settings.Server;
+            ChkBoxSecondaryServerEnabled.IsChecked = settings.SecondaryServerEnabled;
+            ComboBoxSecondaryServer.SelectedValue = settings.SecondaryServer;
+            ComboBoxInterfaceLanguage.SelectedValue = settings.Language;
+            ComboBoxShipNameLanguage.SelectedValue = settings.ShipNameLanguage;
+            ComboBoxAPIType.SelectedValue = settings.APITypeSelection;
+            ComboBoxColorStyle.SelectedIndex = settings.ColorStyle;
+            ChkBoxShowDevastatingStrikes.IsChecked = settings.ShowDevastatingStrikes;
+            SliderPlayerColumnFontSize.Value = settings.PlayerColumnFontSize;
+            SliderStatisticsColumnFontSize.Value = settings.StatisticsColumnFontSize;
+            CustomFontEnabled.IsChecked = settings.UseCustomFont;
+            ShowAllFonts.IsChecked = !Appearance.FeaturedFonts.Contains(settings.CustomFont, StringComparer.OrdinalIgnoreCase);
+            SetFontChoices(settings.CustomFont);
+            BackgroundPresets.ItemsSource = Appearance.BackgroundPresets.Select(preset =>
+            {
+                Appearance.TryColor(preset.Hex, out var color);
+                return new ColorPreset((string)FindResource(preset.NameKey), preset.Hex, new SolidColorBrush(color));
+            }).ToArray();
+            BackgroundColorEnabled.IsChecked = settings.UseBackgroundColor;
+            BackgroundColorText.Text = settings.BackgroundColor;
+            BackgroundImageEnabled.IsChecked = settings.UseBackgroundImage;
+            BackgroundImageFile.Text = settings.BackgroundImagePath;
+            ImageOpacity.Value = settings.BackgroundImageOpacity;
+            GlassEnabled.IsChecked = settings.UseGlass;
+            GlassAmount.Value = settings.GlassTransparency;
+        }
+
+        private int SaveSettings()
+        {
+            var settings = Properties.Settings.Default;
+            string gamePath = gamePathDraft.Trim().Trim('"').Trim();
+            bool gamePathChanged = !string.Equals(gamePath, settings.GamePath, StringComparison.OrdinalIgnoreCase);
+            bool autoStart = AutoStartWithGame.IsChecked == true;
+            if (autoStart && !GameStartup.IsGameFolder(gamePath))
+            {
+                ShowAppearanceError("AutoStartGameFolderRequired", ComboBoxGamePath);
+                return -2;
+            }
+
+            if (gamePathChanged && gamePath.Length > 0 && !File.Exists(Path.Combine(gamePath, "WorldOfWarships.exe")) &&
+                System.Windows.MessageBox.Show(this, (string)FindResource("MsgBoxGamePathErrorConfirmation"),
+                    (string)FindResource("MsgBoxConfirmation"), MessageBoxButton.YesNo, MessageBoxImage.Exclamation) != MessageBoxResult.Yes)
+                return -2;
+
+            if (BackgroundColorEnabled.IsChecked == true && !Appearance.TryColor(BackgroundColorText.Text, out _))
+            {
+                ShowAppearanceError("InvalidBackgroundColor", BackgroundColorText);
+                return -2;
+            }
+
+            string imagePath = BackgroundImageFile.Text.Trim().Trim('"');
+            if (BackgroundImageEnabled.IsChecked == true && Appearance.ReadImage(imagePath) == null)
+            {
+                ShowAppearanceError("InvalidBackgroundImage", BackgroundImageFile);
+                return -2;
+            }
+
+            settings.AutomaticUpdates = AutomaticUpdates.IsChecked == true;
+            settings.UseCustomFont = CustomFontEnabled.IsChecked == true;
+            settings.CustomFont = FontChoice.SelectedItem as string ?? settings.CustomFont;
+            settings.UseBackgroundColor = BackgroundColorEnabled.IsChecked == true;
+            settings.BackgroundColor = BackgroundColorText.Text.Trim();
+            settings.UseBackgroundImage = BackgroundImageEnabled.IsChecked == true;
+            settings.BackgroundImagePath = imagePath;
+            settings.BackgroundImageOpacity = ImageOpacity.Value;
+            settings.UseGlass = GlassEnabled.IsChecked == true;
+            settings.GlassTransparency = GlassAmount.Value;
+            if (gamePathChanged) settings.GamePath = gamePath;
+            settings.Server = ComboBoxServer.SelectedValue as string ?? settings.Server;
+            settings.SecondaryServerEnabled = ChkBoxSecondaryServerEnabled.IsChecked == true;
+            settings.SecondaryServer = ComboBoxSecondaryServer.SelectedValue as string ?? settings.SecondaryServer;
+            settings.Language = ComboBoxInterfaceLanguage.SelectedValue as string ?? settings.Language;
+            settings.ShipNameLanguage = ComboBoxShipNameLanguage.SelectedValue as string ?? settings.ShipNameLanguage;
+            settings.APITypeSelection = ComboBoxAPIType.SelectedValue as string ?? settings.APITypeSelection;
+            settings.ColorStyle = ComboBoxColorStyle.SelectedIndex;
+            settings.ShowDevastatingStrikes = ChkBoxShowDevastatingStrikes.IsChecked == true;
+            settings.PlayerColumnFontSize = SliderPlayerColumnFontSize.Value;
+            settings.StatisticsColumnFontSize = SliderStatisticsColumnFontSize.Value;
+            try
+            {
+                settings.Save();
+            }
+            catch (System.Configuration.ConfigurationErrorsException ex)
+            {
+                LogUtils.WriteError("Settings", ex);
+                settings.Reload();
+                return -1;
+            }
+
+            if (AutoStartWithGame.IsEnabled)
+            {
+                try { GameStartup.Configure(autoStart, gamePath); }
+                catch (Exception ex) when (GameStartup.IsConfigurationError(ex))
+                {
+                    LogUtils.WriteError("Save automatic game startup", ex);
+                    ShowAppearanceError(ex is PathTooLongException ? "AutoStartPathTooLong" : "AutoStartSaveFailed", AutoStartWithGame);
+                    return -2;
+                }
+            }
+
+            return 0;
+        }
+
+        private void AutoDetectGamePath()
+        {
+            ComboBoxGamePath.Items.Clear();
+            RegistryKey hkcuUninstall = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall")!;
+            RegistryKey hklmUninstall = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall")!;
+
+            foreach (string subKeyName in hkcuUninstall.GetSubKeyNames())
+            {
+                RegistryKey key = hkcuUninstall.OpenSubKey(subKeyName)!;
+                string publisher = (key.GetValue("Publisher") ?? "").ToString()!;
+                if (publisher == "Wargaming.net" || publisher == "Wargaming Group Limited" || publisher == "360.cn" || publisher == "Lesta Games")
+                {
+                    string installLocation = (key.GetValue("InstallLocation") ?? "").ToString()!;
+                    if (Directory.Exists(installLocation))
+                    {
+                        if (File.Exists($@"{installLocation}\WorldOfWarships.exe"))
+                        {
+                            ComboBoxGamePath.Items.Add(installLocation);
+                        }
+                    }
+                }
+            }
+            foreach (string subKeyName in hklmUninstall.GetSubKeyNames())
+            {
+                RegistryKey key = hklmUninstall.OpenSubKey(subKeyName)!;
+                string publisher = (key.GetValue("Publisher") ?? "").ToString()!;
+                if (publisher == "Wargaming.net" || publisher == "Wargaming Group Limited" || publisher == "360.cn" || publisher == "Lesta Games")
+                {
+                    string installLocation = (key.GetValue("InstallLocation") ?? "").ToString()!;
+                    if (Directory.Exists(installLocation))
+                    {
+                        if (File.Exists($@"{installLocation}\WorldOfWarships.exe"))
+                        {
+                            ComboBoxGamePath.Items.Add(installLocation);
+                        }
+                    }
+                }
+            }
+        }
+
+        public ConfigWindow()
+        {
+            InitializeComponent();
+            SourceInitialized += (_, _) => App.ThemeCaption(this);
+            AutoDetectGamePath();
+            LoadSettings();
+            ComboBoxGamePath.AddHandler(System.Windows.Controls.TextBox.TextChangedEvent, new TextChangedEventHandler(GamePath_TextChanged));
+        }
+
+        private void SetGamePathDraft(string path)
+        {
+            gamePathDraft = path;
+            ComboBoxGamePath.SelectedItem = ComboBoxGamePath.Items.Contains(path) ? path : null;
+            ComboBoxGamePath.Text = path;
+        }
+
+        private void GamePath_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (e.OriginalSource is System.Windows.Controls.TextBox { IsKeyboardFocused: true } editor)
+                gamePathDraft = editor.Text;
+        }
+
+        private void GamePath_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ComboBoxGamePath.SelectedItem is string path &&
+                (ComboBoxGamePath.IsDropDownOpen || ComboBoxGamePath.IsKeyboardFocusWithin))
+                gamePathDraft = path;
+        }
+
+        private void ShowAppearanceError(string label, System.Windows.Controls.Control control)
+        {
+            System.Windows.MessageBox.Show(this, (string)FindResource(label), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            control.Focus();
+        }
+
+        private void SetFontChoices(string? selection)
+        {
+            var choices = ShowAllFonts.IsChecked == true
+                ? installedFonts ??= System.Windows.Media.Fonts.SystemFontFamilies.Select(font => font.Source)
+                    .Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToArray()
+                : Appearance.FeaturedFonts;
+            FontChoice.ItemsSource = choices;
+            FontChoice.SelectedItem = choices.FirstOrDefault(name => string.Equals(name, selection, StringComparison.OrdinalIgnoreCase))
+                ?? Appearance.FeaturedFonts[0];
+        }
+
+        private void ShowAllFonts_Click(object sender, RoutedEventArgs e) => SetFontChoices(FontChoice.SelectedItem as string);
+
+        private void FontChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (FontPreview != null && FontChoice.SelectedItem is string font)
+                FontPreview.FontFamily = Appearance.Font(font);
+        }
+
+        private void BackgroundColorText_Changed(object sender, TextChangedEventArgs e) => SyncBackgroundPreset();
+
+        private void BackgroundColorEnabled_Changed(object sender, RoutedEventArgs e) => SyncBackgroundPreset();
+
+        private void SyncBackgroundPreset()
+        {
+            if (ColorSwatch == null || BackgroundPresets == null || BackgroundColorText == null) return;
+
+            bool valid = Appearance.TryColor(BackgroundColorText.Text, out var color);
+            ColorSwatch.Background = valid ? new SolidColorBrush(color) : Brushes.Transparent;
+            syncingBackgroundPreset = true;
+            BackgroundPresets.SelectedValue = valid && BackgroundColorEnabled.IsChecked == true
+                ? $"#{color.R:X2}{color.G:X2}{color.B:X2}" : null;
+            syncingBackgroundPreset = false;
+        }
+
+        private void BackgroundPresets_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (syncingBackgroundPreset || BackgroundPresets.SelectedItem is not ColorPreset preset) return;
+
+            BackgroundColorText.Text = preset.Hex;
+            BackgroundColorEnabled.IsChecked = true;
+        }
+
+        private void ChooseBackgroundColor_Click(object sender, RoutedEventArgs e)
+        {
+            using var picker = new ColorDialog { FullOpen = true };
+            if (Appearance.TryColor(BackgroundColorText.Text, out var color))
+                picker.Color = System.Drawing.Color.FromArgb(color.R, color.G, color.B);
+            if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                BackgroundColorText.Text = $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}";
+        }
+
+        private void ChooseBackgroundImage_Click(object sender, RoutedEventArgs e)
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog {
+                Title = (string)FindResource("BackgroundImageLabel"),
+                Filter = $"{FindResource("BackgroundImageLabel")} (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff"
+            };
+            if (picker.ShowDialog(this) == true)
+                BackgroundImageFile.Text = picker.FileName;
+        }
+
+        private void BtnBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            FolderBrowserDialog dialog = new();
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                SetGamePathDraft(dialog.SelectedPath);
+            }
+        }
+
+        private async void CheckForUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            if (Owner is not MainWindow main) return;
+            CheckForUpdates.IsEnabled = false;
+            try { await main.CheckForUpdate(this); }
+            finally { CheckForUpdates.IsEnabled = true; }
+        }
+
+        private void BtnSave_Click(object sender, RoutedEventArgs e)
+        {
+            int result = SaveSettings();
+            if (result == 0)
+            {
+                DialogResult = true;
+            }
+            else if (result == -1)
+            {
+                System.Windows.MessageBox.Show(TryFindResource("MsgBoxInputError") as string, TryFindResource("MsgBoxError") as string, MessageBoxButton.OK, MessageBoxImage.Exclamation);
+            }
+
+        }
+
+    }
+}

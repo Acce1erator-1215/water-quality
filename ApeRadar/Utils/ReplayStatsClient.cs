@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using ApeRadar.Models;
+using Newtonsoft.Json.Linq;
+
+namespace ApeRadar.Utils
+{
+    internal sealed class ReplayStatsClient
+    {
+        internal sealed record RosterResult(List<Player> Players, bool Complete);
+        private sealed record Cached(DateTimeOffset Until, Lazy<Task<JToken?>> Value);
+        private readonly ConcurrentDictionary<string, Cached> cache = new();
+        private readonly SemaphoreSlim replayRequests = new(8);
+        private readonly Func<string, CancellationToken, Task<JObject>> getJson;
+        public ReplayStatsClient() : this(NetworkUtils.GetJson) { }
+        internal ReplayStatsClient(Func<string, CancellationToken, Task<JObject>> getJson) => this.getJson = getJson;
+
+        public void ClearCache() => cache.Clear();
+
+        private async Task<JToken?> Fetch(string url, CancellationToken token, bool background)
+        {
+            token.ThrowIfCancellationRequested();
+            var now = DateTimeOffset.UtcNow;
+            if (cache.Count >= 2048)
+            {
+                foreach (var entry in cache.OrderBy(entry => entry.Value.Until).Take(256))
+                    cache.TryRemove(entry);
+            }
+            var next = new Cached(now.AddMinutes(5), new Lazy<Task<JToken?>>(() => Download(url, background)));
+            var cached = cache.AddOrUpdate(url, next, (_, old) => old.Until > now ? old : next);
+            try
+            {
+                var data = await cached.Value.Value.WaitAsync(token).ConfigureAwait(false);
+                if (data == null) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
+                return data;
+            }
+            catch
+            {
+                if (!token.IsCancellationRequested) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
+                throw;
+            }
+        }
+
+        private async Task<JToken?> Download(string url, bool background)
+        {
+            if (background) await replayRequests.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var reply = await getJson(url, CancellationToken.None).ConfigureAwait(false);
+                return (string?)reply["status"] switch
+                {
+                    "ok" => reply["data"],
+                    "not_found" => null,
+                    _ => throw new HttpRequestException("HttpRequestFailed")
+                };
+            }
+            finally { if (background) replayRequests.Release(); }
+        }
+
+        public Task<string?> LookupAccountId(Server server, string name, CancellationToken token) =>
+            FindAccount(Root(server), name, token, background: false);
+
+        private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background)
+        {
+            var found = (await Fetch(root + "search/" + Uri.EscapeDataString(name), token, background).ConfigureAwait(false) as JArray)?
+                .OfType<JObject>().FirstOrDefault(row => string.Equals((string?)row["name"], name, StringComparison.OrdinalIgnoreCase));
+            return uint.TryParse((string?)found?["spa_id"], out uint id) && id != 0
+                ? id.ToString(CultureInfo.InvariantCulture) : null;
+        }
+
+        public async Task<int?> QueryDevastatingStrikes(Player player, Server server, CancellationToken token = default)
+        {
+            const string achievementId = "4282573744";
+            string root = Root(server);
+            try
+            {
+                string? id = player.ID == "-1" ? await FindAccount(root, player.Name, token, false).ConfigureAwait(false) : player.ID;
+                if (id == null) return null;
+                var data = await Fetch($"{root}{id}/achievements/", token, false).ConfigureAwait(false);
+                var achievements = (data as JObject)?[id]?.SelectToken("statistics.achievements") as JObject;
+                if (achievements == null) return null;
+                return achievements.TryGetValue(achievementId, out var entry) ? (int?)entry["count"] : 0;
+            }
+            catch (OperationCanceledException) { return null; }
+            catch (Exception ex) when (IsLookupFailure(ex)) { return null; }
+        }
+
+        public async Task<RosterResult> QueryRoster(JArray vehicles, Server primary, Server? secondary,
+            bool includeShipStats, CancellationToken token = default, bool background = false)
+        {
+            token.ThrowIfCancellationRequested();
+            var result = await Task.WhenAll(vehicles.OfType<JObject>().Select(async vehicle =>
+            {
+                string name = (string?)vehicle["name"] ?? "";
+                string shipId = (string?)vehicle["shipId"] ?? "-1";
+                string relation = (string?)vehicle["relation"] ?? "2";
+                Server server = relation == "2" && secondary.HasValue ? secondary.Value : primary;
+                var player = new Player(name, server, relation, shipId);
+                if (name.Length == 0 || name.StartsWith(":") || (int?)vehicle["id"] is <= 30) return (player, true);
+
+                bool complete = true;
+                async Task<JToken?> Optional(string url)
+                {
+                    try { return await Fetch(url, token, background).ConfigureAwait(false); }
+                    catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex))
+                    {
+                        complete = false;
+                        return null;
+                    }
+                }
+
+                string root = Root(server);
+                string? id;
+                try { id = await FindAccount(root, name, token, background).ConfigureAwait(false); }
+                catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return (player, false); }
+                if (id == null) return (player, true);
+                player.ID = id;
+                var fields = await Task.WhenAll(Optional($"{root}{id}/"), Optional($"{root}{id}/clans/"),
+                    includeShipStats ? Optional($"{root}{id}/ships/{shipId}/pvp/") : Task.FromResult<JToken?>(null)).ConfigureAwait(false);
+                var account = (fields[0] as JObject)?[id] as JObject;
+                var clan = (fields[1] as JObject)?["clan"] as JObject;
+                var ship = (fields[2] as JObject)?[id] as JObject;
+                if ((string?)clan?["tag"] is { Length: > 0 } tag)
+                {
+                    player.ClanTag = $"[{tag}]";
+                    player.ClanColor = ClanColors.Read(clan?["color"]) ?? await ClanColors.QueryAsync(server, tag).ConfigureAwait(false);
+                }
+
+                player.IsHidden = account?["hidden_profile"] is JValue { Value: true };
+                if (player.IsHidden) return (player, complete);
+                if (fields[0] != null && account?["statistics"] is not JObject) complete = false;
+                if (includeShipStats && fields[2] != null && ship?["statistics"] is not JObject) complete = false;
+                player.Karma = Metric(account?.SelectToken("statistics.basic") as JObject, "karma");
+                var stats = account?["statistics"] as JObject;
+                var pvp = stats?["pvp"] as JObject;
+                var shipStats = ((ship?["statistics"] as JObject)?[shipId] as JObject)?["pvp"] as JObject;
+                player.Battles = BattleCount(pvp);
+                player.Wins = player.Battles == 0 ? 0 : Metric(pvp, "wins");
+                player.TotalExp = player.Battles == 0 ? 0 : Metric(pvp, "original_exp");
+                player.AvgExpPerBattle = Average(pvp, "original_exp", player.Battles);
+                player.AccountWinrate = Average(pvp, "wins", player.Battles);
+                player.AccountAvgDamage = Average(pvp, "damage_dealt", player.Battles);
+                player.ShipBattles = BattleCount(shipStats);
+                player.ShipWins = player.ShipBattles == 0 ? 0 : Metric(shipStats, "wins");
+                player.ShipTotalDmg = player.ShipBattles == 0 ? 0 : Metric(shipStats, "damage_dealt");
+                player.ShipTotalExp = player.ShipBattles == 0 ? 0 : Metric(shipStats, "original_exp");
+                player.ShipAvgExpPerBattle = Average(shipStats, "original_exp", player.ShipBattles);
+                player.ShipWinrate = Average(shipStats, "wins", player.ShipBattles);
+                player.ShipAvgDmgPerBattle = Average(shipStats, "damage_dealt", player.ShipBattles);
+                var solo = stats?["pvp_solo"] as JObject;
+                var div2 = stats?["pvp_div2"] as JObject;
+                var div3 = stats?["pvp_div3"] as JObject;
+                player.Battles_Solo = BattleCount(solo);
+                player.Battles_Div2 = BattleCount(div2);
+                player.Battles_Div3 = BattleCount(div3);
+                player.AccountWinrate_Solo = Average(solo, "wins", player.Battles_Solo);
+                player.AccountWinrate_Div2 = Average(div2, "wins", player.Battles_Div2);
+                player.AccountWinrate_Div3 = Average(div3, "wins", player.Battles_Div3);
+                player.WeightedWinrate = ApiUtils.CalcWeightedWinrate(player.AccountWinrate_Solo, player.Battles_Solo,
+                    player.AccountWinrate_Div2, player.Battles_Div2, player.AccountWinrate_Div3, player.Battles_Div3,
+                    player.ShipWinrate, player.ShipBattles);
+                return (player, complete);
+            })).ConfigureAwait(false);
+            return new RosterResult(result.Select(row => row.Item1).ToList(), result.All(row => row.Item2));
+        }
+
+        private static string Root(Server server) => $"https://vortex.{ServerExt.GetFullUrlStringByServer(server)}/api/accounts/";
+        private static bool IsLookupFailure(Exception ex) => ex is HttpRequestException or TaskCanceledException or Newtonsoft.Json.JsonException;
+        private static double BattleCount(JObject? row) => row is { Count: 0 } ? 0 : Metric(row, "battles_count");
+        private static double Metric(JObject? row, string key) =>
+            row?[key] is JValue { Type: JTokenType.Integer or JTokenType.Float } value ? value.Value<double>() : -1;
+        private static double Average(JObject? stats, string key, double battles) =>
+            battles == 0 ? 0 : battles > 0 && Metric(stats, key) is double count && count >= 0 ? count / battles : -1;
+    }
+}

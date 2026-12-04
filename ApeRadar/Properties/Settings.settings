@@ -1,0 +1,167 @@
+<?xml version='1.0' encoding='utf-8'?>
+<SettingsFile xmlns="http://schemas.microsoft.com/VisualStudio/2004/01/settings" CurrentProfile="(Default)" GeneratedClassNamespace="ApeRadar.Properties" GeneratedClassName="Settings">
+  <Profiles />
+  <Settings>
+    <Setting Name="SoftwareVersion" Type="System.String" Scope="Application">
+      <Value Profile="(Default)">2.1.0</Value>
+    </Setting>
+    <Setting Name="SoftwareDate" Type="System.String" Scope="Application">
+      <Value Profile="(Default)">20230624</Value>
+    </Setting>
+    <Setting Name="SettingsUpgradeDone" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="Server" Type="System.String" Scope="User">
+      <Value Profile="(Default)">AUTO</Value>
+    </Setting>
+    <Setting Name="SecondaryServerEnabled" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="SecondaryServer" Type="System.String" Scope="User">
+      <Value Profile="(Default)">EU</Value>
+    </Setting>
+    <Setting Name="DarkMode" Type="System.Boolean" Scope="User"><Value Profile="(Default)">True</Value></Setting>
+    <Setting Name="ShowDevastatingStrikes" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="UseCustomFont" Type="System.Boolean" Scope="User"><Value Profile="(Default)">False</Value></Setting>
+    <Setting Name="CustomFont" Type="System.String" Scope="User"><Value Profile="(Default)">Microsoft JhengHei UI</Value></Setting>
+    <Setting Name="UseBackgroundColor" Type="System.Boolean" Scope="User"><Value Profile="(Default)">False</Value></Setting>
+    <Setting Name="BackgroundColor" Type="System.String" Scope="User"><Value Profile="(Default)">#264052</Value></Setting>
+    <Setting Name="UseBackgroundImage" Type="System.Boolean" Scope="User"><Value Profile="(Default)">False</Value></Setting>
+    <Setting Name="BackgroundImagePath" Type="System.String" Scope="User"><Value Profile="(Default)"></Value></Setting>
+    <Setting Name="BackgroundImageOpacity" Type="System.Double" Scope="User"><Value Profile="(Default)">55</Value></Setting>
+    <Setting Name="UseGlass" Type="System.Boolean" Scope="User"><Value Profile="(Default)">False</Value></Setting>
+    <Setting Name="GlassTransparency" Type="System.Double" Scope="User"><Value Profile="(Default)">30</Value></Setting>
+    <Setting Name="OverviewLayout" Type="System.Boolean" Scope="User"><Value Profile="(Default)">True</Value></Setting>
+    <Setting Name="AutomaticUpdates" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="GamePath" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="Language" Type="System.String" Scope="User">
+      <Value Profile="(Default)">ZH_TW</Value>
+    </Setting>
+    <Setting Name="ShipNameLanguage" Type="System.String" Scope="User">
+      <Value Profile="(Default)">AUTO</Value>
+    </Setting>
+    <Setting Name="ColorStyle" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">2</Value>
+    </Setting>
+    <Setting Name="ApeIcon" Type="System.String" Scope="User">
+      <Value Profile="(Default)">🐵</Value>
+    </Setting>
+    <Setting Name="UnicumIcon" Type="System.String" Scope="User">
+      <Value Profile="(Default)">🏅</Value>
+    </Setting>
+    <Setting Name="HiddenIcon" Type="System.String" Scope="User">
+      <Value Profile="(Default)">🚫</Value>
+    </Setting>
+    <Setting Name="WatchIcon" Type="System.String" Scope="User">
+      <Value Profile="(Default)">⚠️</Value>
+    </Setting>
+    <Setting Name="AccountWinrateVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="WeightedWinrateVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="ShipWinrateVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="TagVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="AccountAvgExpVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="ShipAvgExpVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">2</Value>
+    </Setting>
+    <Setting Name="ShipAvgDmgVisibility" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="PlayerColumnFontSize" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">18</Value>
+    </Setting>
+    <Setting Name="StatisticsColumnFontSize" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">16</Value>
+    </Setting>
+    <Setting Name="DetailedStatisticsFontSize" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">16</Value>
+    </Setting>
+    <Setting Name="OutputTextFontSize" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">14</Value>
+    </Setting>
+    <Setting Name="EnemiesDisplayMirrored" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="PlayerListSortBy" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="PlayerNamesVisibility" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="WinrateChartType" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">5</Value>
+    </Setting>
+    <Setting Name="WinrateTypeUsed" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="ApeWinrateThreshold" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">47</Value>
+    </Setting>
+    <Setting Name="ApeBattleCountThreshold" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">0</Value>
+    </Setting>
+    <Setting Name="UnicumWinrateThreshold" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">58</Value>
+    </Setting>
+    <Setting Name="UnicumBattleCountThreshold" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">500</Value>
+    </Setting>
+    <Setting Name="WeightedWinrateAccountSoloWeightMultiplier" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">5</Value>
+    </Setting>
+    <Setting Name="WeightedWinrateAccountDiv2WeightMultiplier" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">2</Value>
+    </Setting>
+    <Setting Name="WeightedWinrateAccountDiv3WeightMultiplier" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">1</Value>
+    </Setting>
+    <Setting Name="WeightedWinrateShipMaxWeight" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">20</Value>
+    </Setting>
+    <Setting Name="WeightedWinrateShipBattlesAtMaxWeight" Type="System.Int32" Scope="User">
+      <Value Profile="(Default)">60</Value>
+    </Setting>
+    <Setting Name="OutputTextTemplateGeneralStatistics" Type="System.String" Scope="User">
+      <Value Profile="(Default)">我方高勝率艦艇：{AllyUnicumList}。我方低勝率艦艇：{AllyApeList}。我方隱藏戰績：{AllyHiddenList}。敵方高勝率艦艇：{EnemyUnicumList}。敵方低勝率艦艇：{EnemyApeList}。敵方隱藏戰績：{EnemyHiddenList}。</Value>
+    </Setting>
+    <Setting Name="OutputTextDelimiter" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="OutputTextShortMode" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="OutputTextExcludeSelf" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="OutputTextUnlock" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="OutputTextAutoCopy" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">True</Value>
+    </Setting>
+    <Setting Name="OutputTextTemplateParticularPlayerStatistics" Type="System.String" Scope="User">
+      <Value Profile="(Default)">{ClanTag} {PlayerName}（{ShipName}），帳號 {AccountBattles} 場、勝率 {AccountWinrate}，單艦 {ShipBattles} 場、勝率 {ShipWinrate}、平均傷害 {ShipAvgDmg}。</Value>
+    </Setting>
+    <Setting Name="APITypeSelection" Type="System.String" Scope="User">
+      <Value Profile="(Default)">VORTEX</Value>
+    </Setting>
+    <Setting Name="DebugMode" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+  </Settings>
+</SettingsFile>

@@ -1,0 +1,26 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Canvas" Color="#EEF1F4"/>
+    <SolidColorBrush x:Key="Panel" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Rail" Color="#DFE5E9"/>
+    <SolidColorBrush x:Key="Surface" Color="#F2F5F7"/>
+    <SolidColorBrush x:Key="Edge" Color="#CAD3DA"/>
+    <SolidColorBrush x:Key="TeamStripe" Color="Transparent"/>
+    <SolidColorBrush x:Key="Ink" Color="#16232C"/>
+    <SolidColorBrush x:Key="Muted" Color="#48606E"/>
+    <SolidColorBrush x:Key="Accent" Color="#006A61"/>
+    <SolidColorBrush x:Key="Enemy" Color="#A43E34"/>
+    <SolidColorBrush x:Key="Focus" Color="#D6EBE9"/>
+    <SolidColorBrush x:Key="Red" Color="#812F2B"/>
+    <SolidColorBrush x:Key="Gold" Color="#634D03"/>
+    <SolidColorBrush x:Key="Green" Color="#235A32"/>
+    <SolidColorBrush x:Key="Cyan" Color="#005C63"/>
+    <SolidColorBrush x:Key="Purple" Color="#68318A"/>
+    <SolidColorBrush x:Key="Orange" Color="#8B4500"/>
+    <SolidColorBrush x:Key="DeepGreen" Color="#21652B"/>
+    <SolidColorBrush x:Key="Violet" Color="#5F147A"/>
+    <SolidColorBrush x:Key="ShipMark" Color="#37434B"/>
+    <SolidColorBrush x:Key="OutcomeWin" Color="#237347"/>
+    <SolidColorBrush x:Key="OutcomeLoss" Color="#A63E49"/>
+    <SolidColorBrush x:Key="OutcomeNeutral" Color="#535861"/>
+    <SolidColorBrush x:Key="CurrentKarmaInk" Color="#005E60"/>
+</ResourceDictionary>

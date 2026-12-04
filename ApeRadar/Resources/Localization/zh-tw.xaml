@@ -1,0 +1,519 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:system="clr-namespace:System;assembly=mscorlib">
+    <FontFamily x:Key="InterfaceFont">Noto Sans TC, Microsoft JhengHei UI, Segoe UI</FontFamily>
+    <system:String x:Key="WindowTitleConfig">設定</system:String>
+    <system:String x:Key="WindowTitleApeRadar">水質檢測器</system:String>
+
+    <system:String x:Key="DataGridHeaderPlayer">玩家</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsAccount">帳號</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsWeighted">加權</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsShip">單艦</system:String>
+    <system:String x:Key="DataGridHeaderTag">成分</system:String>
+    <system:String x:Key="DataGridHeaderServer">伺服器</system:String>
+    <system:String x:Key="DataGridHeaderID">ID</system:String>
+    <system:String x:Key="DataGridHeaderName">名稱</system:String>
+    <system:String x:Key="DataGridHeaderTime">時間</system:String>
+    <system:String x:Key="DataGridHeaderMessage">訊息</system:String>
+    <system:String x:Key="DataGridToolTipAccount">帳號</system:String>
+    <system:String x:Key="DataGridToolTipWeighted">加權</system:String>
+    <system:String x:Key="DataGridToolTipShip">單艦</system:String>
+    <system:String x:Key="DataGridToolTipBattles">場數</system:String>
+    <system:String x:Key="DataGridToolTipWinrate">勝率</system:String>
+    <system:String x:Key="DataGridToolTipAvgExp">平均經驗</system:String>
+    <system:String x:Key="DataGridToolTipAvgDmg">平均傷害</system:String>
+    <system:String x:Key="DataGridToolTipSolo">單排</system:String>
+    <system:String x:Key="DataGridToolTipDiv2">雙排</system:String>
+    <system:String x:Key="DataGridToolTipDiv3">三排</system:String>
+
+    <system:String x:Key="WoWsNumbersServerUnknown">無法判定這場對局的伺服器。請確認「設定 → 通用」中的遊戲路徑或伺服器。</system:String>
+    <system:String x:Key="WoWsNumbersServerUnavailable">WoWS Numbers 未提供此伺服器的玩家頁面。</system:String>
+    <system:String x:Key="WoWsNumbersPlayerNotFound">找不到這個玩家的公開帳號。</system:String>
+    <system:String x:Key="WoWsNumbersOpenFailed">無法查詢或開啟 WoWS Numbers。請稍後再試。</system:String>
+    <system:String x:Key="AutomaticUpdates">自動下載並安裝更新</system:String>
+    <system:String x:Key="CheckForUpdates">檢查更新</system:String>
+    <system:String x:Key="UpdateTitle">程式更新</system:String>
+    <system:String x:Key="UpdateDownloading">正在下載 {0}。完成後會重新開啟程式。</system:String>
+    <system:String x:Key="UpdateInstalled">已更新至 {0}。</system:String>
+    <system:String x:Key="UpdateCurrent">目前已是最新版本（{0}）。</system:String>
+    <system:String x:Key="UpdateFailed">無法完成更新。請確認網路連線，並稍後再試。</system:String>
+    <system:String x:Key="BtnSave">儲存</system:String>
+    <system:String x:Key="BtnCancel">取消</system:String>
+    <system:String x:Key="BtnDefault">預設</system:String>
+    <system:String x:Key="BtnInsert">插入</system:String>
+    <system:String x:Key="BtnBrowse">瀏覽</system:String>
+    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center">檢查更新</TextBlock>
+    <system:String x:Key="BtnRefresh">重新整理</system:String>
+    <system:String x:Key="BtnOpen">開啟重播</system:String>
+    <system:String x:Key="BtnConfig">設定</system:String>
+    <system:String x:Key="BtnScreenshot">截圖</system:String>
+
+    <system:String x:Key="ComboBoxItemLanguageAuto">自動</system:String>
+    <system:String x:Key="ComboBoxItemLanguageEnglish">English</system:String>
+    <system:String x:Key="ComboBoxItemLanguageSimplifiedChinese">简体中文</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending">艦種/階級/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndWinrateDescending">艦種/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending">階級/艦種/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndWinrateDescending">階級/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateDescending">勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateAscending">勝率 ↑</system:String>
+    <system:String x:Key="ComboBoxItemSortByBattlesDescending">場數 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByBattlesAscending">場數 ↑</system:String>
+    <system:String x:Key="ComboBoxItemMirroredDisplayDisabled">詳細（同向）</system:String>
+    <system:String x:Key="ComboBoxItemMirroredDisplayEnabled">詳細（鏡像）</system:String>
+    <system:String x:Key="ComboBoxItemPlayerNamesVisible">顯示</system:String>
+    <system:String x:Key="ComboBoxItemPlayerNamesHidden">隱藏</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateAscending">折線圖：勝率 ↑</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateDescending">折線圖：勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndWinrateDescending">條形圖：艦種/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndWinrateDescending">條形圖：階級/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending">條形圖：艦種/階級/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending">條形圖：階級/艦種/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemServerAuto">自動</system:String>
+    <system:String x:Key="ComboBoxItemServerRU">俄服（RU）</system:String>
+    <system:String x:Key="ComboBoxItemServerEU">歐服（EU）</system:String>
+    <system:String x:Key="ComboBoxItemServerNA">美服（NA）</system:String>
+    <system:String x:Key="ComboBoxItemServerASIA">亞服（ASIA）</system:String>
+    <system:String x:Key="ComboBoxItemServerCN">國服（CN）</system:String>
+    <system:String x:Key="ComboBoxItemAccountWinrate">帳號勝率</system:String>
+    <system:String x:Key="ComboBoxItemWeightedWinrate">加權勝率</system:String>
+    <system:String x:Key="ComboBoxItemNoColor">無配色</system:String>
+    <system:String x:Key="ComboBoxItem4Colors">4色</system:String>
+    <system:String x:Key="ComboBoxItem8Colors">8色</system:String>
+    <system:String x:Key="ComboBoxItemRainbow">彩虹</system:String>
+    <system:String x:Key="ComboBoxItemVisible">顯示</system:String>
+    <system:String x:Key="ComboBoxItemFaded">淡化</system:String>
+    <system:String x:Key="ComboBoxItemCollapsed">隱藏</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeVortex">Vortex API</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeWGPublic">WG Public API</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeWGPublicWithYuyukoProxy">WG Public API（透過Yuyuko代理訪問）</system:String>
+
+    <system:String x:Key="LabelAllies">我方隊伍</system:String>
+    <system:String x:Key="LabelEnemies">敵方隊伍</system:String>
+    <system:String x:Key="LabelAverageData">平均資料：</system:String>
+    <system:String x:Key="LabelAverageAccountWinrate">帳號</system:String>
+    <system:String x:Key="LabelAverageWeightedWinrate">加權</system:String>
+    <system:String x:Key="LabelAverageBattleCount">場數</system:String>
+    <system:String x:Key="LabelGamePathIsSet">已設定遊戲路徑</system:String>
+    <system:String x:Key="LabelGamePathIsNotSet">請設定遊戲路徑</system:String>
+    <system:String x:Key="LabelChartType">圖表類型：</system:String>
+    <system:String x:Key="LabelPlayerListSortBy">玩家欄表排序方式：</system:String>
+    <system:String x:Key="LabelDisplayStyle">表格版面：</system:String>
+    <system:String x:Key="LabelPlayerNames">玩家名稱：</system:String>
+    <system:String x:Key="LabelServer">伺服器</system:String>
+    <system:String x:Key="AutoStartWithGame">開啟《戰艦世界》時自動啟動水質檢測器</system:String>
+    <system:String x:Key="AutoStartWithGameHint">登入 Windows 後在背景偵測遊戲。關閉水質檢測器後，仍可在下一次開啟遊戲時自動啟動。</system:String>
+    <system:String x:Key="AutoStartGameFolderRequired">請先選擇含有 WorldOfWarships.exe 的遊戲安裝資料夾。</system:String>
+    <system:String x:Key="AutoStartSaveFailed">無法更新自動啟動設定。</system:String>
+    <system:String x:Key="AutoStartPathTooLong">程式和遊戲的完整路徑太長。請將其中一個移到路徑較短的資料夾。</system:String>
+    <system:String x:Key="LabelGamePath">游戲路徑</system:String>
+    <system:String x:Key="LabelInterfaceLanguage">介面語言</system:String>
+    <system:String x:Key="ShipNamesFollowInterface">跟隨介面語言</system:String>
+    <system:String x:Key="LabelShipNameLanguage">船名顯示語言</system:String>
+    <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">出錯時的<LineBreak/>最大重試次數</TextBlock>
+    <system:String x:Key="LabelSoftwareVersion">軟體版本</system:String>
+    <system:String x:Key="LabelShipListVersion">船名列表版本</system:String>
+    <system:String x:Key="LabelWinrateRangeSettings">勝率范圍相關設定</system:String>
+    <system:String x:Key="LabelWinrateType">使用的勝率標準</system:String>
+    <system:String x:Key="LabelColorStyle">配色風格</system:String>
+    <system:String x:Key="LabelIcon">圖標</system:String>
+    <system:String x:Key="LabelApeIcon">海猴</system:String>
+    <system:String x:Key="LabelUnicumIcon">大佬</system:String>
+    <system:String x:Key="LabelHiddenIcon">隱藏戰績/無法查詢</system:String>
+    <system:String x:Key="LabelWatchIcon">特別關注</system:String>
+    <system:String x:Key="LabelColumnVisibility">選擇顯示的列</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccount">帳號</system:String>
+    <system:String x:Key="LabelColumnVisibilityWeighted">加權</system:String>
+    <system:String x:Key="LabelColumnVisibilityShip">單艦</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">帳號平均經驗</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">單艦平均經驗</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">單艦平均傷害</system:String>
+    <system:String x:Key="LabelColumnVisibilityTag">成分</system:String>
+    <system:String x:Key="LabelFontSize">字型大小</system:String>
+    <system:String x:Key="LabelFontSizePlayerColumn">玩家欄</system:String>
+    <system:String x:Key="LabelFontSizeStatisticsColumn">資料欄</system:String>
+    <system:String x:Key="LabelFontSizeDetailedStatistics">詳細資料</system:String>
+    <system:String x:Key="LabelFontSizeOutputText">輸出文字</system:String>
+    <system:String x:Key="LabelOutputTextTemplateGeneralStatistics">輸出文字模板（全場戰績）</system:String>
+    <system:String x:Key="LabelOutputTextTemplateParticularPlayerStatistics">輸出文字模板（特定玩家戰績）</system:String>
+    <system:String x:Key="LabelInsertTemplateTag">插入標簽</system:String>
+    <system:String x:Key="LabelTemplateTag">標簽：</system:String>
+    <system:String x:Key="LabelTagDefinition">成分定義</system:String>
+    <system:String x:Key="LabelApe">海猴 =</system:String>
+    <system:String x:Key="LabelUnicum">大佬 =</system:String>
+    <system:String x:Key="LabelWinrate">勝率</system:String>
+    <system:String x:Key="LabelBattles">場數</system:String>
+    <system:String x:Key="LabelAnd">且</system:String>
+    <system:String x:Key="LabelBelow">低于</system:String>
+    <system:String x:Key="LabelAbove">高于</system:String>
+    <system:String x:Key="LabelDelimiter">船名之間的分隔符（預設使用空格）</system:String>
+    <system:String x:Key="LabelWeightedWinrate">加權勝率</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1">第一步：</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line1">透過單排、雙排與三排帳號勝率</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line2">計算加權帳號勝率。</system:String>
+    <system:String x:Key="LabelWeightedWinrateWeightMultiplier">權重加成</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountSoloWeightMultiplier">單排</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountDiv2WeightMultiplier">雙排</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountDiv3WeightMultiplier">三排</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartSolo">單排</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDiv2">雙排</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDiv3">三排</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartShip">單艦</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2">第二步：</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line1">透過加權帳號勝率與單艦勝率</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">計算加權勝率。</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">單艦勝率的最大權重</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">最大權重對應的單艦場數</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">每種戰斗類型在加權勝率中的占比</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">（當單艦場數 ≥ 最大權重對應的單艦場數時）</system:String>
+    <system:String x:Key="LabelAboutLine1">本軟體完全免費，且以MIT許可證開源。</system:String>
+    <system:String x:Key="LabelAboutLine2Part1">網站：</system:String>
+    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  QQ群：1012624096 / 272868560</system:String>
+    <system:String x:Key="LabelWatchList">特別關注名單</system:String>
+    <system:String x:Key="LabelPositive">正面</system:String>
+    <system:String x:Key="LabelNegtive">負面</system:String>
+    <system:String x:Key="LabelCheater">外掛 / 腳本</system:String>
+    <system:String x:Key="LabelAPIType">API類型</system:String>
+
+    <system:String x:Key="TabHeaderGeneral">通用</system:String>
+    <system:String x:Key="TabHeaderAppearance">外觀</system:String>
+    <system:String x:Key="TabHeaderWinrateAndTag">勝率與成分</system:String>
+    <system:String x:Key="TabHeaderTextOutput">文字輸出</system:String>
+    <system:String x:Key="TabHeaderTextOutputGeneralStatistics">（全場戰績）</system:String>
+    <system:String x:Key="TabHeaderTextOutputParticularPlayerStatistics">（特定玩家戰績）</system:String>
+    <system:String x:Key="TabHeaderWatchList">特別關注名單</system:String>
+    <system:String x:Key="TabHeaderAdvanced">進階</system:String>
+
+    <ToolTip x:Key="ToolTipGamePath">
+        <TextBlock>
+            建議使用右側下拉按鈕選擇自動檢測到的游戲路徑。
+            <LineBreak/>
+            如果手動選擇，請選擇游戲根目錄（WorldOfWarships.exe所在的資料夾），不要選擇replay資料夾。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipMaximumRetryAttemptsOnError">
+        <TextBlock>
+            如果在取得資料時出錯，軟體將最多重試指定的次數。
+            <LineBreak/>
+            設定為0可禁用重試。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWinrateTypeUsed">
+        <TextBlock>
+            選擇的勝率類型將被顯示在折線圖中，并用于玩家成分的分類。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrate">
+        <TextBlock>
+            加權勝率是考慮組隊因素后，對玩家在特定單艦上預期表現的估計。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateStep1">
+        <TextBlock>
+            帳號單排權重 = 帳號單排場數 * 單排權重加成
+            <LineBreak/>
+            帳號雙排權重 = 帳號雙排場數 * 雙排權重加成
+            <LineBreak/>
+            帳號三排權重 = 帳號三排場數 * 三排權重加成
+            <LineBreak/>
+            加權帳號勝率 = (帳號單排勝率 * 帳號單排權重 + 帳號雙排勝率 * 帳號雙排權重 + 帳號三排勝率 * 帳號三排權重) / (帳號單排權重 + 帳號雙排權重 + 帳號三排權重)
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateWeightMultiplier">
+        <TextBlock>
+            權重加成與每種組隊類型的戰斗場數共同影響每種組隊類型的權重。
+            <LineBreak/>
+            如果所有權重加成都相等，則加權帳號勝率將等于帳號勝率。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateStep2">
+        <TextBlock>
+            單艦權重 = 單艦勝率的最大權重 / 單艦場數&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;（單艦場數 ＜ 最大權重對應的單艦場數）
+            <LineBreak/>
+            &#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;單艦勝率的最大權重&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;（單艦場數 ≥ 最大權重對應的單艦場數）
+            <LineBreak/>
+            帳號權重 = 1 - 單艦權重
+            <LineBreak/>
+            加權勝率 = 加權帳號勝率 * 帳號權重 + 單艦勝率 * 單艦權重
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipColorStyle">
+        <TextBlock>
+            無顏色：
+            <LineBreak/>
+            <Run Foreground="#000000" Background="#FFFFFF">任意勝率</Run>
+            <LineBreak/>
+            <LineBreak/>
+            4色：
+            <LineBreak/>
+            <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FFC71F">47%-52%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#318000">52%-60%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#D042F3">＞60%</Run>
+            <LineBreak/>
+            <LineBreak/>
+            8色（WoWS Numbers的定義）：
+            <LineBreak/>
+            <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FE7903">47%-49%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FFC71F">49%-52%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#44B300">52%-54%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#318000">54%-56%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#02C9B3">56%-60%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#D042F3">60%-65%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#A00DC5">＞65%</Run>
+            <LineBreak/>
+            <LineBreak/>
+            彩虹（無窮多色）：
+            <LineBreak/>
+            從 <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run> 到 <Run Foreground="#FFFFFF" Background="#CC00FF">＞65%</Run> 連續變化
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipGeneralStatistics">
+        <TextBlock>
+            此模板控制開始一場戰斗或打開一個replay檔案時，在右下角的輸出文字框中生成的文字。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipParticularPlayerStatistics">
+        <TextBlock>
+            此模板控制复制一个特定玩家的战绩时（右键单击玩家 -> 復制玩家戰績）得到的文字。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWatchList">
+        <TextBlock>
+            以下是您特别关注名单（右键单击玩家 -> 添加到特別關注名單）中的所有玩家。
+            <LineBreak/>
+            右鍵單擊玩家以在網站上查看其戰績或將其從特別關注名單中移除。
+            <LineBreak/>
+            特別關注名單儲存在當前資料夾下的WatchList.json檔案中。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipAPIType">
+        <TextBlock>
+            Vortex API：支持所有新功能。支持所有伺服器。
+            <LineBreak/>
+            WG Public API：不支持部分新功能。不支持俄服與國服。在這些伺服器上此選項將被忽略且只會使用Vortex API。
+            <LineBreak/>
+            WG Public API（透過Yuyuko代理訪問）：與WG Public API相同，但在中國國內的部分網絡環境下可能會更穩定。
+            <LineBreak/>
+            <LineBreak/>
+            僅推薦在Vortex API持續出錯時選擇其他選項。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipEnableYuyukoAPIPush">
+        <TextBlock>
+            將戰斗資料透過Yuyuko API推送至其他設備以便于查看。（客戶端正在開發中）
+            <LineBreak/>
+            若選擇此項，每場戰斗的必要資料（玩家名稱、UID、公會以及所用船只ID的列表）將被發送至Yuyuko伺服器。
+            <LineBreak/>
+            不會收集任何個人資訊。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipDebugMode">
+        <TextBlock>
+            生成更加詳細的記錄檔案，以便于調試。
+        </TextBlock>
+    </ToolTip>
+
+    <system:String x:Key="ListItemAllyAvgAccountWinrate">友方平均帳號勝率</system:String>
+    <system:String x:Key="ListItemAllyAvgWeightedWinrate">友方平均加權勝率</system:String>
+    <system:String x:Key="ListItemAllyAvgBattles">友方平均場數</system:String>
+    <system:String x:Key="ListItemEnemyAvgAccountWinrate">敵方平均帳號勝率</system:String>
+    <system:String x:Key="ListItemEnemyAvgWeightedWinrate">敵方平均加權勝率</system:String>
+    <system:String x:Key="ListItemEnemyAvgBattles">敵方平均場數</system:String>
+    <system:String x:Key="ListItemAllyApeList">友方海猴名單</system:String>
+    <system:String x:Key="ListItemAllyUnicumList">友方大佬名單</system:String>
+    <system:String x:Key="ListItemAllyHiddenList">友方隱藏戰績名單</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">友方特別關注名單（正面）</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">友方特別關注名單（負面）</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">友方特別關注名單（外掛 / 腳本）</system:String>
+    <system:String x:Key="ListItemAllyApeCount">友方海猴數量</system:String>
+    <system:String x:Key="ListItemAllyUnicumCount">友方大佬數量</system:String>
+    <system:String x:Key="ListItemAllyHiddenCount">友方隱藏戰績數量</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">友方特別關注數量（正面）</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">友方特別關注數量（負面）</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">友方特別關注數量（外掛 / 腳本）</system:String>
+    <system:String x:Key="ListItemEnemyApeList">敵方海猴名單</system:String>
+    <system:String x:Key="ListItemEnemyUnicumList">敵方大佬名單</system:String>
+    <system:String x:Key="ListItemEnemyHiddenList">敵方隱藏戰績名單</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">敵方特別關注名單（正面）</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">敵方特別關注名單（負面）</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">敵方特別關注名單（外掛 / 腳本）</system:String>
+    <system:String x:Key="ListItemEnemyApeCount">敵方海猴數量</system:String>
+    <system:String x:Key="ListItemEnemyUnicumCount">敵方大佬數量</system:String>
+    <system:String x:Key="ListItemEnemyHiddenCount">敵方隱藏戰績數量</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">敵方特別關注數量（正面）</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">敵方特別關注數量（負面）</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">敵方特別關注數量（外掛 / 腳本）</system:String>
+    <system:String x:Key="ListItemApeWinrateThreshold">海猴勝率閾值</system:String>
+    <system:String x:Key="ListItemUnicumWinrateThreshold">大佬勝率閾值</system:String>
+
+    <system:String x:Key="ListItemPlayerName">玩家名稱</system:String>
+    <system:String x:Key="ListItemClanTag">公會標簽</system:String>
+    <system:String x:Key="ListItemShipName">艦艇名稱</system:String>
+    <system:String x:Key="ListItemAccountBattles">帳號總場數</system:String>
+    <system:String x:Key="ListItemShipBattles">單艦場數</system:String>
+    <system:String x:Key="ListItemAccountWinrate">帳號總勝率</system:String>
+    <system:String x:Key="ListItemWeightedWinrate">加權勝率</system:String>
+    <system:String x:Key="ListItemShipWinrate">單艦勝率</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">單艦平均</system:String>
+
+    <system:String x:Key="ChkBoxSecondaryServerEnabled">敵方玩家來自不同的伺服器（跨服CW專用）</system:String>
+    <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">軟體啟動時自動檢查更新</system:String>
+    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">僅當存在重復船時附帶玩家名稱</system:String>
+    <system:String x:Key="ChkBoxExcludeYourself">輸出文字中排除自己</system:String>
+    <system:String x:Key="ChkBoxUnlockOutputTextbox">解鎖輸出文字框</system:String>
+    <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">自動復制輸出文字到剪貼板</system:String>
+    <system:String x:Key="ChkBoxUseOldAPI">使用舊版查詢API</system:String>
+    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">啟用Yuyuko API推送服務（測試版）</system:String>
+    <system:String x:Key="ChkBoxEnableDebugMode">啟用調試模式</system:String>
+
+    <system:String x:Key="NotificationMessageRetrivingData">正在從伺服器取得資料，請稍候…</system:String>
+    <system:String x:Key="NotificationMessageDataRetrieved">資料取得成功。</system:String>
+    <system:String x:Key="NotificationMessageFileError">打開的檔案不是合法的tempArenaInfo.json或.wowsreplay檔案。</system:String>
+    <system:String x:Key="NotificationMessageServerAutoDetectionFailed">自動檢測游戲伺服器失敗，請在設定中手動選擇游戲伺服器。</system:String>
+    <system:String x:Key="NotificationMessageConnectionError">與Wargaming API的網絡連接失敗，請檢查您的網絡連接或稍后再試。</system:String>
+    <system:String x:Key="NotificationMessageJsonError">取得的資料格式不正確，請檢查您的網絡連接或稍后再試。</system:String>
+    <system:String x:Key="NotificationMessageOtherError">發生了一個錯誤，請查看/Log/資料夾中的記錄檔案取得更多資訊。</system:String>
+    <system:String x:Key="NotificationMessageRetrying">重試中。第</system:String>
+    <system:String x:Key="NotificationMessageAttempt">次重試。</system:String>
+    <system:String x:Key="NotificationMessageMaximumAttemptsReached">已達到最大重試次數。操作已終止。</system:String>
+    <system:String x:Key="NotificationMessageScreenshotIsSavedTo">擷取畫面檔案已儲存至</system:String>
+    <system:String x:Key="NotificationMessagePeriod">。</system:String>
+    <system:String x:Key="NotificationMessageSoftwareUpdateDownloading">正在下載軟體更新，請稍候…</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">正在下載船名列表更新，請稍候…</system:String>
+    <system:String x:Key="NotificationMessageSoftwareUpdateComplete">軟體更新完成，即將關閉。重新運行即可使用最新版本。</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateComplete">船名列表更新完成。</system:String>
+    <system:String x:Key="NotificationMessageUpdateConnectionError">與更新伺服器的網絡連接失敗，請檢查您的網絡連接或稍后再試。</system:String>
+    <system:String x:Key="NotificationMessageUpdateFileHashError">從更新伺服器下載的檔案已損壞，請檢查您的網絡連接或稍后再試。</system:String>
+
+    <system:String x:Key="MsgBoxError">錯誤</system:String>
+    <system:String x:Key="MsgBoxInputError">輸入的值不正確。</system:String>
+    <system:String x:Key="MsgBoxGamePathErrorConfirmation">在選擇的資料夾中未找到WorldOfWarships.exe。游戲路徑設定很可能不正確。（例如，您選擇了\replay子資料夾而不是游戲根目錄。）仍然選擇此路徑嗎？</system:String>
+    <system:String x:Key="MsgBoxConfirmation">確認</system:String>
+    <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">我保證我不會在游戲內公共頻道發送任何違反最終用戶許可協議和/或戰艦世界游戲和戰隊規則的內容。</system:String>
+    <system:String x:Key="MsgBoxUpdate">更新</system:String>
+    <system:String x:Key="MsgBoxSoftwareUpdateFound">已找到軟體的更新版本。</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateFound">已找到船名列表的更新版本。</system:String>
+    <system:String x:Key="MsgBoxUpdatesNotFound">軟體和船名列表已是最新版本。</system:String>
+    <system:String x:Key="MsgBoxCurrentVersion">當前版本：</system:String>
+    <system:String x:Key="MsgBoxLatestVersion">最新版本：</system:String>
+    <system:String x:Key="MsgBoxUpdateComfirm">是否更新？</system:String>
+    <system:String x:Key="MsgBoxSoftwareUpdateComplete">軟體更新完成，即將關閉。重新運行即可使用最新版本。</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateComplete">船名列表更新完成。</system:String>
+
+    <system:String x:Key="ContextMenuCopyPlayerStatistics">復制玩家戰績</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">在戰艦世界官方網站上查看詳細資訊</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">在WoWS Numbers上查看詳細資訊</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListPositive">添加到特別關注名單（正面）</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListNegtive">添加到特別關注名單（負面）</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListCheater">添加到特別關注名單（外掛 / 腳本）</system:String>
+    <system:String x:Key="ContextMenuRemoveFromWatchList">從特別關注名單中移除</system:String>
+
+    <system:String x:Key="StringNone">無</system:String>
+    <system:String x:Key="StringUnknownShip">未知艦艇</system:String>
+
+    <system:String x:Key="ComboBoxItemLanguageTraditionalChinese">繁體中文</system:String>
+    <system:String x:Key="Roster">隊伍戰績</system:String>
+    <system:String x:Key="Analysis">對戰分析</system:String>
+    <system:String x:Key="DarkMode">深色模式</system:String>
+    <system:String x:Key="Compact">戰績總覽</system:String>
+    <system:String x:Key="ColShip">戰艦</system:String>
+    <system:String x:Key="ColBattles">場數</system:String>
+    <system:String x:Key="ColWR">勝率</system:String>
+    <system:String x:Key="ColDmg">平均傷害</system:String>
+    <system:String x:Key="ColSB">戰艦場數</system:String>
+    <system:String x:Key="ColSW">戰艦勝率</system:String>
+    <system:String x:Key="ColSD">戰艦傷害</system:String>
+    <system:String x:Key="WaitBattle">等待對戰</system:String>
+    <system:String x:Key="WaitHint">進入對戰後會自動載入，也可以開啟重播檔。</system:String>
+    <system:String x:Key="Summary">對戰摘要</system:String>
+    <system:String x:Key="LogTitle">活動記錄</system:String>
+    <system:String x:Key="TeamRate">平均勝率</system:String>
+    <system:String x:Key="TeamWeighted">加權勝率</system:String>
+    <system:String x:Key="TeamBattles">平均場數</system:String>
+    <system:String x:Key="LanguageLabel">介面語言</system:String>
+    <system:String x:Key="History">對戰歷史</system:String>
+    <system:String x:Key="Export">匯出 CSV</system:String>
+    <system:String x:Key="Layout">切換左右／上下排列</system:String>
+    <system:String x:Key="SearchMatches">搜尋日期、地圖或艦名</system:String>
+    <system:String x:Key="NoMatches">尚無對戰紀錄</system:String>
+    <system:String x:Key="LocalBattle">本機對戰</system:String>
+    <system:String x:Key="LayoutShort">切換排列</system:String>
+    <system:String x:Key="NoSearchResults">沒有符合的對戰</system:String>
+    <system:String x:Key="ClearSearch">清除搜尋</system:String>
+    <system:String x:Key="MatchCount">{0} 場對戰</system:String>
+    <system:String x:Key="SidebarResize">拖曳調整側欄寬度</system:String>
+    <system:String x:Key="TeamResize">拖曳調整隊伍比例</system:String>
+    <system:String x:Key="ZoomOutHint">縮小內容</system:String>
+    <system:String x:Key="ZoomInHint">放大內容</system:String>
+    <system:String x:Key="ZoomResetHint">還原為 100%</system:String>
+    <system:String x:Key="FeaturedFonts">精選字型</system:String>
+    <system:String x:Key="ShowAllFonts">顯示全部字型</system:String>
+    <system:String x:Key="BackgroundPresets">精選背景色</system:String>
+    <system:String x:Key="PresetGraphite">石墨灰</system:String>
+    <system:String x:Key="PresetMidnight">午夜藍</system:String>
+    <system:String x:Key="PresetHarbor">港灣藍</system:String>
+    <system:String x:Key="PresetLagoon">潟湖青</system:String>
+    <system:String x:Key="PresetPine">松林綠</system:String>
+    <system:String x:Key="PresetOlive">橄欖綠</system:String>
+    <system:String x:Key="PresetSand">沙岩棕</system:String>
+    <system:String x:Key="PresetTerra">陶土紅</system:String>
+    <system:String x:Key="PresetMulberry">桑葚紫</system:String>
+    <system:String x:Key="PresetIndigo">暮色靛</system:String>
+    <system:String x:Key="AppearanceTypography">字型與大小</system:String>
+    <system:String x:Key="UseCustomFont">使用自訂字型</system:String>
+    <system:String x:Key="FontSample">艦隊戰績　毀滅打擊 ds(202)</system:String>
+    <system:String x:Key="AppearanceBackground">背景與透明效果</system:String>
+    <system:String x:Key="UseBackgroundColor">使用自訂背景色</system:String>
+    <system:String x:Key="ChooseBackgroundColor">選擇顏色…</system:String>
+    <system:String x:Key="UseBackgroundImage">使用背景圖片</system:String>
+    <system:String x:Key="ImageVisibility">圖片可見度</system:String>
+    <system:String x:Key="UseGlass">啟用透明玻璃效果</system:String>
+    <system:String x:Key="GlassTransparency">玻璃透明度</system:String>
+    <system:String x:Key="InvalidBackgroundColor">請輸入六位色碼，例如 #264052。</system:String>
+    <system:String x:Key="InvalidBackgroundImage">無法開啟這張圖片，請選擇 PNG、JPEG、BMP、GIF 或 TIFF。</system:String>
+    <system:String x:Key="BackgroundImageLabel">背景圖片</system:String>
+    <system:String x:Key="ShowDevastatingStrikes">顯示毀滅打擊次數</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">目前帳號累計的毀滅打擊次數</system:String>
+    <system:String x:Key="KarmaLabel">業力</system:String>
+    <system:String x:Key="HideSidebar">隱藏側欄</system:String>
+    <system:String x:Key="ShowSidebar">展開側欄</system:String>
+    <system:String x:Key="HistoryWin">勝利</system:String>
+    <system:String x:Key="HistoryLoss">敗北</system:String>
+    <system:String x:Key="HistoryDraw">平手</system:String>
+    <system:String x:Key="HistoryUnknown">未知</system:String>
+    <system:String x:Key="OpenHistoryMatch">在主畫面顯示</system:String>
+    <system:String x:Key="HistoryTierRange">分房階級</system:String>
+    <system:String x:Key="ReplayOnlyHistory">本機重播</system:String>
+    <system:String x:Key="QueryCurrentKarma">補查目前業力</system:String>
+    <system:String x:Key="CurrentKarmaLabel">目前業力</system:String>
+    <system:String x:Key="HistoricalKarmaMissing">這場沒有保存業力</system:String>
+    <system:String x:Key="QueryingKarma">正在查詢目前業力</system:String>
+    <system:String x:Key="CurrentKarmaNote">已補查目前資料（青色數字為目前業力）</system:String>
+    <system:String x:Key="KarmaUnavailable">無法取得可補用的資料</system:String>
+    <system:String x:Key="CurrentClanColorLabel">目前公會顏色</system:String>
+    <system:String x:Key="QueryReplayStats">補查目前戰績</system:String>
+    <system:String x:Key="QueryingReplayStats">正在補查目前戰績…</system:String>
+    <system:String x:Key="ReplayStatsExplanation">此場只保存重播名單。可補查目前的勝率、傷害、公會與業力。</system:String>
+    <system:String x:Key="CurrentReplayStats">目前戰績（補查）</system:String>
+    <system:String x:Key="ReplayStatsPartial">部分戰績尚未取得</system:String>
+    <system:String x:Key="ReplayStatsFailed">補查失敗，仍可查看當場名單。</system:String>
+    <system:String x:Key="AutoReplayProgress">自動補查 {0}/{1}</system:String>
+    <system:String x:Key="AutoReplayRetry">待重試 · {0}/{1}</system:String>
+    <system:String x:Key="AutoReplayUnavailable">補查暫停，稍後重試</system:String>
+    <system:String x:Key="ReplayProgressLabel">重播補查進度</system:String>
+</ResourceDictionary>

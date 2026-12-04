@@ -1,0 +1,152 @@
+using ApeRadar.Models;
+using Newtonsoft.Json.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+namespace ApeRadar.Utils
+{
+    static internal class ShipInfoUtils
+    {
+        public static JObject? ShipInfo;
+        private static JObject traditionalNames = new();
+
+        public static void ReadShipInfoFile(string filename)
+        {
+            using FileStream fs = new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using StreamReader sr = new(fs);
+            string ShipInfoStr = sr.ReadToEnd();
+            ShipInfo = JsonUtils.Parse(ShipInfoStr);
+            string namesFile = Path.Combine(Path.GetDirectoryName(filename)!, "ships_zh-tw.json");
+            if (File.Exists(namesFile)) traditionalNames = JObject.Parse(File.ReadAllText(namesFile));
+        }
+
+        public static string GetShipInfoVersion()
+        {
+            return ShipInfo!["version"]!.Value<string>()!;
+        }
+
+        public static string GetShipInfoDate()
+        {
+            return ShipInfo!["date"]!.Value<string>()!;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int LCMapStringEx(string locale, uint flags, string source, int length,
+            [Out] char[] target, int capacity, IntPtr version, IntPtr reserved, IntPtr sortHandle);
+
+        internal static string ToTraditionalChinese(string name)
+        {
+            if (name.Length == 0) return name;
+            var result = new char[name.Length * 2];
+            const uint traditionalChinese = 0x04000000;
+            int count = LCMapStringEx("zh-TW", traditionalChinese, name, name.Length, result, result.Length,
+                IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            return count > 0 ? new string(result, 0, count) : name;
+        }
+
+        public static string GetShipNameByID(string ID, Language language, string? originalName = null)
+        {
+            string fallback = HasRecordedName(originalName) ? originalName! : ID is "" or "-1" ? "—" : $"ID {ID}";
+            if (ShipInfo?["ships"]?[ID] is not JObject ship)
+                return fallback;
+
+            string original = (string?)ship["name_en-us"] ?? fallback;
+            string? simplified = (string?)ship["name_zh-cn"];
+            if (language == Language.AUTO) language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
+            return LanguageExt.Resolve(language) switch
+            {
+                Language.ZH_TW => (string?)ship["name_zh-tw"] ?? (string?)traditionalNames[ID]
+                    ?? (simplified != null ? ToTraditionalChinese(simplified) : original),
+                Language.ZH_CN => simplified ?? original,
+                _ => original,
+            };
+        }
+
+        public static bool HasRecordedName(string? name) =>
+            !string.IsNullOrWhiteSpace(name) && name is not ("未知艦艇" or "未知舰艇" or "Unknown Ship" or "—") &&
+            !name.StartsWith("ID ", StringComparison.Ordinal);
+
+        private static readonly Lazy<Dictionary<string, string?>> ShipIdsByName = new(() =>
+        {
+            var index = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            if (ShipInfo?["ships"] is not JObject ships) return index;
+
+            void Add(string? alias, string id)
+            {
+                if (string.IsNullOrWhiteSpace(alias)) return;
+                var key = AliasKey(alias);
+                if (index.TryGetValue(key, out string? previous) && previous != id)
+                    index[key] = null;
+                else
+                    index.TryAdd(key, id);
+            }
+
+            foreach (var entry in ships.Properties())
+            {
+                Add((string?)entry.Value["name_en-us"], entry.Name);
+                Add((string?)entry.Value["name_zh-tw"], entry.Name);
+                Add((string?)traditionalNames[entry.Name], entry.Name);
+                if ((string?)entry.Value["name_zh-cn"] is string simplified)
+                {
+                    Add(simplified, entry.Name);
+                    Add(ToTraditionalChinese(simplified), entry.Name);
+                }
+            }
+            return index;
+        });
+
+        private static string AliasKey(string name)
+        {
+            try
+            {
+                name = name.Normalize(NormalizationForm.FormD);
+            }
+            catch (ArgumentException)
+            {
+                return name;
+            }
+
+            var key = new StringBuilder(name.Length);
+            foreach (var character in name)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark) continue;
+                if (char.IsWhiteSpace(character))
+                {
+                    if (key.Length > 0 && key[^1] != ' ') key.Append(' ');
+                }
+                else
+                {
+                    key.Append(character);
+                }
+            }
+            return key.ToString().TrimEnd();
+        }
+
+        public static string? FindArchivedShipId(string name)
+        {
+            var normalized = AliasKey(name);
+            var id = ShipIdsByName.Value.GetValueOrDefault(normalized);
+            if (id != null) return id;
+            int parenthesis = normalized.IndexOfAny(['(', '（']);
+            return parenthesis > 0 && normalized[^1] is ')' or '）'
+                ? ShipIdsByName.Value.GetValueOrDefault(normalized[..parenthesis].TrimEnd())
+                : null;
+        }
+
+        public static string LocalizeArchivedName(string name, string? shipId = null)
+        {
+            string id = shipId is { Length: > 0 } and not ("-1" or "0") ? shipId : FindArchivedShipId(name) ?? "-1";
+            return GetShipNameByID(id, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage), name);
+        }
+
+        public static string GetShipTypeByID(string ID) =>
+            (string?)ShipInfo?["ships"]?[ID]?["type"] ?? "Unknown";
+
+        public static int GetShipTierByID(string ID) =>
+            (int?)ShipInfo?["ships"]?[ID]?["tier"] ?? 0;
+    }
+}
