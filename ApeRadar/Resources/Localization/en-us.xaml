@@ -32,8 +32,6 @@
     <system:String x:Key="WoWsNumbersOpenFailed">Could not look up or open WoWS Numbers. Please try again later.</system:String>
     <system:String x:Key="AutomaticUpdates">Download and install updates automatically</system:String>
     <system:String x:Key="CheckForUpdates">Check for updates</system:String>
-    <system:String x:Key="UsageDashboard">View online stats</system:String>
-    <system:String x:Key="UsageNotice">While the app is open, a random session code is sent every minute to count open instances. The code changes on every launch. It contains no game account or battle history.</system:String>
     <system:String x:Key="UpdateTitle">Application update</system:String>
     <system:String x:Key="UpdateDownloading">Downloading {0}. The application will restart when ready.</system:String>
     <system:String x:Key="UpdateInstalled">Updated to {0}.</system:String>

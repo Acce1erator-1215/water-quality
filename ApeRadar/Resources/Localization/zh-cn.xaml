@@ -32,8 +32,6 @@
     <system:String x:Key="WoWsNumbersOpenFailed">无法查询或打开 WoWS Numbers。请稍后重试。</system:String>
     <system:String x:Key="AutomaticUpdates">自动下载并安装更新</system:String>
     <system:String x:Key="CheckForUpdates">检查更新</system:String>
-    <system:String x:Key="UsageDashboard">查看在线统计</system:String>
-    <system:String x:Key="UsageNotice">程序打开时每分钟上报一次随机会话编号，用于统计在线数量。每次重开都会更换编号，上报不包含游戏账号或对战记录。</system:String>
     <system:String x:Key="UpdateTitle">程序更新</system:String>
     <system:String x:Key="UpdateDownloading">正在下载 {0}。完成后将重新打开程序。</system:String>
     <system:String x:Key="UpdateInstalled">已更新到 {0}。</system:String>

@@ -16,4 +16,4 @@
 
 使用 Node.js 24，在本資料夾執行 `npm ci` 及 `npm run dev` 即可開啟本機面板。若同時測試桌面程式，以其本機網址設定 `WATER_QUALITY_USAGE_URL` 再建置。正式版僅用 HTTPS，HTTP 只接受本機測試地址。
 
-在自己的 Cloudflare 帳號下執行 `npm run deploy` 即可部署 Worker、統計儲存與面板。若發行到不同網址，更新 `production-origin.txt` 後再執行專案根目錄的 `Publish.ps1`。發行包會自動回報，設定頁有統計說明及面板入口。沒有配置網址的開發建置不會向外回報。
+在自己的 Cloudflare 帳號下執行 `npm run deploy` 即可部署 Worker、統計儲存與面板。若發行到不同網址，更新 `production-origin.txt` 後再執行專案根目錄的 `Publish.ps1`。發行包會自動回報，面板可從 `production-origin.txt` 中的網址開啟。沒有配置網址的開發建置不會向外回報。
