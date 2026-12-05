@@ -27,4 +27,8 @@
     <SolidColorBrush x:Key="HistoryRateLoss" Color="#FFC07A"/>
     <SolidColorBrush x:Key="AnalysisAllyInk" Color="#70DEB1"/>
     <SolidColorBrush x:Key="AnalysisEnemyInk" Color="#FF996D"/>
+    <SolidColorBrush x:Key="BattleChatEnemyInk" Color="#FFAAAA"/>
+    <SolidColorBrush x:Key="BattleChatAllInk" Color="#AED6FF"/>
+    <SolidColorBrush x:Key="BattleChatTeamInk" Color="#FFDF91"/>
+    <SolidColorBrush x:Key="BattleChatDivisionInk" Color="#E3C5FF"/>
 </ResourceDictionary>

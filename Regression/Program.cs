@@ -83,6 +83,7 @@ internal static class Program
         Check(ReplayCatalog.Scan(root).Count == 1, "A bad replay is isolated");
         WriteReplay(invalid, valid.Replace("22:02:00", "22:04:00"));
         Check(ReplayCatalog.Scan(root).Count == 2, "A replaced replay is reindexed");
+        VerifyArchivedReplayLog(root, valid);
 
         string catalog = Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json");
         ShipInfoUtils.ReadShipInfoFile(catalog);
@@ -451,6 +452,32 @@ internal static class Program
     {
         public readonly List<UpdateProgress> Events = [];
         public void Report(UpdateProgress value) => Events.Add(value);
+    }
+
+    private static void VerifyArchivedReplayLog(string root, string header)
+    {
+        string backup = Path.Combine(root, "outside-game-folder.wowsreplay");
+        var arena = JObject.Parse(header);
+        arena["teamsCount"] = 2;
+        using (var writer = new BinaryWriter(File.Create(backup)))
+        {
+            byte[] data = Encoding.UTF8.GetBytes(arena.ToString(Newtonsoft.Json.Formatting.None));
+            writer.Write(0x11343212);
+            writer.Write(3);
+            writer.Write(data.Length);
+            writer.Write(data);
+            writer.Write(0);
+            var tag = Encoding.ASCII.GetBytes("8.123456789");
+            writer.Write(tag.Length);
+            writer.Write(tag);
+        }
+        var profile = Directory.CreateDirectory(Path.Combine(root, "profile"));
+        File.WriteAllText(Path.Combine(profile.FullName, "python.log"),
+            "[SysMessagesFactory] Got message: {'arenaUniqueID': 123456789, 'winnerTeamId': -1, 'teamId': 1, 'damage': 2300, 'shipsKilled': 1}");
+        var key = HistoryResults.MatchKey("03.12.2026 22:02:00", "PlayerOne");
+        var matches = ReplayOutcomes.Find(root, new Dictionary<(string, string), string> { [key] = backup });
+        Check(matches.GetValueOrDefault(key) is { Outcome: "draw", Damage: 2300, Frags: 1 },
+            "An explicit backup replay can use the exact arena's game-log result, including draws");
     }
 
     private static void WriteReplay(string path, string header)

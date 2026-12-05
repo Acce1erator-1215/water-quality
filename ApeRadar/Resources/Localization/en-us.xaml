@@ -622,4 +622,9 @@
     <system:String x:Key="BattleChatAlly">Ally</system:String>
     <system:String x:Key="BattleChatEnemy">Enemy</system:String>
     <system:String x:Key="BattleChatUnknownSide">Unknown side</system:String>
+    <system:String x:Key="HistoryRestoreReplay">Recover result from replay</system:String>
+    <system:String x:Key="HistoryResultNeedsReplay">No local replay. Choose a backup replay of this battle to recover its result.</system:String>
+    <system:String x:Key="HistoryResultNotRecorded">The available data does not contain the result. Choose a complete replay of this battle.</system:String>
+    <system:String x:Key="HistoryRestoreWrongMatch">The chosen replay has a different date, player, or ship.</system:String>
+    <system:String x:Key="HistoryRestoreFailed">Unable to save this replay’s battle report.</system:String>
 </ResourceDictionary>

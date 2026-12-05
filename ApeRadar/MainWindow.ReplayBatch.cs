@@ -174,11 +174,9 @@ namespace ApeRadar
             replayBatchRunning = true;
             try
             {
-                var entries = await Task.Run(() =>
-                {
-                    return AddMissingReplays(ReadMatchCatalog(), gamePath);
-                });
                 await EnsureReplaySnapshotsLoaded();
+                var knownReplays = replayStats.Keys.ToArray();
+                var entries = await Task.Run(() => AddMissingReplays(ReadMatchCatalog(), gamePath, knownReplays));
 
                 var replays = entries.Where(entry => entry.LookupPath != null)
                     .OrderByDescending(entry => entry.Stamp)
@@ -186,6 +184,8 @@ namespace ApeRadar
                     .DistinctBy(entry => entry.LookupPath, StringComparer.OrdinalIgnoreCase).ToArray();
                 if (replays.Length == 0) return;
 
+                // Save reports locally while the existing account lookups run.
+                var savingReports = Task.Run(() => SaveBackgroundReports(entries, gamePath));
                 Server fallback = await Task.Run(ResolveConfiguredArchiveServer);
                 int completed = replays.Count(entry => SnapshotComplete(entry, fallback));
                 ReplayBatchFooter.Visibility = System.Windows.Visibility.Visible;
@@ -197,7 +197,7 @@ namespace ApeRadar
                 }
                 Progress();
                 var queue = new Queue<MatchEntry>(replays.Where(entry => ShouldRefreshSnapshot(entry, fallback)));
-                await Task.WhenAll(Enumerable.Range(0, Math.Min(4, queue.Count)).Select(_ => RunWorker()));
+                await Task.WhenAll(Enumerable.Range(0, Math.Min(4, queue.Count)).Select(_ => RunWorker()).Append(savingReports));
 
                 async Task RunWorker()
                 {
@@ -225,6 +225,21 @@ namespace ApeRadar
                 ReplayBatchStatus.Text = T("AutoReplayUnavailable");
             }
             finally { replayBatchRunning = false; }
+        }
+
+        private static void SaveBackgroundReports(List<MatchEntry> entries, string gamePath)
+        {
+            try
+            {
+                var realms = HistoryRealms(entries);
+                var reports = ResolveHistoryOutcomes(entries, gamePath).Where(entry => entry.LookupPath != null)
+                    .Select(entry => ApplyHistoryRealm(entry, realms))
+                    .DistinctBy(ReportKey).OrderByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
+                foreach (var batch in ApplySavedBattleReports(reports).Chunk(64))
+                    reports = CompleteBattleReports(reports, batch, default);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or JsonException)
+            { LogUtils.WriteError("Save reports in replay background scan", ex); }
         }
     }
 }

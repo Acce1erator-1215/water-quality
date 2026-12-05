@@ -620,4 +620,9 @@
     <system:String x:Key="BattleChatAlly">我方</system:String>
     <system:String x:Key="BattleChatEnemy">敌方</system:String>
     <system:String x:Key="BattleChatUnknownSide">阵营未知</system:String>
+    <system:String x:Key="HistoryRestoreReplay">从录像恢复结果</system:String>
+    <system:String x:Key="HistoryResultNeedsReplay">这场缺少本地录像。可选择同一场的备份录像恢复胜负。</system:String>
+    <system:String x:Key="HistoryResultNotRecorded">这场的可用资料没有记录结算。可选择同一场的完整录像。</system:String>
+    <system:String x:Key="HistoryRestoreWrongMatch">所选录像的日期、玩家或舰船与这场对局不符。</system:String>
+    <system:String x:Key="HistoryRestoreFailed">无法从此录像保存战报。</system:String>
 </ResourceDictionary>

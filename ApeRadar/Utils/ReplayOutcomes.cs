@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
@@ -20,23 +19,20 @@ namespace ApeRadar.Utils
         private static string? cachedProfile;
 
         public static Dictionary<(string Stamp, string Player), BattleResult> Find(
-            string gamePath, HashSet<(string Stamp, string Player)> wanted)
+            string gamePath, IReadOnlyDictionary<(string Stamp, string Player), string> wanted)
         {
             var resolved = new Dictionary<(string Stamp, string Player), BattleResult>();
             string profile = Path.Combine(gamePath, "profile");
-            string replays = Path.Combine(gamePath, "replays");
-            if (string.IsNullOrWhiteSpace(gamePath) || wanted.Count == 0 || !Directory.Exists(profile) || !Directory.Exists(replays))
+            if (string.IsNullOrWhiteSpace(gamePath) || wanted.Count == 0 || !Directory.Exists(profile))
                 return resolved;
 
-            wanted = wanted.Select(key => HistoryResults.MatchKey(key.Stamp, key.Player)).ToHashSet();
             var outcomes = ReadResults(profile);
-            foreach (var replay in ReplayCatalog.Scan(gamePath))
+            if (outcomes.Count == 0) return resolved;
+            foreach (var (key, path) in wanted)
             {
-                var key = HistoryResults.MatchKey(replay.Stamp, replay.Player);
-                if (!wanted.Contains(key)) continue;
                 try
                 {
-                    using var stream = new FileStream(replay.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                     using var reader = new BinaryReader(stream);
                     if (reader.ReadUInt32() != 0x11343212 || reader.ReadUInt32() < 3) continue;
                     int length = reader.ReadInt32();
@@ -117,8 +113,8 @@ namespace ApeRadar.Utils
                         case "shipsKilled" when int.TryParse(value, out int killed) && killed >= 0: frags = killed; break;
                     }
                 }
-                if (arena != null && team is "0" or "1" && winner is "0" or "1")
-                    results[arena] = new BattleResult(winner == team ? "win" : "loss", damage, frags);
+                if (arena != null && team is "0" or "1" && winner is "-1" or "0" or "1")
+                    results[arena] = new BattleResult(winner == "-1" ? "draw" : winner == team ? "win" : "loss", damage, frags);
             }
             return results;
         }

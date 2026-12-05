@@ -620,4 +620,9 @@
     <system:String x:Key="BattleChatAlly">我方</system:String>
     <system:String x:Key="BattleChatEnemy">敵方</system:String>
     <system:String x:Key="BattleChatUnknownSide">陣營未知</system:String>
+    <system:String x:Key="HistoryRestoreReplay">從重播補回結果</system:String>
+    <system:String x:Key="HistoryResultNeedsReplay">這場缺少本機重播。可選擇同一場的備份重播補回勝敗。</system:String>
+    <system:String x:Key="HistoryResultNotRecorded">這場的可用資料沒有記錄結算。可選擇同一場的完整重播。</system:String>
+    <system:String x:Key="HistoryRestoreWrongMatch">所選重播的日期、玩家或艦船與這場對局不相符。</system:String>
+    <system:String x:Key="HistoryRestoreFailed">無法從這份重播保存戰報。</system:String>
 </ResourceDictionary>

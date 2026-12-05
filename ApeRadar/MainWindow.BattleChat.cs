@@ -14,6 +14,8 @@ namespace ApeRadar
 {
     partial class MainWindow
     {
+        private sealed record ChatShip(string Name, string ShipType);
+
         private void BattleChat_Click(object sender, RoutedEventArgs e)
         {
             var archived = activeArchive;
@@ -78,7 +80,8 @@ namespace ApeRadar
                     title.Text = $"{HistoryResults.DisplayStamp(chat.Stamp)}  ·  {chat.Map}";
                     status.Text = chat.Messages.Count == 0 ? T("BattleChatEmpty") : T("BattleChatRecorded");
                     var shipLanguage = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
-                    var shipNames = new Dictionary<string, string>();
+                    var ships = new Dictionary<string, ChatShip>();
+                    var glyphStyle = (Style)FindResource("ShipClassGlyph");
                     foreach (var message in chat.Messages)
                     {
                         string channel = T(message.Channel switch
@@ -96,26 +99,52 @@ namespace ApeRadar
                             ReplayChat.Side.Enemy => "BattleChatEnemy",
                             _ => "BattleChatUnknownSide"
                         });
+                        ChatShip? ship = null;
                         if (message.Source is { ShipId.Length: > 0 } source)
                         {
-                            if (!shipNames.TryGetValue(source.ShipId, out var shipName))
-                                shipName = shipNames[source.ShipId] = ShipInfoUtils.GetShipNameByID(source.ShipId, shipLanguage);
-                            senderName = $"{shipName} · {senderName}";
+                            if (!ships.TryGetValue(source.ShipId, out ship))
+                                ship = ships[source.ShipId] = new ChatShip(ShipInfoUtils.GetShipNameByID(source.ShipId, shipLanguage),
+                                    ShipInfoUtils.GetShipTypeByID(source.ShipId));
+                            senderName = $"{ship.Name} · {senderName}";
                         }
                         var time = TimeSpan.FromSeconds(message.Seconds);
                         var line = new Paragraph { Margin = new Thickness(0, 0, 0, 5) };
-                        var prefix = new Run($"{(int)time.TotalMinutes:00}:{time.Seconds:00}   [{channel}]   ");
+                        var prefix = new Run($"{(int)time.TotalMinutes:00}:{time.Seconds:00}   ");
                         prefix.SetResourceReference(TextElement.ForegroundProperty, "Muted");
-                        var identity = new Run($"[{sideLabel}] {senderName}") { FontWeight = FontWeights.SemiBold };
-                        identity.SetResourceReference(TextElement.ForegroundProperty, side switch
+                        var channelTag = new Run($"[{channel}]   ") { FontWeight = FontWeights.SemiBold };
+                        channelTag.SetResourceReference(TextElement.ForegroundProperty, message.Channel switch
+                        {
+                            ReplayChat.Channel.All => "BattleChatAllInk",
+                            ReplayChat.Channel.Team => "BattleChatTeamInk",
+                            _ => "BattleChatDivisionInk"
+                        });
+                        string sideInk = side switch
                         {
                             ReplayChat.Side.Self or ReplayChat.Side.Ally => "AnalysisAllyInk",
-                            ReplayChat.Side.Enemy => "AnalysisEnemyInk",
+                            ReplayChat.Side.Enemy => "BattleChatEnemyInk",
                             _ => "Muted"
-                        });
+                        };
                         line.Inlines.Add(prefix);
+                        line.Inlines.Add(channelTag);
+                        var sideTag = new Run($"[{sideLabel}] ") { FontWeight = FontWeights.SemiBold };
+                        sideTag.SetResourceReference(TextElement.ForegroundProperty, sideInk);
+                        line.Inlines.Add(sideTag);
+                        if (ship != null && ship.ShipType != "Unknown")
+                        {
+                            var glyph = new System.Windows.Shapes.Path { Style = glyphStyle, DataContext = ship,
+                                Width = 18, Height = 10, Stretch = System.Windows.Media.Stretch.Uniform, Margin = new Thickness(1, 0, 5, 0),
+                                ToolTip = T(ClassLabelKey(ship.ShipType)) };
+                            glyph.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ShipMark");
+                            System.Windows.Automation.AutomationProperties.SetName(glyph, (string)glyph.ToolTip);
+                            line.Inlines.Add(new InlineUIContainer(glyph) { BaselineAlignment = BaselineAlignment.Center });
+                        }
+                        var identity = new Run(senderName) { FontWeight = FontWeights.SemiBold };
+                        identity.SetResourceReference(TextElement.ForegroundProperty, sideInk);
                         line.Inlines.Add(identity);
-                        line.Inlines.Add(new Run($"  {message.Text}"));
+                        var messageText = new Run($"  {message.Text}");
+                        if (side == ReplayChat.Side.Enemy)
+                            messageText.SetResourceReference(TextElement.ForegroundProperty, "BattleChatEnemyInk");
+                        line.Inlines.Add(messageText);
                         transcript.Document.Blocks.Add(line);
                     }
                 }

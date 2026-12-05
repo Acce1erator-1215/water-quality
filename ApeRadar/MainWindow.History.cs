@@ -121,7 +121,20 @@ namespace ApeRadar
         private static HistoryStore.ReportKey ReportKey(MatchEntry entry)
         {
             var (stamp, owner) = HistoryResults.MatchKey(entry.Stamp, entry.PlayerName);
-            return new HistoryStore.ReportKey(stamp, owner, entry.Region);
+            var realm = WoWsNumbers.ReadServer(entry.Region);
+            return new HistoryStore.ReportKey(stamp, owner, realm == Server.AUTO ? "" : realm.ToString());
+        }
+
+        private static Dictionary<string, Server[]> HistoryRealms(IEnumerable<MatchEntry> entries) => entries
+            .GroupBy(entry => entry.PlayerName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Select(entry => WoWsNumbers.ReadServer(entry.Region))
+                .Where(server => server != Server.AUTO).Distinct().ToArray(), StringComparer.OrdinalIgnoreCase);
+
+        private static MatchEntry ApplyHistoryRealm(MatchEntry entry, IReadOnlyDictionary<string, Server[]> realms)
+        {
+            var recorded = WoWsNumbers.ReadServer(entry.Region);
+            return entry with { Region = recorded != Server.AUTO ? recorded.ToString() :
+                realms[entry.PlayerName] is [var oneRealm] ? oneRealm.ToString() : "" };
         }
 
         private static MatchEntry ApplyBattleReport(MatchEntry entry, ReplayPostBattle.Result report) => entry with
@@ -134,6 +147,32 @@ namespace ApeRadar
             Division = report.Division ?? entry.Division
         };
 
+        private static (bool Match, HistoryStore.CachedReport? Report) ReadBackupReport(MatchEntry entry, string path, string gamePath,
+            CancellationToken token)
+        {
+            var replay = ReplayCatalog.FromKnownFiles([path]).SingleOrDefault();
+            var key = HistoryResults.MatchKey(entry.Stamp, entry.PlayerName);
+            if (replay == null || HistoryResults.MatchKey(replay.Stamp, replay.Player) != key ||
+                ShipId(entry) is string recordedShip && recordedShip != replay.Ship)
+                return (false, null);
+
+            var report = ReplayPostBattle.Read(path, replay.Revision, replay.Player, replay.Ship, token);
+            if (report == null || !HistoryResults.IsKnown(report.Outcome))
+            {
+                var wanted = new Dictionary<(string, string), string> { [key] = path };
+                if (ReplayOutcomes.Find(gamePath, wanted).TryGetValue(key, out var log))
+                    report = new ReplayPostBattle.Result(log.Outcome,
+                        report?.Damage ?? (log.Damage is long damage and <= int.MaxValue ? (int)damage : null),
+                        report?.Frags ?? log.Frags, report?.Experience, report?.Planes, report?.Division);
+            }
+            if (report == null || !HistoryResults.IsKnown(report.Outcome)) return (true, null);
+
+            var saved = new HistoryStore.CachedReport(ReportKey(entry), replay.Revision, report);
+            token.ThrowIfCancellationRequested();
+            HistoryStore.SaveReports(LocalDb, [saved]);
+            return (true, saved);
+        }
+
         private static int[] ApplySavedBattleReports(List<MatchEntry> entries)
         {
             var saved = HistoryStore.ReadReports(LocalDb);
@@ -141,10 +180,12 @@ namespace ApeRadar
             for (int i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
-                if (saved.TryGetValue(ReportKey(entry), out var cached) &&
-                    (entry.ReplayRevision == null || entry.ReplayRevision == cached.Revision))
+                if (saved.TryGetValue(ReportKey(entry), out var cached))
+                {
                     entries[i] = ApplyBattleReport(entry, cached.Report);
-                else if (entry.LookupPath != null && entry.ReplayRevision != null && ShipId(entry) != null)
+                    if (entry.ReplayRevision == null || entry.ReplayRevision == cached.Revision) continue;
+                }
+                if (entry.LookupPath != null && entry.ReplayRevision != null && ShipId(entry) != null)
                     pending.Add(i);
             }
             return pending.ToArray();
@@ -178,8 +219,11 @@ namespace ApeRadar
             var replayKeys = new HashSet<(string, string)>();
             var result = new List<MatchEntry>(entries);
             var replays = ReplayCatalog.Scan(gamePath);
-            if (replays.Count == 0 && cachedFiles is { Length: > 0 })
-                replays = ReplayCatalog.FromKnownFiles(cachedFiles);
+            if (cachedFiles is { Length: > 0 })
+            {
+                var indexed = replays.Select(replay => replay.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                replays.AddRange(ReplayCatalog.FromKnownFiles(cachedFiles.Where(path => indexed.Add(path))));
+            }
             foreach (var replay in replays)
             {
                 var key = HistoryResults.MatchKey(replay.Stamp, replay.Player);
@@ -434,7 +478,8 @@ namespace ApeRadar
                 .Where(entry => entry.LookupPath != null &&
                     (!HistoryResults.IsKnown(entry.Outcome) && !saved.ContainsKey(HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)) ||
                     entry.Damage == null || entry.Frags == null))
-                .Select(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)).ToHashSet();
+                .DistinctBy(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName))
+                .ToDictionary(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName), entry => entry.LookupPath!);
             var discovered = ReplayOutcomes.Find(gamePath, wanted);
             if (discovered.Count > 0)
             {
@@ -713,6 +758,9 @@ namespace ApeRadar
             win.MinWidth = 740;
             win.MinHeight = 390;
             win.SourceInitialized+=(_,_)=>App.ThemeCaption(win);
+            using var reportCancellation = new CancellationTokenSource();
+            var reportToken = reportCancellation.Token;
+            win.Closed += (_, _) => reportCancellation.Cancel();
             var shell = new DockPanel { Margin = new Thickness(12) };
             win.Content = shell;
             var accountBar = Toolbar(shell);
@@ -793,6 +841,15 @@ namespace ApeRadar
                 TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 3, 0, 7) };
             DockPanel.SetDock(matchTitle, Dock.Top);
             detail.Children.Add(matchTitle);
+            var resultNotice = new DockPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(5, 0, 0, 8) };
+            DockPanel.SetDock(resultNotice, Dock.Top);
+            detail.Children.Add(resultNotice);
+            var restoreReplay = new Button { Content = T("HistoryRestoreReplay"), Margin = new Thickness(10, 0, 0, 0) };
+            DockPanel.SetDock(restoreReplay, Dock.Right);
+            resultNotice.Children.Add(restoreReplay);
+            var resultDescription = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            resultDescription.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            resultNotice.Children.Add(resultDescription);
             var replayNotice = new DockPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(5, 0, 0, 8) };
             DockPanel.SetDock(replayNotice, Dock.Top);
             detail.Children.Add(replayNotice);
@@ -816,6 +873,7 @@ namespace ApeRadar
             string[][][]? current = null;
             bool filtering = false;
             var loadingReplays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var restoredReports = new Dictionary<HistoryStore.ReportKey, ReplayPostBattle.Result>();
 
             void RenderMatch(MatchEntry entry)
             {
@@ -834,6 +892,8 @@ namespace ApeRadar
 
                 matchTitle.Text = entry.Label;
                 export.IsEnabled = open.IsEnabled = true;
+                resultNotice.Visibility = HistoryResults.IsKnown(entry.Outcome) ? Visibility.Collapsed : Visibility.Visible;
+                resultDescription.Text = T(entry.LookupPath == null ? "HistoryResultNeedsReplay" : "HistoryResultNotRecorded");
                 replayNotice.Visibility = entry.LookupPath != null ? Visibility.Visible : Visibility.Collapsed;
                 lookup.Visibility = Visibility.Visible;
                 lookup.IsEnabled = entry.LookupPath is string path && !loadingReplays.Contains(path);
@@ -848,6 +908,7 @@ namespace ApeRadar
                 export.IsEnabled = open.IsEnabled = false;
                 matchTitle.Text = "";
                 replayNotice.Visibility = Visibility.Collapsed;
+                resultNotice.Visibility = Visibility.Collapsed;
                 foreach (var grid in grids) grid.ItemsSource = null;
                 if (list.SelectedItem is not MatchEntry entry) return;
                 try
@@ -960,10 +1021,47 @@ namespace ApeRadar
             }
             accountChoice.SelectionChanged += (_, _) => SelectHistoryAccount();
             search.TextChanged+=(_,_)=>Filter();
+            void RefreshReportViews()
+            {
+                setPersonalMatches(entries);
+                SelectHistoryAccount(keepExpanded: true);
+                if (activeArchive is MatchEntry active && DataContext is Battlefield shown &&
+                    entries.FirstOrDefault(entry => entry.File == active.File && entry.Id == active.Id) is { } refreshed &&
+                    refreshed.Outcome != active.Outcome)
+                {
+                    activeArchive = refreshed;
+                    UpdateHistoryBanner(refreshed, shown);
+                }
+            }
+            restoreReplay.Click += async (_, _) =>
+            {
+                if (list.SelectedItem is not MatchEntry entry) return;
+                var chooser = new Microsoft.Win32.OpenFileDialog { Filter = "World of Warships (*.wowsreplay)|*.wowsreplay" };
+                if (chooser.ShowDialog(win) != true) return;
+                restoreReplay.IsEnabled = false;
+                string gamePath = Properties.Settings.Default.GamePath;
+                try
+                {
+                    var recovered = await Task.Run(() => ReadBackupReport(entry, chooser.FileName, gamePath, reportToken), reportToken);
+                    if (reportToken.IsCancellationRequested) return;
+                    if (recovered.Report is not { } saved)
+                    {
+                        MessageBox.Show(win, T(recovered.Match ? "HistoryResultNotRecorded" : "HistoryRestoreWrongMatch"), T("History"));
+                        return;
+                    }
+                    restoredReports[saved.Key] = saved.Report;
+                    entries = entries.Select(item => ReportKey(item) == saved.Key ? ApplyBattleReport(item, saved.Report) : item).ToList();
+                    RefreshReportViews();
+                }
+                catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+                {
+                    LogUtils.WriteError("Restore battle results from a backup replay", ex);
+                    if (!reportToken.IsCancellationRequested) MessageBox.Show(win, T("HistoryRestoreFailed"), T("History"));
+                }
+                finally { if (!reportToken.IsCancellationRequested) restoreReplay.IsEnabled = true; }
+            };
             Filter();
-            using var reportCancellation = new System.Threading.CancellationTokenSource();
-            var reportToken = reportCancellation.Token;
-            win.Closed += (_, _) => reportCancellation.Cancel();
             win.Loaded += async (_, _) =>
             {
                 try
@@ -974,16 +1072,8 @@ namespace ApeRadar
                     var resolved = await Task.Run(() => ResolveHistoryOutcomes(
                         AddMissingReplays(ReadMatchCatalog(), gamePath, cachedFiles), gamePath));
                     if (!win.IsLoaded) return;
-                    var realmsByName = resolved.ToLookup(entry => entry.PlayerName, StringComparer.OrdinalIgnoreCase);
-                    var realms = realmsByName.ToDictionary(group => group.Key, group => group
-                        .Select(entry => WoWsNumbers.ReadServer(entry.Region)).Where(server => server != Server.AUTO)
-                        .Distinct().ToArray(), StringComparer.OrdinalIgnoreCase);
-                    encounterEntries = resolved.Select(entry =>
-                        {
-                            var recorded = WoWsNumbers.ReadServer(entry.Region);
-                            return entry with { Region = recorded != Server.AUTO ? recorded.ToString() :
-                                realms[entry.PlayerName] is [var oneRealm] ? oneRealm.ToString() : "" };
-                        }).ToList();
+                    var realms = HistoryRealms(resolved);
+                    encounterEntries = resolved.Select(entry => ApplyHistoryRealm(entry, realms)).ToList();
                     entries = encounterEntries
                         .GroupBy(entry =>
                         {
@@ -1034,18 +1124,11 @@ namespace ApeRadar
                         var source = entries;
                         var completed = await Task.Run(() => CompleteBattleReports(source, batch, reportToken), reportToken);
                         if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
-                        entries = completed;
+                        entries = restoredReports.Count == 0 ? completed : completed.Select(entry =>
+                            restoredReports.TryGetValue(ReportKey(entry), out var report) ? ApplyBattleReport(entry, report) : entry).ToList();
                         finished += batch.Length;
                         reportStatus.Text = string.Format(T("HistoryReadingReports"), finished, pending.Length);
-                        setPersonalMatches(entries);
-                        SelectHistoryAccount(keepExpanded: true);
-                        if (activeArchive is MatchEntry active && DataContext is Battlefield shown &&
-                            entries.FirstOrDefault(entry => entry.File == active.File && entry.Id == active.Id) is { } refreshed &&
-                            refreshed.Outcome != active.Outcome)
-                        {
-                            activeArchive = refreshed;
-                            UpdateHistoryBanner(refreshed, shown);
-                        }
+                        RefreshReportViews();
                     }
                 }
                 catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }

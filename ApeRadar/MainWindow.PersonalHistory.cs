@@ -467,11 +467,13 @@ namespace ApeRadar
             ReportText(report, R("PersonalOverallSource"), 12, "Muted");
         }
 
-        private string ClassLabel(string type) => R(type switch
+        private string ClassLabel(string type) => R(ClassLabelKey(type));
+
+        private static string ClassLabelKey(string type) => type switch
         {
             "Destroyer" => "PersonalDestroyer", "Cruiser" => "PersonalCruiser", "Battleship" => "PersonalBattleship",
             "AirCarrier" => "PersonalCarrier", "Submarine" => "PersonalSubmarine", _ => "HistoryUnknown"
-        });
+        };
 
         private static string ClassColor(string type) => type switch
         {
