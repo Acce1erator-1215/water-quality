@@ -11,9 +11,17 @@ namespace ApeRadar.Utils
     {
         public static string PlayerName(string label)
         {
-            int clanEnd = label.StartsWith("[", StringComparison.Ordinal) ? label.IndexOf(']') : -1;
+            int clanEnd = ClanTagEnd(label);
             return label[(clanEnd + 1)..].TrimStart();
         }
+
+        public static string? ClanTag(string label)
+        {
+            int clanEnd = ClanTagEnd(label);
+            return clanEnd > 1 ? label[1..clanEnd] : null;
+        }
+
+        private static int ClanTagEnd(string label) => label.StartsWith('[') ? label.IndexOf(']') : -1;
 
         public static void Restore(string[][][] teams, Language language, JObject? arena = null)
         {

@@ -125,7 +125,9 @@ namespace ApeRadar
 
                 var today = DateOnly.FromDateTime(DateTime.Today);
                 var since = today.AddDays(1 - days);
-                dateRange.Text = since == today ? $"{today:yyyy-MM-dd}" : $"{since:yyyy-MM-dd} – {today:yyyy-MM-dd}";
+                string todayLabel = today.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
+                dateRange.Text = since == today ? todayLabel :
+                    $"{since.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {todayLabel}";
                 var period = matches.Where(entry => entry.IsRandom && account.Matches(entry) &&
                     entry.Day is DateOnly day && day >= since && day <= today).ToArray();
                 var counts = HistoryResults.Count(period.Select(entry => entry.Outcome));

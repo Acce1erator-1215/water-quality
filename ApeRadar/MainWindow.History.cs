@@ -32,7 +32,8 @@ namespace ApeRadar
             public bool IsRandom => HistoryResults.IsRandom(MatchGroup);
             public DateOnly? Day => HistoryResults.Day(Stamp);
             public string? LookupPath => ReplayOnly ? File : ReplayPath;
-            public string Label => $"{Stamp}   {VisibleDetail}";
+            public string Label => $"{DisplayStamp}   {VisibleDetail}";
+            public string DisplayStamp => HistoryResults.DisplayStamp(Stamp);
             public string VisibleDetail =>
                 $"{ShipInfoUtils.LocalizeArchivedName(RecordedShip, ShipId)}   {Map}";
             public string SourceLabel => ReplayOnly ? (string)Application.Current.FindResource("ReplayOnlyHistory") : "";
@@ -137,16 +138,21 @@ namespace ApeRadar
 
         private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null)
         {
+            static (DateTime? Timestamp, string UnparsedStamp, string Player) Key(string stamp, string player)
+            {
+                var time = HistoryResults.Timestamp(stamp);
+                return (time, time == null ? stamp : "", player.ToUpperInvariant());
+            }
             var known = entries.Select((entry, index) => (entry, index))
-                .ToLookup(item => (item.entry.Stamp, item.entry.PlayerName), item => item.index);
-            var replayKeys = new HashSet<(string, string)>();
+                .ToLookup(item => Key(item.entry.Stamp, item.entry.PlayerName), item => item.index);
+            var replayKeys = new HashSet<(DateTime?, string, string)>();
             var result = new List<MatchEntry>(entries);
             var replays = ReplayCatalog.Scan(gamePath);
             if (replays.Count == 0 && cachedFiles is { Length: > 0 })
                 replays = ReplayCatalog.FromKnownFiles(cachedFiles);
             foreach (var replay in replays)
             {
-                var key = (replay.Stamp, replay.Player);
+                var key = Key(replay.Stamp, replay.Player);
                 if (!replayKeys.Add(key)) continue;
                 if (known.Contains(key))
                 {
@@ -265,7 +271,7 @@ namespace ApeRadar
                         if (replayOnlySnapshot) metrics = metrics with { CurrentKarma = metrics.Karma, Karma = "—" };
                         var cells = new[] { T(i == 0 ? "LabelAllies" : "LabelEnemies") }.Concat(metrics.Cells().Take(Headers.Length))
                             .Append(metrics.CurrentKarma).Append(metrics.DevastatingStrikes);
-                        if (queriedAt.HasValue) cells = cells.Append(queriedAt.Value.ToString("yyyy-MM-dd HH:mm:ss zzz"));
+                        if (queriedAt.HasValue) cells = cells.Append(queriedAt.Value.ToString(HistoryResults.TimestampFormat + " zzz", CultureInfo.InvariantCulture));
                         writer.WriteLine(string.Join(",", cells.Select(HistoryStore.CsvCell)));
                     }
                 }
@@ -490,7 +496,7 @@ namespace ApeRadar
                 await Task.WhenAll(players.Where(player => !player.IsHidden && !player.Name.StartsWith(":")).Select(async player =>
                     player.DevastatingStrikeCount = await replayLookupClient.QueryDevastatingStrikes(player, player.Server)));
 
-            var start = DateTimeOffset.ParseExact(entry.Stamp, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            var start = new DateTimeOffset(HistoryResults.Timestamp(entry.Stamp) ?? throw new InvalidDataException("Invalid replay date."));
             var language = LanguageExt.GetLanguageByName(settings.ShipNameLanguage);
             foreach (var player in players)
             {
@@ -591,8 +597,8 @@ namespace ApeRadar
 
         private void ShowArchivedBattle(MatchEntry entry, string[][][] teams)
         {
-            if (!DateTimeOffset.TryParseExact(entry.Stamp, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeLocal, out var start)) return;
+            if (HistoryResults.Timestamp(entry.Stamp) is not DateTime recorded) return;
+            var start = new DateTimeOffset(recorded);
 
             var currentSnapshot = entry.ReplayOnly && ReferenceEquals(teams, FindReplaySnapshot(entry)?.Rows);
             var players = new List<Player>();
@@ -684,15 +690,20 @@ namespace ApeRadar
             var tabs = new TabControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
             shell.Children.Add(tabs);
             var body = new DockPanel { Margin = new Thickness(12) };
-            tabs.Items.Add(new TabItem { Header = T("HistoryMatches"), Content = body,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch });
+            var matchesTab = new TabItem { Header = T("HistoryMatches"), Content = body,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+            tabs.Items.Add(matchesTab);
+            var encounterEntries = new List<MatchEntry>();
+            var encountersTab = CreateEncounterHistory(win, tabs, accountChoice, () => encounterEntries);
+            tabs.Items.Add(encountersTab);
             var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice);
             tabs.Items.Add(recentTab);
             tabs.Items.Add(overallTab);
             tabs.SelectionChanged += (_, args) =>
             {
                 if (args.Source != tabs || accountBar.Children[0] is not Label label) return;
-                string text = tabs.SelectedIndex == 0 ? T("PersonalAccount") : R("PersonalAccount");
+                string text = tabs.SelectedItem == recentTab || tabs.SelectedItem == overallTab
+                    ? R("PersonalAccount") : T("PersonalAccount");
                 label.Content = text;
                 System.Windows.Automation.AutomationProperties.SetName(accountChoice, text);
             };
@@ -791,7 +802,7 @@ namespace ApeRadar
                 lookup.Visibility = Visibility.Visible;
                 lookup.IsEnabled = entry.LookupPath is string path && !loadingReplays.Contains(path);
                 replayDescription.Text = snapshot != null
-                    ? $"{T(SnapshotComplete(entry) ? "CurrentReplayStats" : "ReplayStatsPartial")} · {snapshot.QueriedAt:yyyy-MM-dd HH:mm:ss}"
+                    ? $"{T(SnapshotComplete(entry) ? "CurrentReplayStats" : "ReplayStatsPartial")} · {snapshot.QueriedAt.LocalDateTime.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture)}"
                     : T(entry.LookupPath is string queuedPath && (loadingReplays.Contains(queuedPath) || pendingReplayLookups.ContainsKey(queuedPath)) ? "QueryingReplayStats" : "ReplayStatsExplanation");
             }
 
@@ -868,7 +879,7 @@ namespace ApeRadar
             {
                 var selected = list.SelectedItem as MatchEntry;
                 string query = search.Text.Trim();
-                var visible = accountEntries.Where(entry => entry.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                var visible = accountEntries.Where(entry => entry.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase) || entry.Stamp.Contains(query) ||
                     (entry.Day is DateOnly day && day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture).Contains(query))).ToList();
                 var items = new List<object>();
                 foreach (var group in visible.GroupBy(entry => DailyKey(entry.Day)))
@@ -899,7 +910,7 @@ namespace ApeRadar
                     $"{string.Format(T("MatchCount"), visible.Count)}  ·  {T("HistoryRandomRate")}";
                 clear.IsEnabled = search.Text.Length > 0;
             }
-            string DailyKey(DateOnly? day) => day?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? T("HistoryUnknownDate");
+            string DailyKey(DateOnly? day) => day?.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture) ?? T("HistoryUnknownDate");
             void SelectHistoryAccount(bool keepExpanded = false)
             {
                 var selected = accountChoice.SelectedItem as HistoryAccount;
@@ -931,15 +942,20 @@ namespace ApeRadar
                     var realms = realmsByName.ToDictionary(group => group.Key, group => group
                         .Select(entry => WoWsNumbers.ReadServer(entry.Region)).Where(server => server != Server.AUTO)
                         .Distinct().ToArray(), StringComparer.OrdinalIgnoreCase);
-                    entries = resolved.Select(entry =>
+                    encounterEntries = resolved.Select(entry =>
                         {
                             var recorded = WoWsNumbers.ReadServer(entry.Region);
                             return entry with { Region = recorded != Server.AUTO ? recorded.ToString() :
                                 realms[entry.PlayerName] is [var oneRealm] ? oneRealm.ToString() : "" };
-                        })
-                        .GroupBy(entry => (entry.Stamp, entry.PlayerName.ToUpperInvariant(), entry.Region,
+                        }).ToList();
+                    entries = encounterEntries
+                        .GroupBy(entry =>
+                        {
+                            var timestamp = HistoryResults.Timestamp(entry.Stamp);
                             // Without a timestamp, keep each source row distinct.
-                            Unidentified: entry.Day == null || entry.PlayerName.Length == 0 ? (entry.File, entry.Id) : ("", 0L)))
+                            return (Timestamp: timestamp, Owner: entry.PlayerName.ToUpperInvariant(), entry.Region,
+                                Unidentified: timestamp == null || entry.PlayerName.Length == 0 ? (entry.File, entry.Id) : ("", 0L));
+                        })
                         .Select(group =>
                         {
                             var first = group.OrderBy(entry => entry.ReplayOnly).ThenBy(entry => entry.Imported).First();
@@ -956,7 +972,8 @@ namespace ApeRadar
                                 MatchGroup = group.Select(entry => entry.MatchGroup).FirstOrDefault(mode => mode.Length > 0) ?? ""
                             };
                         })
-                        .OrderByDescending(entry => entry.Day).ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
+                        .OrderByDescending(entry => entry.Day).ThenByDescending(entry => HistoryResults.Timestamp(entry.Stamp))
+                        .ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
                     setPersonalMatches(entries);
                     var names = entries.Where(entry => WoWsNumbers.IsPlayer(entry.PlayerName))
                         .DistinctBy(entry => (entry.PlayerName.ToUpperInvariant(), entry.Region)).Select(entry =>

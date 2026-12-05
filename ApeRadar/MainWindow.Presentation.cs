@@ -178,7 +178,7 @@ namespace ApeRadar
             string metric = T(Properties.Settings.Default.WinrateTypeUsed == 0 ? "ListItemAccountWinrate" : "ListItemWeightedWinrate");
             AnalysisPlotTitle.Text = metric;
             AnalysisMatch.Text = battle == null ? "" : activeArchive != null ? HistoryMatchCaption.Text :
-                $"{battle.BattleStartTime.LocalDateTime:yyyy-MM-dd HH:mm} · {T("AnalysisLiveRoster")}";
+                $"{battle.BattleStartTime.LocalDateTime.ToString(HistoryResults.DateFormat + " HH:mm", System.Globalization.CultureInfo.InvariantCulture)} · {T("AnalysisLiveRoster")}";
             string Summary(IEnumerable<Player> team, string label)
             {
                 var players = team.Where(player => WoWsNumbers.IsPlayer(player.Name)).ToArray();

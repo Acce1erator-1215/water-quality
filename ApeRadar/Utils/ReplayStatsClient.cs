@@ -207,6 +207,8 @@ namespace ApeRadar.Utils
                 if ((string?)clan?["tag"] is { Length: > 0 } tag)
                 {
                     player.ClanTag = $"[{tag}]";
+                    player.ClanID = WoWsNumbers.AccountId(ArchivedShips.Scalar(clan["id"]) ??
+                        ArchivedShips.Scalar(clan["clan_id"])) ?? player.ClanID;
                     player.ClanColor = ClanColors.Read(clan?["color"]) ?? await ClanColors.QueryAsync(server, tag).ConfigureAwait(false);
                 }
 

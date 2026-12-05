@@ -27,6 +27,10 @@ internal static class Program
             HistoryResults.Count(["unknown"]).WinRate == null, "Draws count and missing results never become losses");
         Check(HistoryResults.Day("04.12.2026 21:00:00") == HistoryResults.Day("2026-12-04 21:00:00") &&
             HistoryResults.Day("") == null, "Different history date formats group by the same calendar day");
+        Check(HistoryResults.DisplayStamp("04.12.2026 21:00:00") == "2026.12.04 21:00:00" &&
+            HistoryResults.DisplayStamp("2026-12-04") == "2026.12.04", "Display legacy dates in year-month-day order");
+        VerifyEncounterHistory();
+        VerifyChatMessage();
         Check(HistoryResults.IsRandom("pvp") &&
             new[] { "", "ranked", "brawl", "cooperative", "event", "scenario", "training" }.All(mode => !HistoryResults.IsRandom(mode)),
             "Random-only reports exclude other modes and unknown records");
@@ -163,12 +167,12 @@ internal static class Program
             if (url.Contains("search/"))
                 return Task.FromResult(JObject.Parse("""{"status":"ok","data":[{"name":"PlayerOne","spa_id":"1"}]}"""));
             if (url.Contains("/clans/"))
-                return Task.FromResult(JObject.Parse("""{"status":"ok","data":{"clan":{"tag":"DEMO","color":1024991}}}"""));
+                return Task.FromResult(JObject.Parse("""{"status":"ok","data":{"clan":{"tag":"DEMO","id":404,"color":1024991}}}"""));
             if (url.Contains("/ships/")) throw new HttpRequestException("Simulated missing ship service");
             return Task.FromResult(JObject.Parse("""{"status":"ok","data":{"1":{"statistics":{"basic":{"karma":21},"pvp":{"battles_count":10,"wins":6,"damage_dealt":500000}}}}}"""));
         });
         var fetched = fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true).GetAwaiter().GetResult();
-        Check(!fetched.Complete && fetched.Players.Single() is { Karma: 21, AccountWinrate: 0.6, ClanTag: "[DEMO]", ShipWinrate: -1 },
+        Check(!fetched.Complete && fetched.Players.Single() is { Karma: 21, AccountWinrate: 0.6, ClanTag: "[DEMO]", ClanID: "404", ShipWinrate: -1 },
             "One unavailable endpoint preserves usable fields and marks the roster partial");
         bool canceled = false;
         try { fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true, new CancellationToken(true)).GetAwaiter().GetResult(); }
@@ -291,6 +295,67 @@ internal static class Program
             "Recover after another Windows process briefly locks the destination");
         Check(!File.Exists(Path.Combine(backup, "LICENSE.txt")), "Avoid replacing or backing up identical update files");
         Console.WriteLine("Update tests passed: interrupted connections, ignored resume ranges, checksum recovery and Windows file locks.");
+    }
+
+    private static void VerifyEncounterHistory()
+    {
+        var first = new DateTime(2026, 12, 4, 20, 10, 0);
+        var latest = first.AddHours(27);
+        var opponent = new HistoryEncounters.Opponent("OldName", "33", "TAG", "100");
+        var renamed = opponent with { Name = "NewName", ClanTag = "NEWTAG" };
+        var result = HistoryEncounters.Count([
+            new(first, Server.ASIA, [opponent, new("SomeoneElse", "34", "TAG"), new(":Bot:", ClanTag: "TAG")]),
+            new(HistoryResults.Timestamp("04.12.2026 20:10:00"), Server.ASIA, [new("oldname"), opponent]),
+            new(latest, Server.ASIA, [renamed, new("Third", "35", "NEWTAG")]),
+            new(latest.AddMinutes(-1), Server.EU, [new("NewName", "33", "NEWTAG", "100")]),
+            new(null, Server.ASIA, [new("Undated")])
+        ]);
+        Check(result.Players[0] == new HistoryEncounters.Summary("NewName", 2, latest) &&
+            result.Players.Count(row => row.Name == "NewName") == 2 &&
+            result.Players.All(row => row.Name is not ("OldName" or ":Bot:")) &&
+            result.Players.Any(row => row is { Name: "Undated", Count: 1, LastSeen: null }),
+            "Player encounters merge stable IDs and compatible name-only records while keeping different realms separate");
+        Check(result.Clans[0] == new HistoryEncounters.Summary("NEWTAG", 2, latest) &&
+            result.Clans.Length == 2, "Numerous members and duplicate histories contribute once per battle and use the latest clan label");
+        var imported = JObject.Parse("""
+            {"team1":{"players":[{"name":"Enemy","clan":{"tag":"RIVAL"}}]},"team2":{"players":[{"name":"Owner","clan":{"tag":"ALLY"}}]}}
+            """);
+        Check(HistoryEncounters.ImportedOpponents(imported, "owner") is [{ Name: "Enemy", ClanTag: "RIVAL" }] &&
+            HistoryEncounters.ImportedOpponents(imported, "Missing") == null, "Imported rosters use the owner's opposing team");
+        var replay = JObject.Parse("""
+            {"vehicles":[{"name":"Owner","relation":0},{"name":"Mate","relation":1},{"name":"Enemy","relation":2}]}
+            """);
+        Check(HistoryEncounters.ReplayOpponents(replay) is [{ Name: "Enemy", ClanTag: null }], "Replay-only player names do not invent clan tags");
+        Check(HistoryEncounters.ReplayOpponents(replay, [["[FOUND] enemy"], ["[ALLY] Mate"]]) is
+            [{ Name: "enemy", ClanTag: "FOUND" }], "A saved lookup adds a clan to its matching opponent only");
+    }
+
+    private static void VerifyChatMessage()
+    {
+        byte[] body = Encoding.UTF8.GetBytes("測試聊天 ⚓");
+        byte[] channel = Encoding.ASCII.GetBytes("battle_team");
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(99);
+            writer.Write(152);
+            writer.Write(4 + 1 + channel.Length + 1 + body.Length + 1);
+            writer.Write(42);
+            writer.Write((byte)channel.Length);
+            writer.Write(channel);
+            writer.Write((byte)body.Length);
+            writer.Write(body);
+            writer.Write((byte)0);
+        }
+        var payload = stream.ToArray();
+        var names = new Dictionary<int, string> { [42] = "PlayerOne" };
+        Check(ReplayChat.Decode(82.5f, payload, names) is
+            { Seconds: 82.5f, Channel: ReplayChat.Channel.Team, Sender: "PlayerOne", Text: "測試聊天 ⚓" },
+            "Decode replay clock, known sender, channel and Unicode text");
+        Check(ReplayChat.Decode(float.NaN, payload, names) == null &&
+            ReplayChat.Decode(10, payload.AsSpan(..^1), names) == null, "Reject invalid timestamps and incomplete replay payloads");
+        payload[17] = (byte)'x';
+        Check(ReplayChat.Decode(10, payload, names) == null, "Ignore unrelated replay entity messages");
     }
 
     private static void VerifyAdaptiveDownload(string root)

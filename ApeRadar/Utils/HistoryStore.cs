@@ -80,7 +80,8 @@ namespace ApeRadar.Utils
 
     internal sealed record HistoryRow(string Player, string Ship, string Battles, string WinRate, string Damage,
         string ShipBattles, string ShipWinRate, string ShipDamage, string Karma, string ClanColor, string WeightedWinRate,
-        string ShipId, string Tier, string ShipType, string CurrentKarma, string CurrentClanColor, string DevastatingStrikes, string? AccountId = null, string? AccountServer = null)
+        string ShipId, string Tier, string ShipType, string CurrentKarma, string CurrentClanColor, string DevastatingStrikes,
+        string? AccountId = null, string? AccountServer = null, string? ClanId = null)
     {
         private static string Number(double n, string format) =>
             n >= 0 && double.IsFinite(n) ? n.ToString(format, CultureInfo.InvariantCulture) : "—";
@@ -91,16 +92,18 @@ namespace ApeRadar.Utils
             Number(p.Karma, "0"), p.ClanColor ?? "", Number(p.WeightedWinrate * 100, "0.0000"),
             p.ShipID, p.ShipTier.ToString(CultureInfo.InvariantCulture), p.ShipType,
             p.UsesCurrentKarma ? Number(p.DisplayedKarma, "0") : "", p.UsesCurrentClanColor ? p.DisplayedClanColor ?? "" : "",
-            p.DevastatingStrikeCount?.ToString(CultureInfo.InvariantCulture) ?? "", WoWsNumbers.AccountId(p.ID), p.Server.ToString());
+            p.DevastatingStrikeCount?.ToString(CultureInfo.InvariantCulture) ?? "", WoWsNumbers.AccountId(p.ID), p.Server.ToString(),
+            WoWsNumbers.AccountId(p.ClanID));
 
         public static HistoryRow FromCells(string[] row)
         {
             string Cell(int i) => row.ElementAtOrDefault(i) ?? (i is >= 2 and <= 8 ? "—" : "");
             return new HistoryRow(Cell(0), Cell(1), Cell(2), Cell(3), Cell(4), Cell(5), Cell(6), Cell(7), Cell(8),
-                Cell(9), Cell(10), Cell(11), Cell(12), Cell(13), Cell(14), Cell(15), Cell(16), Cell(17), Cell(18));
+                Cell(9), Cell(10), Cell(11), Cell(12), Cell(13), Cell(14), Cell(15), Cell(16), Cell(17), Cell(18), Cell(19));
         }
 
         public string[] Cells() => [Player, Ship, Battles, WinRate, Damage, ShipBattles, ShipWinRate, ShipDamage,
-            Karma, ClanColor, WeightedWinRate, ShipId, Tier, ShipType, CurrentKarma, CurrentClanColor, DevastatingStrikes, AccountId ?? "", AccountServer ?? ""];
+            Karma, ClanColor, WeightedWinRate, ShipId, Tier, ShipType, CurrentKarma, CurrentClanColor, DevastatingStrikes,
+            AccountId ?? "", AccountServer ?? "", ClanId ?? ""];
     }
 }

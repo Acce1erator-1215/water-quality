@@ -1,14 +1,10 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json.Linq;
-using Org.BouncyCastle.Crypto.Engines;
-using Org.BouncyCastle.Crypto.Parameters;
 
 namespace ApeRadar.Utils
 {
@@ -17,7 +13,6 @@ namespace ApeRadar.Utils
         internal sealed record Result(string Outcome, int? Damage, int? Frags, int? Experience, int? Planes, int? Division);
         private sealed record Cached(string Revision, string Player, string Ship, Result? Value);
         private static readonly ConcurrentDictionary<string, Cached> Cache = new(StringComparer.OrdinalIgnoreCase);
-        private static readonly KeyParameter ReplayKey = new(Convert.FromHexString("29B7C909383F8488FA98EC4E131979FB"));
 
         public static Result? Read(string path, string revision, string player, string ship)
         {
@@ -38,72 +33,15 @@ namespace ApeRadar.Utils
 
         private static Result? ReadFile(string path, string player, string ship)
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var file = new BinaryReader(stream);
-            if (file.ReadUInt32() != 0x11343212) return null;
-            uint blocks = file.ReadUInt32();
-            if (blocks is < 3 or > 8) return null;
-            long? arenaId = null;
-            for (int block = 0; block < blocks; block++)
-            {
-                int size = file.ReadInt32();
-                if (size < 0 || size > stream.Length - stream.Position || size > 2_000_000) return null;
-                if (block == 2 && size is >= 3 and <= 48)
-                {
-                    string tag = Encoding.ASCII.GetString(file.ReadBytes(size));
-                    int delimiter = tag.IndexOf('.');
-                    if (delimiter >= 0 && long.TryParse(tag.AsSpan(delimiter + 1), NumberStyles.None, CultureInfo.InvariantCulture, out long id))
-                        arenaId = id;
-                }
-                else stream.Seek(size, SeekOrigin.Current);
-            }
+            using var packets = ReplayPackets.Open(path, out int expanded, out long? arenaId);
             if (arenaId == null) return null;
-            int expanded = file.ReadInt32();
-            int packed = file.ReadInt32();
-            if (expanded is < 12 or > 160_000_000 || packed is < 8 or > 48_000_000) return null;
-            int aligned = (packed + 7) & ~7;
-            if (aligned > stream.Length - stream.Position) return null;
-            byte[] bytes = file.ReadBytes(aligned);
-            var cipher = new BlowfishEngine();
-            cipher.Init(false, ReplayKey);
-            ulong previous = 0;
-            Span<byte> blockBytes = stackalloc byte[8];
-            for (int i = 0; i < aligned; i += 8)
+            foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, length) => kind == 0x22 && length is > 4 and <= 5_000_000))
             {
-                cipher.ProcessBlock(bytes.AsSpan(i, 8), blockBytes);
-                previous ^= BinaryPrimitives.ReadUInt64LittleEndian(blockBytes);
-                BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(i, 8), previous);
-            }
-
-            using var compressed = new MemoryStream(bytes, 0, packed, writable: false);
-            using var packets = new ZLibStream(compressed, CompressionMode.Decompress);
-            Span<byte> header = stackalloc byte[12];
-            Span<byte> skip = stackalloc byte[8192];
-            int remaining = expanded;
-            while (remaining >= header.Length)
-            {
-                packets.ReadExactly(header);
-                int length = BinaryPrimitives.ReadInt32LittleEndian(header);
-                uint kind = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
-                remaining -= header.Length;
-                if (length < 0 || length > remaining) return null;
-                remaining -= length;
-                if (kind == 0x22 && length is > 4 and <= 5_000_000)
-                {
-                    byte[] packet = new byte[length];
-                    packets.ReadExactly(packet);
-                    if (BinaryPrimitives.ReadInt32LittleEndian(packet) != length - 4) continue;
-                    var document = JObject.Parse(Encoding.UTF8.GetString(packet, 4, length - 4));
-                    if ((long?)document["arenaUniqueID"] == arenaId && Decode(document, player, ship) is { } result)
-                        return result;
-                    continue;
-                }
-                while (length > 0)
-                {
-                    int chunk = Math.Min(length, skip.Length);
-                    packets.ReadExactly(skip[..chunk]);
-                    length -= chunk;
-                }
+                byte[] payload = packet.Payload;
+                if (BinaryPrimitives.ReadInt32LittleEndian(payload) != payload.Length - 4) continue;
+                var document = JObject.Parse(Encoding.UTF8.GetString(payload, 4, payload.Length - 4));
+                if ((long?)document["arenaUniqueID"] == arenaId && Decode(document, player, ship) is { } result)
+                    return result;
             }
             return null;
         }
