@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -15,7 +14,7 @@ using Newtonsoft.Json.Linq;
 
 namespace ApeRadar.Utils
 {
-    internal static class ApplicationUpdate
+    internal static partial class ApplicationUpdate
     {
         public const string Repository = "Acce1erator-1215/water-quality";
         public const string ApplyArgument = "--apply-update";
@@ -35,18 +34,6 @@ namespace ApeRadar.Utils
         private static Version? ReadVersion(string? text) =>
             Version.TryParse(text?.TrimStart('v').Split('+')[0], out var version) && version.Build >= 0
                 ? new Version(version.Major, version.Minor, version.Build) : null;
-
-        public static async Task<Release?> Latest(CancellationToken token)
-        {
-            using var request = Request(new Uri($"https://api.github.com/repos/{Repository}/releases/latest"));
-            request.Headers.Accept.ParseAdd("application/vnd.github+json");
-            using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-            if (response.StatusCode == HttpStatusCode.NotFound) throw new IOException("No public release is available.");
-            response.EnsureSuccessStatusCode();
-            await response.Content.LoadIntoBufferAsync(1_000_000, token);
-            return Select(JObject.Parse(await response.Content.ReadAsStringAsync(token)), Current,
-                File.Exists(Path.Combine(AppContext.BaseDirectory, "edition-lite")));
-        }
 
         internal static Release? Select(JObject release, Version current, bool lite)
         {
@@ -68,57 +55,37 @@ namespace ApeRadar.Utils
             throw new InvalidDataException("The release has no Windows package with a verified checksum.");
         }
 
-        public static async Task Prepare(Release release, CancellationToken token)
+        public static async Task Prepare(Release release, IProgress<UpdateProgress> progress, CancellationToken token)
         {
+            string install = AppContext.BaseDirectory;
+            using (new FileStream(Path.Combine(install, $"{Guid.NewGuid():N}.update"), FileMode.CreateNew,
+                FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+
             string stage = Path.Combine(Updates, Guid.NewGuid().ToString("N"));
             string payload = Path.Combine(stage, "payload");
             Directory.CreateDirectory(payload);
             string zip = Path.Combine(stage, "release.zip");
             try
             {
-                await Download(release, zip, token);
-                await Task.Run(() => Extract(zip, payload, release.Version), token);
-            }
-            finally { File.Delete(zip); }
-            using var parent = Process.GetCurrentProcess();
-            var job = new Handoff(AppContext.BaseDirectory, parent.Id, parent.StartTime.ToUniversalTime().Ticks, release.Version.ToString());
-            await File.WriteAllTextAsync(Path.Combine(stage, "install.json"), JsonSerializer.Serialize(job), token);
-            Start(Path.Combine(payload, ExecutableName), ApplyArgument);
-        }
+                await Download(release, zip, progress, token).ConfigureAwait(false);
+                progress.Report(new UpdateProgress(UpdatePhase.Extract));
+                await Task.Run(() => Extract(zip, payload, release.Version, token), token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
 
-        private static async Task Download(Release release, string file, CancellationToken token)
-        {
-            var uri = release.Asset;
-            for (int redirects = 0; redirects < 4; redirects++)
-            {
-                using var request = Request(uri);
-                using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-                if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is Uri location)
-                {
-                    uri = new Uri(uri, location);
-                    if (!Https(uri) || uri.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
-                        throw new InvalidDataException("Unexpected asset host.");
-                    continue;
-                }
-                response.EnsureSuccessStatusCode();
-                await using var input = await response.Content.ReadAsStreamAsync(token);
-                await using var output = File.Create(file, 65536, FileOptions.Asynchronous);
-                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                byte[] buffer = new byte[65536];
-                long received = 0;
-                int read;
-                while ((read = await input.ReadAsync(buffer.AsMemory(), token)) != 0)
-                {
-                    received += read;
-                    if (received > release.Bytes) throw new InvalidDataException("Unexpected asset size.");
-                    hash.AppendData(buffer, 0, read);
-                    await output.WriteAsync(buffer.AsMemory(0, read), token);
-                }
-                if (received != release.Bytes || !string.Equals(Convert.ToHexString(hash.GetHashAndReset()), release.Digest, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("The download did not match the release checksum.");
-                return;
+                using var parent = Process.GetCurrentProcess();
+                var job = new Handoff(install, parent.Id, parent.StartTime.ToUniversalTime().Ticks, release.Version.ToString());
+                await File.WriteAllTextAsync(Path.Combine(stage, "install.json"), JsonSerializer.Serialize(job), token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                Start(Path.Combine(payload, ExecutableName), ApplyArgument);
             }
-            throw new InvalidDataException("Too many asset redirects.");
+            catch
+            {
+                try { Directory.Delete(stage, recursive: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                { LogUtils.WriteError("Remove incomplete update", ex); }
+                throw;
+            }
+            finally { DeleteTempFile(zip); }
         }
 
         private static bool Https(Uri uri) => uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0;
@@ -129,13 +96,14 @@ namespace ApeRadar.Utils
             return request;
         }
 
-        private static void Extract(string zipPath, string payload, Version version)
+        private static void Extract(string zipPath, string payload, Version version, CancellationToken token)
         {
             using var zip = ZipFile.OpenRead(zipPath);
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
             foreach (var entry in zip.Entries)
             {
+                token.ThrowIfCancellationRequested();
                 const string prefix = "水質檢測器/";
                 if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal)) throw new InvalidDataException("Unexpected archive directory.");
                 string path = entry.FullName[prefix.Length..];
@@ -172,14 +140,20 @@ namespace ApeRadar.Utils
                 var job = JsonSerializer.Deserialize<Handoff>(File.ReadAllText(Path.Combine(stage, "install.json"))) ?? throw new InvalidDataException();
                 if (!Path.IsPathFullyQualified(job.Install) || ReadVersion(job.Version) != Current) throw new InvalidDataException();
                 string expected = Path.Combine(job.Install, ExecutableName);
-                if (BinaryVersion(expected) is not Version previous || previous >= Current) throw new InvalidDataException();
                 target = expected;
-                using (GameStartup.PauseForUpdate(target))
+                using (var updating = GameStartup.PauseForUpdate(target))
                 {
-                    WaitForParent(job, target);
-                    InstallFiles(payload, job.Install, Path.Combine(stage, "backup"));
+                    if (!WaitForInstaller(updating)) return 1;
+                    try
+                    {
+                        if (BinaryVersion(expected) is not Version previous) throw new InvalidDataException();
+                        if (previous >= Current) return 0;
+                        WaitForParent(job);
+                        InstallFiles(payload, job.Install, Path.Combine(stage, "backup"));
+                        installed = true;
+                    }
+                    finally { updating.ReleaseMutex(); }
                 }
-                installed = true;
                 Start(target, InstalledArgument);
                 return 0;
             }
@@ -195,13 +169,18 @@ namespace ApeRadar.Utils
             }
         }
 
-        private static void WaitForParent(Handoff job, string target)
+        private static bool WaitForInstaller(Mutex updating)
+        {
+            try { return updating.WaitOne(TimeSpan.FromSeconds(45)); }
+            catch (AbandonedMutexException) { return true; }
+        }
+
+        private static void WaitForParent(Handoff job)
         {
             try
             {
                 using var process = Process.GetProcessById(job.ParentId);
-                if (process.StartTime.ToUniversalTime().Ticks == job.ParentStart &&
-                    string.Equals(process.MainModule?.FileName, target, StringComparison.OrdinalIgnoreCase) && !process.WaitForExit(18_000))
+                if (process.StartTime.ToUniversalTime().Ticks == job.ParentStart && !process.WaitForExit(30_000))
                     throw new IOException("Application must exit before updating.");
             }
             catch (ArgumentException) { }
@@ -227,32 +206,63 @@ namespace ApeRadar.Utils
                     string? saved = null;
                     if (File.Exists(target))
                     {
+                        bool matches = false;
+                        RetryFileOperation(() => matches = SameContents(file, target));
+                        if (matches) continue;
                         saved = Path.Combine(backup, relative);
                         Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
-                        File.Copy(target, saved);
+                        RetryFileOperation(() => File.Copy(target, saved, overwrite: true));
                     }
 
                     string temporary = target + "." + Guid.NewGuid().ToString("N") + ".update";
                     try
                     {
-                        File.Copy(file, temporary);
-                        for (int attempt = 0; ; attempt++)
-                        {
-                            try { File.Move(temporary, target, overwrite: true); break; }
-                            catch (IOException) when (attempt < 7) { Thread.Sleep(500); }
-                        }
+                        RetryFileOperation(() => File.Copy(file, temporary, overwrite: true));
+                        RetryFileOperation(() => File.Move(temporary, target, overwrite: true));
                         changes.Add((target, saved));
                     }
-                    finally { File.Delete(temporary); }
+                    finally { DeleteTempFile(temporary); }
                 }
             }
             catch
             {
                 foreach (var change in changes.AsEnumerable().Reverse())
-                    if (change.Backup == null) File.Delete(change.File);
-                    else File.Move(change.Backup, change.File, overwrite: true);
+                {
+                    try
+                    {
+                        if (change.Backup == null) RetryFileOperation(() => File.Delete(change.File));
+                        else RetryFileOperation(() => File.Move(change.Backup, change.File, overwrite: true));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    { LogUtils.WriteError("Restore update backup", ex); }
+                }
                 throw;
             }
+        }
+
+        private static bool SameContents(string source, string target)
+        {
+            using var first = File.OpenRead(source);
+            using var second = File.OpenRead(target);
+            return first.Length == second.Length && SHA256.HashData(first).AsSpan().SequenceEqual(SHA256.HashData(second));
+        }
+
+        private static void RetryFileOperation(Action operation)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { operation(); return; }
+                catch (Exception ex) when (attempt < 15 &&
+                    (ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xffff) is 5 or 32 or 33))
+                { Thread.Sleep(500); }
+            }
+        }
+
+        private static void DeleteTempFile(string path)
+        {
+            try { File.Delete(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { LogUtils.WriteError("Remove temporary update file", ex); }
         }
 
         private static void Start(string executable, string argument)
@@ -282,7 +292,7 @@ namespace ApeRadar.Utils
             { LogUtils.WriteError("Find old update staging", ex); }
         }
 
-        public static bool Recoverable(Exception ex) => ex is IOException or UnauthorizedAccessException or HttpRequestException or
+        public static bool Recoverable(Exception ex) => ex is IOException or InvalidDataException or UnauthorizedAccessException or HttpRequestException or
             OperationCanceledException or JsonException or Newtonsoft.Json.JsonException or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception;
     }
 }

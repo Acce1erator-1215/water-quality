@@ -1,0 +1,26 @@
+<Window x:Class="ApeRadar.UpdateWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource UpdateTitle}" Width="440" SizeToContent="Height"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}"
+        FontFamily="{DynamicResource InterfaceFont}" UseLayoutRounding="True">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="StageText" Text="{DynamicResource UpdateChecking}"
+                   FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <ProgressBar x:Name="DownloadBar" Height="9" Margin="0,14,0,9" IsIndeterminate="True"
+                     Foreground="{DynamicResource Accent}" Background="{DynamicResource Edge}"
+                     AutomationProperties.Name="{DynamicResource UpdateTitle}"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="DownloadAmount" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="DownloadSpeed" Grid.Column="1" Foreground="{DynamicResource Muted}"
+                       Margin="12,0,0,0"/>
+        </Grid>
+        <Button Content="{DynamicResource BtnCancel}" HorizontalAlignment="Right"
+                Margin="0,16,0,0" Padding="12,5" Click="Cancel_Click"/>
+    </StackPanel>
+</Window>

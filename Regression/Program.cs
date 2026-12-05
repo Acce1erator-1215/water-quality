@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using ApeRadar.Models;
@@ -141,6 +145,7 @@ internal static class Program
         Check(ApplicationUpdate.Select(release, new Version(2, 2, 0), lite: true)?.Version == new Version(2, 2, 1),
             "Select the latest verified package for the installed edition");
         Check(ApplicationUpdate.Select(release, new Version(2, 2, 1), lite: true) == null, "Do not reinstall the same version");
+        VerifyReleaseManifest(release);
         string installation = Directory.CreateDirectory(Path.Combine(root, "installed")).FullName;
         string payload = Directory.CreateDirectory(Path.Combine(root, "payload")).FullName;
         File.WriteAllText(Path.Combine(installation, "README.txt"), "old");
@@ -149,6 +154,9 @@ internal static class Program
         ApplicationUpdate.InstallFiles(payload, installation, Path.Combine(root, "backup"));
         Check(File.ReadAllText(Path.Combine(installation, "README.txt")) == "new" &&
             File.ReadAllText(Path.Combine(installation, "placement.config")) == "user", "Preserve user files when updating");
+
+        VerifyUpdateRecovery(root, installation, payload);
+        VerifyAdaptiveDownload(root);
 
         var fake = new ReplayStatsClient((url, _) =>
         {
@@ -179,6 +187,193 @@ internal static class Program
                 $"planes: {results.Count(row => row.Planes != null)}, division: {results.Count(row => row.Division != null)}");
         }
         Console.WriteLine("Regression checks passed.");
+    }
+
+    private static void VerifyReleaseManifest(JObject release)
+    {
+        int manifestRequests = 0;
+        int apiRequests = 0;
+        bool manifestAvailable = true;
+        using var client = new HttpClient(new UpdateHttpHandler(request =>
+        {
+            if (request.RequestUri!.Host == "api.github.com")
+            {
+                apiRequests++;
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(release.ToString()) };
+            }
+            if (request.RequestUri.AbsolutePath.EndsWith("/releases/latest", StringComparison.Ordinal))
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.Found);
+                response.Headers.Location = new Uri($"/{ApplicationUpdate.Repository}/releases/tag/v2.2.1", UriKind.Relative);
+                return response;
+            }
+            Check(request.RequestUri.AbsolutePath.EndsWith("/v2.2.1/water-quality-update.json", StringComparison.Ordinal),
+                "Fetch only the manifest for the active public tag");
+            manifestRequests++;
+            return manifestAvailable
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(release.ToString()) }
+                : new HttpResponseMessage(HttpStatusCode.NotFound);
+        }));
+
+        ApplicationUpdate.Release? Latest(Version current) =>
+            ApplicationUpdate.Latest(client, current, lite: true, CancellationToken.None).GetAwaiter().GetResult();
+        Check(Latest(new Version(2, 2, 1)) == null && manifestRequests == 0 && apiRequests == 0,
+            "A current version uses the public tag without requesting a manifest or the API");
+        Check(Latest(new Version(2, 2, 0))?.Version == new Version(2, 2, 1) && manifestRequests == 1 && apiRequests == 0,
+            "Select the package from the public manifest without using the rate-limited API");
+        manifestAvailable = false;
+        Check(Latest(new Version(2, 2, 0))?.Version == new Version(2, 2, 1) && apiRequests == 1,
+            "Old releases with no manifest still use the existing API");
+    }
+
+    private static void VerifyUpdateRecovery(string root, string installation, string payload)
+    {
+        var bytes = Enumerable.Range(0, 96_000).Select(i => (byte)i).ToArray();
+        const int partialSize = 32_000;
+        var release = new ApplicationUpdate.Release(new Version(2, 4, 2),
+            new Uri("https://github.com/example/update.zip"), Convert.ToHexString(SHA256.HashData(bytes)), bytes.Length);
+        foreach (bool supportsRange in new[] { true, false })
+        {
+            int requests = 0;
+            using var client = new HttpClient(new UpdateHttpHandler(request =>
+            {
+                if (request.RequestUri!.Host == "github.com")
+                {
+                    var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                    redirect.Headers.Location = new Uri("https://release-assets.githubusercontent.com/test.zip");
+                    return redirect;
+                }
+                if (++requests == 1)
+                {
+                    var partial = new ByteArrayContent(bytes[..partialSize]);
+                    partial.Headers.ContentLength = bytes.Length;
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = partial };
+                }
+                Check(request.Headers.Range?.Ranges.Single().From == partialSize, "Resume from the saved offset after redirect");
+                if (!supportsRange) return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+                var remainder = new ByteArrayContent(bytes[partialSize..]);
+                remainder.Headers.ContentRange = new ContentRangeHeaderValue(partialSize, bytes.Length - 1, bytes.Length);
+                return new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = remainder };
+            }));
+            var progress = new RecordedUpdateProgress();
+            var file = Path.Combine(root, $"update-{supportsRange}.zip");
+            ApplicationUpdate.Download(release, file, progress, CancellationToken.None, client).GetAwaiter().GetResult();
+            Check(requests == 2 && File.ReadAllBytes(file).SequenceEqual(bytes), "A resumed or restarted transfer validates the complete archive");
+            Check(progress.Events.Any(update => update is { Phase: UpdatePhase.Retry, Received: partialSize, Attempt: 2 }) &&
+                progress.Events.Any(update => update.Phase == UpdatePhase.Download && update.Received == bytes.Length && update.BytesPerSecond > 0),
+                "Retry progress retains bytes and reports a measured download speed");
+        }
+
+        int checksumAttempts = 0;
+        using (var corrupt = new HttpClient(new UpdateHttpHandler(request =>
+        {
+            Check(request.Headers.Range == null, "A failed checksum starts a clean download");
+            byte[] data = ++checksumAttempts == 1 ? new byte[bytes.Length] : bytes;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(data) };
+        })))
+        {
+            var file = Path.Combine(root, "update-checksum.zip");
+            ApplicationUpdate.Download(release, file, null, CancellationToken.None, corrupt).GetAwaiter().GetResult();
+            Check(checksumAttempts == 2 && File.ReadAllBytes(file).SequenceEqual(bytes), "A corrupt download is discarded before retrying");
+        }
+
+        string locked = Path.Combine(installation, "README.txt");
+        File.WriteAllText(locked, "locked");
+        string backup = Path.Combine(root, "backup-after-lock");
+        string identical = Path.Combine(installation, "LICENSE.txt");
+        File.WriteAllText(identical, "unchanged");
+        File.Copy(identical, Path.Combine(payload, "LICENSE.txt"));
+        using var handle = File.Open(locked, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var unlock = Task.Run(async () => { await Task.Delay(1000); handle.Dispose(); });
+        ApplicationUpdate.InstallFiles(payload, installation, backup);
+        unlock.GetAwaiter().GetResult();
+        Check(File.ReadAllText(locked) == "new" && File.ReadAllText(Path.Combine(backup, "README.txt")) == "locked",
+            "Recover after another Windows process briefly locks the destination");
+        Check(!File.Exists(Path.Combine(backup, "LICENSE.txt")), "Avoid replacing or backing up identical update files");
+        Console.WriteLine("Update tests passed: interrupted connections, ignored resume ranges, checksum recovery and Windows file locks.");
+    }
+
+    private static void VerifyAdaptiveDownload(string root)
+    {
+        var bytes = new byte[34 * 1024 * 1024];
+        new Random(42).NextBytes(bytes);
+        var release = new ApplicationUpdate.Release(new Version(2, 4, 2),
+            new Uri("https://github.com/example/update.zip"), Convert.ToHexString(SHA256.HashData(bytes)), bytes.Length);
+        foreach (string mode in new[] { "fast", "slow", "fallback" })
+        {
+            var allSegmentsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int requests = 0;
+            int boundedRequests = 0;
+            long resumeOffset = 0;
+            using var client = new HttpClient(new UpdateHttpHandler(async (request, token) =>
+            {
+                int requestNumber = Interlocked.Increment(ref requests);
+                var range = request.Headers.Range?.Ranges.Single() ??
+                    throw new InvalidOperationException("A large archive starts with a resumable connection");
+                int start = checked((int)(range.From ?? 0));
+                int end = checked((int)(range.To ?? bytes.Length - 1));
+                HttpContent content;
+                if (range.To != null)
+                {
+                    if (Interlocked.Increment(ref boundedRequests) == 3) allSegmentsStarted.SetResult();
+                    await allSegmentsStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                    if (mode == "fallback" && start > 128 * 1024)
+                        return new HttpResponseMessage(HttpStatusCode.OK);
+                    content = new ByteArrayContent(bytes, start, end - start + 1);
+                }
+                else if (requestNumber == 1 && mode != "fast")
+                {
+                    content = new StreamContent(new SlowStartStream(bytes));
+                }
+                else
+                {
+                    resumeOffset = start;
+                    content = new ByteArrayContent(bytes, start, end - start + 1);
+                }
+                content.Headers.ContentRange = new ContentRangeHeaderValue(start, end, bytes.Length);
+                return new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = content };
+            }));
+            var progress = new RecordedUpdateProgress();
+            var file = Path.Combine(root, $"adaptive-{mode}.zip");
+            ApplicationUpdate.Download(release, file, progress, CancellationToken.None, client).GetAwaiter().GetResult();
+            Check(File.ReadAllBytes(file).SequenceEqual(bytes), $"The {mode} path produces the complete archive");
+            int expectedSegments = mode == "fast" ? 0 : 3;
+            Check(boundedRequests == expectedSegments &&
+                progress.Events.Any(update => update.Phase == UpdatePhase.Parallel) == (expectedSegments > 0),
+                $"Only a slow transfer opens three simultaneous segments ({mode})");
+            if (mode == "fallback")
+                Check(resumeOffset >= 128 * 1024 && resumeOffset < bytes.Length &&
+                    progress.Events.Any(update => update.Phase == UpdatePhase.Resume && update.Received == resumeOffset),
+                    "When segments fail, resume from the verified-length contiguous prefix");
+            else
+                Check(progress.Events.Any(update => update.Received == bytes.Length && update.BytesPerSecond > 0),
+                    "Report speed and total bytes for both single and parallel downloads");
+        }
+        Console.WriteLine("Adaptive download passed: fast single connection, three concurrent ranges, and safe fallback.");
+    }
+
+    private sealed class SlowStartStream(byte[] bytes) : MemoryStream(bytes, writable: false)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            if (Position == 0) await Task.Delay(2100, token);
+            return await base.ReadAsync(buffer, token);
+        }
+    }
+
+    private sealed class UpdateHttpHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler
+    {
+        public UpdateHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
+            : this((request, _) => Task.FromResult(handler(request))) { }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            handler(request, cancellationToken);
+    }
+
+    private sealed class RecordedUpdateProgress : IProgress<UpdateProgress>
+    {
+        public readonly List<UpdateProgress> Events = [];
+        public void Report(UpdateProgress value) => Events.Add(value);
     }
 
     private static void WriteReplay(string path, string header)

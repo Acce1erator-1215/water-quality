@@ -1,7 +1,7 @@
 ﻿param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.4.1',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.4.2',
     [switch]$GitHubAssets
 )
 
@@ -100,8 +100,23 @@ foreach ($path in 'ApeRadar', 'Regression', 'Usage', 'ThirdParty', 'ApeRadar.sln
     }
 }
 $archives += New-Archive (Join-Path $stage 'source') $sourceName
-foreach ($archive in $archives) {
-    Copy-Item -LiteralPath $archive -Destination $OutputDirectory
-    Get-FileHash -LiteralPath (Join-Path $OutputDirectory (Split-Path -Leaf $archive)) -Algorithm SHA256
+$updateAssets = foreach ($archive in $archives) {
+    $name = Split-Path -Leaf $archive
+    $destination = Join-Path $OutputDirectory $name
+    Copy-Item -LiteralPath $archive -Destination $destination
+    $sha = Get-FileHash -LiteralPath $destination -Algorithm SHA256
+    $sha | Out-Host
+    if ($GitHubAssets -and $name -ne $sourceName) {
+        @{
+            name = $name
+            size = (Get-Item -LiteralPath $destination).Length
+            digest = 'sha256:' + $sha.Hash.ToLowerInvariant()
+            browser_download_url = "https://github.com/Acce1erator-1215/water-quality/releases/download/v$Version/$name"
+        }
+    }
+}
+if ($GitHubAssets) {
+    @{ tag_name = "v$Version"; assets = @($updateAssets) } | ConvertTo-Json -Depth 4 |
+        Set-Content -LiteralPath (Join-Path $OutputDirectory 'water-quality-update.json') -Encoding utf8
 }
 Write-Host "Publish staging: $stage"
