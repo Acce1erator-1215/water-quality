@@ -340,10 +340,32 @@
                 <Run Text="{Binding ClanTag, Mode=OneWay}" Foreground="{Binding ClanBrush}" FontSize="14" FontWeight="SemiBold"/><Run Text="{Binding PlayerName, Mode=OneWay}"/>
             </TextBlock>
         </DataTemplate>
+        <DataTemplate x:Key="HistoryDayEntry">
+            <Button HorizontalContentAlignment="Stretch" Margin="0,2,0,3" Padding="9,7" Click="HistoryDay_Click"
+                    Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}"
+                    AutomationProperties.Name="{Binding Headline}" ToolTip="{DynamicResource HistoryRandomRate}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Path Data="{Binding Arrow}" Stretch="Uniform" Width="8" Height="8"
+                          Stroke="{DynamicResource Muted}" StrokeThickness="1.5" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Rate}" Foreground="{Binding RateBrush}"
+                               FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding DayLabel}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding ResultLabel}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </DataTemplate>
         <Style x:Key="HistoryEntryContainer" TargetType="ListBoxItem">
             <Setter Property="Background" Value="{Binding OutcomeFill}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="MaxWidth" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollContentPresenter}}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="8,5"/>
             <Setter Property="Template">
@@ -351,7 +373,7 @@
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="EntrySurface" Background="{TemplateBinding Background}"
                                 BorderBrush="Transparent" BorderThickness="{TemplateBinding BorderThickness}"
-                                Padding="{TemplateBinding Padding}">
+                                CornerRadius="5" Margin="0,0,0,2" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -359,12 +381,20 @@
                                 <Setter TargetName="EntrySurface" Property="BorderBrush" Value="#99FFFFFF"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="EntrySurface" Property="BorderBrush" Value="White"/>
+                                    <Setter TargetName="EntrySurface" Property="BorderBrush" Value="#D7F4ED"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="BorderThickness" Value="0"/>
+                    <Setter Property="IsTabStop" Value="False"/>
+                    <Setter Property="Focusable" Value="False"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <DataTemplate x:Key="HistoryEntry">
             <StackPanel>
@@ -423,20 +453,31 @@
                 </DockPanel>
             </StackPanel>
         </DataTemplate>
+        <Style x:Key="ShipClassGlyph" TargetType="Path">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShipType}" Value="Destroyer"><Setter Property="Data" Value="M0,0 L20,5 L0,10 Z"/></DataTrigger>
+                <DataTrigger Binding="{Binding ShipType}" Value="AirCarrier"><Setter Property="Data" Value="M0,0 H12 V4 H0 Z M0,6 H12 V10 H0 Z M14,0 H15 L20,5 L15,10 H14 Z"/></DataTrigger>
+                <DataTrigger Binding="{Binding ShipType}" Value="Battleship"><Setter Property="Data" Value="M0,0 H7 L2,10 H0 Z M9,0 H12 L7,10 H4 Z M14,0 H15 L20,5 L15,10 H9 Z"/></DataTrigger>
+                <DataTrigger Binding="{Binding ShipType}" Value="Cruiser"><Setter Property="Data" Value="M0,0 H10 L5,10 H0 Z M12,0 H15 L20,5 L15,10 H7 Z"/></DataTrigger>
+                <DataTrigger Binding="{Binding ShipType}" Value="Submarine"><Setter Property="Data" Value="M0,0 H2 V10 H0 Z M4,1.5 L20,5 L4,8.5 Z"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="ReportShipClass">
+            <Path Width="25" Height="13" Stretch="Uniform"
+                  Fill="{Binding ClassBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  ToolTip="{Binding Mode}" AutomationProperties.Name="{Binding Mode}">
+                <Path.Style>
+                    <Style TargetType="Path" BasedOn="{StaticResource ShipClassGlyph}">
+                        <Setter Property="Data" Value="M0,0 H20 V10 H0 Z"/>
+                    </Style>
+                </Path.Style>
+            </Path>
+        </DataTemplate>
         <DataTemplate x:Key="RosterShip">
             <Grid Margin="4,0" VerticalAlignment="Center" ToolTip="{Binding ShipName}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Path Width="19" Height="10" HorizontalAlignment="Left" Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource ShipMark}">
-                    <Path.Style><Style TargetType="Path">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ShipType}" Value="Destroyer"><Setter Property="Data" Value="M0,0 L20,5 L0,10 Z"/></DataTrigger>
-                            <DataTrigger Binding="{Binding ShipType}" Value="AirCarrier"><Setter Property="Data" Value="M0,0 H12 V4 H0 Z M0,6 H12 V10 H0 Z M14,0 H15 L20,5 L15,10 H14 Z"/></DataTrigger>
-                            <DataTrigger Binding="{Binding ShipType}" Value="Battleship"><Setter Property="Data" Value="M0,0 H7 L2,10 H0 Z M9,0 H12 L7,10 H4 Z M14,0 H15 L20,5 L15,10 H9 Z"/></DataTrigger>
-                            <DataTrigger Binding="{Binding ShipType}" Value="Cruiser"><Setter Property="Data" Value="M0,0 H10 L5,10 H0 Z M12,0 H15 L20,5 L15,10 H7 Z"/></DataTrigger>
-                            <DataTrigger Binding="{Binding ShipType}" Value="Submarine"><Setter Property="Data" Value="M0,0 H2 V10 H0 Z M4,1.5 L20,5 L4,8.5 Z"/></DataTrigger>
-                        </Style.Triggers>
-                    </Style></Path.Style>
-                </Path>
+                <Path Style="{StaticResource ShipClassGlyph}" Width="19" Height="10" HorizontalAlignment="Left"
+                      Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource ShipMark}"/>
                 <TextBlock Grid.Column="1" TextAlignment="Center" VerticalAlignment="Center" Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/>
                 <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ShipName}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/>
             </Grid>
@@ -543,12 +584,32 @@
                     <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelChartType}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxChartType" Width="210" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxChartType_SelectionChanged"/></StackPanel>
                 </WrapPanel>
                 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
-                    <Grid Margin="0,0,12,0" Background="{DynamicResource Panel}"><Grid.RowDefinitions><RowDefinition Height="3*"/><RowDefinition/></Grid.RowDefinitions>
-                        <lvc:CartesianChart x:Name="WinrateChart" TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="8"/>
-                        <lvc:CartesianChart x:Name="KDEChart" Grid.Row="1" Margin="8"/>
+                    <Grid Margin="0,0,12,0" Background="{DynamicResource Surface}">
+                        <Grid x:Name="AnalysisPlots" Visibility="Collapsed" Margin="10">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/></Grid.RowDefinitions>
+                            <DockPanel Margin="4,3,4,4">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <TextBlock Text="{DynamicResource LabelAllies}" Foreground="{DynamicResource AnalysisAllyInk}" Margin="8,0"/>
+                                    <TextBlock Text="{DynamicResource LabelEnemies}" Foreground="{DynamicResource AnalysisEnemyInk}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="AnalysisPlotTitle" FontSize="16" FontWeight="SemiBold"/>
+                            </DockPanel>
+                            <lvc:CartesianChart x:Name="WinrateChart" Grid.Row="1" Background="{DynamicResource Surface}"
+                                               TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="2"/>
+                            <TextBlock Grid.Row="2" Text="{DynamicResource AnalysisDistribution}" FontSize="15" FontWeight="SemiBold" Margin="4,10,4,3"/>
+                            <lvc:CartesianChart x:Name="KDEChart" Grid.Row="3" Background="{DynamicResource Surface}" Margin="2"/>
+                        </Grid>
+                        <TextBlock x:Name="AnalysisEmpty" Text="{DynamicResource AnalysisNoBattle}" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   Foreground="{DynamicResource Muted}" FontSize="17" Margin="24"/>
                     </Grid>
                     <Grid Grid.Column="1"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-                        <TextBlock Text="{DynamicResource Summary}" FontSize="16" Margin="0,0,0,8"/>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="{DynamicResource Summary}" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="AnalysisMatch" TextWrapping="Wrap" Margin="0,6,0,4"/>
+                            <TextBlock x:Name="AnalysisAllies" TextWrapping="Wrap" Foreground="{DynamicResource AnalysisAllyInk}" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="AnalysisEnemies" TextWrapping="Wrap" Foreground="{DynamicResource AnalysisEnemyInk}" Margin="0,2,0,0"/>
+                        </StackPanel>
                         <TextBox Grid.Row="1" x:Name="TxtOutputText" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
                         <TextBlock Grid.Row="2" Text="{DynamicResource LogTitle}" FontSize="16" Margin="0,12,0,8"/>
 <DataGrid x:Name="DataGridNotificationMessages" Margin="0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" CanUserResizeColumns="False" SelectionMode="Single" HeadersVisibility="Column" ItemsSource="{Binding Source={x:Static utils:NotificationMessageUtils.NotificationMessageCollection}}" CanUserReorderColumns="False" CanUserSortColumns="False" Grid.Row="3">

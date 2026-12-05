@@ -9,18 +9,19 @@ namespace ApeRadar.Utils
     internal static class ReplayOutcomes
     {
         private static readonly Regex ResultField = new(
-            "'(?<field>arenaUniqueID|winnerTeamId|teamId)':\\s*(?<value>-?[0-9]+)",
+            "'(?<field>arenaUniqueID|winnerTeamId|teamId|damage|shipsKilled)':\\s*(?<value>-?[0-9]+)",
             RegexOptions.CultureInvariant);
 
         private static readonly object Gate = new();
-        private static readonly Dictionary<string, (string Revision, Dictionary<string, string> Results)> Logs =
+        internal sealed record BattleResult(string Outcome, long? Damage, int? Frags);
+        private static readonly Dictionary<string, (string Revision, Dictionary<string, BattleResult> Results)> Logs =
             new(StringComparer.OrdinalIgnoreCase);
         private static string? cachedProfile;
 
-        public static Dictionary<(string Stamp, string Player), string> Find(
+        public static Dictionary<(string Stamp, string Player), BattleResult> Find(
             string gamePath, HashSet<(string Stamp, string Player)> wanted)
         {
-            var resolved = new Dictionary<(string Stamp, string Player), string>();
+            var resolved = new Dictionary<(string Stamp, string Player), BattleResult>();
             string profile = Path.Combine(gamePath, "profile");
             string replays = Path.Combine(gamePath, "replays");
             if (wanted.Count == 0 || !Directory.Exists(profile) || !Directory.Exists(replays))
@@ -47,8 +48,8 @@ namespace ApeRadar.Utils
                     if (idSize is < 3 or > 48) continue;
                     string identifier = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(idSize));
                     int dot = identifier.IndexOf('.');
-                    if (dot > 0 && outcomes.TryGetValue(identifier[(dot + 1)..], out string? outcome))
-                        resolved[key] = outcome;
+                    if (dot > 0 && outcomes.TryGetValue(identifier[(dot + 1)..], out var result))
+                        resolved[key] = result;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or InvalidCastException or ArgumentException)
                 {
@@ -58,7 +59,7 @@ namespace ApeRadar.Utils
             return resolved;
         }
 
-        private static Dictionary<string, string> ReadResults(string profile)
+        private static Dictionary<string, BattleResult> ReadResults(string profile)
         {
             lock (Gate)
             {
@@ -83,7 +84,7 @@ namespace ApeRadar.Utils
                     }
                 }
 
-                var results = new Dictionary<string, string>();
+                var results = new Dictionary<string, BattleResult>();
                 foreach (string file in existing)
                     if (Logs.TryGetValue(file, out var cached))
                         foreach (var item in cached.Results)
@@ -92,14 +93,16 @@ namespace ApeRadar.Utils
             }
         }
 
-        private static Dictionary<string, string> ReadLog(string file)
+        private static Dictionary<string, BattleResult> ReadLog(string file)
         {
-            var results = new Dictionary<string, string>();
+            var results = new Dictionary<string, BattleResult>();
             using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
             while (reader.ReadLine() is string line)
             {
                 if (!line.Contains("[SysMessagesFactory] Got message:") || !line.Contains("'winnerTeamId'")) continue;
                 string? arena = null, winner = null, team = null;
+                long? damage = null;
+                int? frags = null;
                 foreach (Match match in ResultField.Matches(line))
                 {
                     string value = match.Groups["value"].Value;
@@ -108,10 +111,12 @@ namespace ApeRadar.Utils
                         case "arenaUniqueID": arena = value; break;
                         case "winnerTeamId": winner = value; break;
                         case "teamId": team = value; break;
+                        case "damage" when long.TryParse(value, out long dealt) && dealt >= 0: damage = dealt; break;
+                        case "shipsKilled" when int.TryParse(value, out int killed) && killed >= 0: frags = killed; break;
                     }
                 }
                 if (arena != null && team is "0" or "1" && winner is "0" or "1")
-                    results[arena] = winner == team ? "win" : "loss";
+                    results[arena] = new BattleResult(winner == team ? "win" : "loss", damage, frags);
             }
             return results;
         }

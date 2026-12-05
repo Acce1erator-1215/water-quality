@@ -23,4 +23,8 @@
     <SolidColorBrush x:Key="OutcomeLoss" Color="#A63E49"/>
     <SolidColorBrush x:Key="OutcomeNeutral" Color="#535861"/>
     <SolidColorBrush x:Key="CurrentKarmaInk" Color="#91FFF4"/>
+    <SolidColorBrush x:Key="HistoryRateWin" Color="#83DEA0"/>
+    <SolidColorBrush x:Key="HistoryRateLoss" Color="#FFC07A"/>
+    <SolidColorBrush x:Key="AnalysisAllyInk" Color="#70DEB1"/>
+    <SolidColorBrush x:Key="AnalysisEnemyInk" Color="#FF996D"/>
 </ResourceDictionary>

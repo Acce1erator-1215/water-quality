@@ -26,9 +26,6 @@ namespace ApeRadar.Models
         public List<Player> Allies { get; set; }
         public List<Player> Enemies { get; set; }
 
-        private readonly int allyPlayersWithValidWinrate;
-        private readonly int enemyPlayersWithValidWinrate;
-        private readonly int maxTeamPlayersCount;
 
         private int SortPlayersByWinrateAscending(Player? a, Player? b)
         {
@@ -145,127 +142,42 @@ namespace ApeRadar.Models
             return result;
         }
 
-        public List<List<Player?>> GetPlayersForPlot(int sortBy)
+        public static double ChartWinrate(Player player)
         {
-            List<Player?> alliesList = new(Allies);
-            SortPlayers(alliesList, sortBy);
-            for (int i = 0; i < alliesList.Count; i++)
-            {
-                if (alliesList[i]!.AccountWinrate >= 0)
-                {
-                    alliesList[i]!.PlotXPosition = sortBy switch
-                    {
-                        0 => i,
-                        1 => i,
-                        2 => i,
-                        3 => i,
-                        4 => allyPlayersWithValidWinrate == 1 ? (maxTeamPlayersCount - 1) / 2.0 : (i + maxTeamPlayersCount - Allies.Count) * 1.0 * (maxTeamPlayersCount - 1) / (allyPlayersWithValidWinrate - 1),
-                        5 => allyPlayersWithValidWinrate == 1 ? (maxTeamPlayersCount - 1) / 2.0 : (i + allyPlayersWithValidWinrate - Allies.Count) * 1.0 * (maxTeamPlayersCount - 1) / (allyPlayersWithValidWinrate - 1),
-                        _ => throw new ArgumentException(),
-                    };
-                }
-                else
-                {
-                    alliesList[i] = null;
-                }
-            }
-            List<Player?> enemiesList = new(Enemies);
-            SortPlayers(enemiesList, sortBy);
-            for (int i = 0; i < enemiesList.Count; i++)
-            {
-                if (enemiesList[i]!.AccountWinrate >= 0)
-                {
-                    enemiesList[i]!.PlotXPosition = sortBy switch
-                    {
-                        0 => i,
-                        1 => i,
-                        2 => i,
-                        3 => i,
-                        4 => enemyPlayersWithValidWinrate == 1 ? (maxTeamPlayersCount - 1) / 2.0 : (i + maxTeamPlayersCount - Enemies.Count) * 1.0 * (maxTeamPlayersCount - 1) / (enemyPlayersWithValidWinrate - 1),
-                        5 => enemyPlayersWithValidWinrate == 1 ? (maxTeamPlayersCount - 1) / 2.0 : (i + enemyPlayersWithValidWinrate - Enemies.Count) * 1.0 * (maxTeamPlayersCount - 1) / (enemyPlayersWithValidWinrate - 1),
-                        _ => throw new ArgumentException(),
-                    };
-                }
-                else
-                {
-                    enemiesList[i] = null;
-                }
-            }
-            List<List<Player?>> result = new()
-            {
-                alliesList,
-                enemiesList
-            };
-            return result;
+            double rate = Properties.Settings.Default.WinrateTypeUsed == 0 ? player.AccountWinrate : player.WeightedWinrate;
+            return WoWsNumbers.IsPlayer(player.Name) && player.Battles > 0 && rate is >= 0 and <= 1 ? rate : -1;
         }
 
-        public List<ObservablePoint[]> GetPlayersKDEForPlot()
+        public List<List<Player?>> GetPlayersForPlot(int sortBy)
         {
-            double maxWinrate = 0;
-            double minWinrate = 1;
-            List<double> dataAllies = new();
-            List<double> dataEnemies = new();
-            foreach (Player p in Allies)
+            int steps = Math.Max(Allies.Count, Enemies.Count) - 1;
+            List<Player?> Plot(List<Player> team)
             {
-                if (p.AccountWinrate >= 0)
+                var sorted = team.Cast<Player?>().ToList();
+                SortPlayers(sorted, sortBy);
+                if (sortBy is 4 or 5)
+                    sorted.RemoveAll(player => ChartWinrate(player!) < 0);
+                for (int i = 0; i < sorted.Count; i++)
                 {
-                    double winrate = (Properties.Settings.Default.WinrateTypeUsed == 0) ? p.AccountWinrate : p.WeightedWinrate;
-                    if (winrate > maxWinrate)
-                    {
-                        maxWinrate = winrate;
-                    }
-                    if (winrate < minWinrate)
-                    {
-                        minWinrate = winrate;
-                    }
-                    dataAllies.Add(winrate);
+                    var player = sorted[i]!;
+                    if (ChartWinrate(player) < 0) sorted[i] = null;
+                    else player.PlotXPosition = sortBy is 4 or 5
+                        ? sorted.Count == 1 ? steps / 2d : i * (double)steps / (sorted.Count - 1)
+                        : i;
                 }
+                return sorted;
             }
-            foreach (Player p in Enemies)
+            return [Plot(Allies), Plot(Enemies)];
+        }
+
+        public List<ObservablePoint[]> GetPlayersKDEForPlot(double lower, double upper)
+        {
+            ObservablePoint[] Plot(List<Player> team)
             {
-                if (p.AccountWinrate >= 0)
-                {
-                    double winrate = (Properties.Settings.Default.WinrateTypeUsed == 0) ? p.AccountWinrate : p.WeightedWinrate;
-                    if (winrate > maxWinrate)
-                    {
-                        maxWinrate = winrate;
-                    }
-                    if (winrate < minWinrate)
-                    {
-                        minWinrate = winrate;
-                    }
-                    dataEnemies.Add(winrate);
-                }
+                var valid = team.Select(ChartWinrate).Where(value => value >= 0).ToArray();
+                return valid.Length > 0 ? KernelDensityEstimation(valid, upper, lower, 0.025, 100) : [];
             }
-            double winrateSpan = maxWinrate - minWinrate;
-            maxWinrate += winrateSpan * 0.3;
-            if (maxWinrate > 1)
-            {
-                maxWinrate = 1;
-            }
-            minWinrate -= winrateSpan * 0.3;
-            if (minWinrate < 0)
-            {
-                minWinrate = 0;
-            }
-            List<ObservablePoint[]> result = new();
-            if (dataAllies.Count > 0)
-            {
-                result.Add(KernelDensityEstimation(dataAllies.ToArray(), maxWinrate, minWinrate, 0.025, 100));
-            }
-            else
-            {
-                result.Add(Array.Empty<ObservablePoint>());
-            }
-            if (dataEnemies.Count > 0)
-            {
-                result.Add(KernelDensityEstimation(dataEnemies.ToArray(), maxWinrate, minWinrate, 0.025, 100));
-            }
-            else
-            {
-                result.Add(Array.Empty<ObservablePoint>());
-            }
-            return result;
+            return [Plot(Allies), Plot(Enemies)];
         }
 
         public Battlefield(string battleType, DateTimeOffset battleStartTime, List<Player> playerList, bool archived = false)
@@ -276,8 +188,6 @@ namespace ApeRadar.Models
             Allies = new List<Player>();
             Enemies = new List<Player>();
 
-            allyPlayersWithValidWinrate = 0;
-            enemyPlayersWithValidWinrate = 0;
 
             AllyAvgAccountWinrate = 0;
             AllyAvgWeightedWinrate = 0;
@@ -295,22 +205,13 @@ namespace ApeRadar.Models
                 if (p.Relation == "0" || p.Relation == "1")
                 {
                     Allies.Add(p);
-                    if (p.AccountWinrate >= 0)
-                    {
-                        allyPlayersWithValidWinrate++;
-                    }
                 }
                 else
                 {
                     Enemies.Add(p);
-                    if (p.AccountWinrate >= 0)
-                    {
-                        enemyPlayersWithValidWinrate++;
-                    }
                 }
             }
 
-            maxTeamPlayersCount = Allies.Count > Enemies.Count ? Allies.Count : Enemies.Count;
 
             static double Average(IEnumerable<Player> team, Func<Player, double> metric) =>
                 team.Select(metric).Where(value => value >= 0 && double.IsFinite(value)).DefaultIfEmpty(-1).Average();

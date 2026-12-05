@@ -130,8 +130,7 @@ namespace ApeRadar
             {
                 return;
             }
-            WinrateChart.Series = ChartUtils.GetWinrateChartSeries(battlefield, chartType);
-            WinrateChart.Sections = ChartUtils.GetWinrateChartSections(battlefield, chartType);
+            RefreshBattleAnalysis(battlefield, chartType);
         }
 
         private void RefreshDataGridColumns(bool mirrored)
@@ -269,8 +268,8 @@ namespace ApeRadar
             LogUtils.WriteInfo($"ShipInfoFileDate: {ShipInfoUtils.GetShipInfoDate()}");
 
             WinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
-            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => { return d.ToString("p1"); }, SeparatorsPaint = new SolidColorPaint(SKColors.LightGray), CrosshairPaint = new SolidColorPaint(SKColors.Gray) } };
+            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
+            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0.#%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
             KDEChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
 
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
@@ -374,7 +373,7 @@ namespace ApeRadar
                 }
 
                 token.ThrowIfCancellationRequested();
-                var battle = new Battlefield((string?)arena["matchGroup"] ?? "", start, players);
+                var battle = new Battlefield(ReplayCatalog.MatchGroup(arena), start, players);
                 lastOpenedBattle = filename;
                 activeArchive = null;
                 HistoryMatchBanner.Visibility = Visibility.Collapsed;
@@ -386,7 +385,6 @@ namespace ApeRadar
                 if (settings.OutputTextAutoCopy && settings.OutputTextUnlock) Clipboard.SetDataObject(TxtOutputText.Text);
                 SwitchSorting(settings.PlayerListSortBy);
                 SwitchWinrateChartType(settings.WinrateChartType);
-                KDEChart.Series = ChartUtils.GetKDEChartSeries(battle);
 
                 await Task.WhenAll(clanLookup, strikesLookup);
                 // Capture a completed result before writing history off the UI thread.

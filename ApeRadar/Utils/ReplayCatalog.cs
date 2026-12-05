@@ -9,7 +9,7 @@ namespace ApeRadar.Utils
 {
     internal static class ReplayCatalog
     {
-        internal sealed record Item(string Path, string Stamp, string Player, string Map, string Ship, string Revision);
+        internal sealed record Item(string Path, string Stamp, string Player, string Map, string Ship, string Revision, string MatchGroup);
         private sealed record Cached(string Revision, Item? Item);
         private static readonly object Gate = new();
         private static readonly Dictionary<string, Cached> Files = new(StringComparer.OrdinalIgnoreCase);
@@ -83,7 +83,21 @@ namespace ApeRadar.Utils
             var vehicles = (JArray)arena["vehicles"]!;
             string ship = (string?)vehicles.FirstOrDefault(vehicle => (int?)vehicle["relation"] == 0)?["shipId"] ?? "-1";
             string map = (string?)arena["mapDisplayName"] ?? (string?)arena["mapName"] ?? "";
-            return new Item(path, date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), player, map, ship, revision);
+            return new Item(path, date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), player, map, ship, revision,
+                MatchGroup(arena));
+        }
+
+        internal static string MatchGroup(JObject arena, string fallback = "")
+        {
+            string group = (string?)arena["matchGroup"] ?? fallback;
+            string? type = (string?)arena["gameType"];
+            string? scenario = (string?)arena["scenario"];
+            // ST_Test training replays can carry RandomBattle / pvp even with human-defined bots.
+            if (string.Equals(scenario, "ST_Test", StringComparison.OrdinalIgnoreCase) ||
+                type?.StartsWith("Training", StringComparison.OrdinalIgnoreCase) == true) return "training";
+            if (HistoryResults.IsRandom(group) && !string.IsNullOrWhiteSpace(type) &&
+                !string.Equals(type, "RandomBattle", StringComparison.OrdinalIgnoreCase)) return type;
+            return group;
         }
     }
 }

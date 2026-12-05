@@ -14,7 +14,7 @@ namespace ApeRadar.Utils
     static internal class ChartUtils
     {
 
-        private static double Winrate(Player player) => Properties.Settings.Default.WinrateTypeUsed == 0 ? player.AccountWinrate : player.WeightedWinrate;
+        private static double Winrate(Player player) => Battlefield.ChartWinrate(player);
 
         public static RectangularSection[] GetWinrateChartSections(Battlefield battlefield, int chartType)
         {
@@ -24,13 +24,14 @@ namespace ApeRadar.Utils
             {
                 return result.ToArray();
             }
+            var alternate = Properties.Settings.Default.DarkMode ? new SKColor(67, 67, 67) : new SKColor(230, 236, 239);
             for (int i = 0; i < sections.Count; i++)
             {
                 result.Add(new RectangularSection
                 {
                     Xi = sections[i][0],
                     Xj = sections[i][1],
-                    Fill = i % 2 == 0 ? new SolidColorPaint { Color = new SKColor(240, 240, 240) } : new SolidColorPaint { Color = SKColors.White }
+                    Fill = i % 2 == 0 ? new SolidColorPaint(alternate) : null
                 });
             }
             return result.ToArray();
@@ -107,9 +108,9 @@ namespace ApeRadar.Utils
             };
         }
 
-        public static ISeries[] GetKDEChartSeries(Battlefield battlefield)
+        public static ISeries[] GetKDEChartSeries(Battlefield battlefield, double lower, double upper)
         {
-            List<ObservablePoint[]> KDEListForPlot = battlefield.GetPlayersKDEForPlot();
+            List<ObservablePoint[]> KDEListForPlot = battlefield.GetPlayersKDEForPlot(lower, upper);
 
             ISeries[] chartSeriesWinrateKDE = new ISeries[]
             {

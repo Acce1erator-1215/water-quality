@@ -15,6 +15,43 @@ internal static class Program
     private static void Main(string[] args)
     {
         string root = Path.Combine(Path.GetTempPath(), "water-quality-regression-" + Guid.NewGuid().ToString("N"));
+        var daily = HistoryResults.Count(Enumerable.Repeat("win", 13)
+            .Concat(Enumerable.Repeat("loss", 14)).Concat(["unknown", ""]));
+        Check(daily.Total == 29 && daily.Unknown == 2 && daily.Rate("0%") == "48%",
+            "Daily history includes unknown records in its total and excludes them from win rate");
+        Check(HistoryResults.Count(["win", "loss", "draw"]).Known == 3 &&
+            HistoryResults.Count(["unknown"]).WinRate == null, "Draws count and missing results never become losses");
+        Check(HistoryResults.Day("04.12.2026 21:00:00") == HistoryResults.Day("2026-12-04 21:00:00") &&
+            HistoryResults.Day("") == null, "Different history date formats group by the same calendar day");
+        Check(HistoryResults.IsRandom("pvp") &&
+            new[] { "", "ranked", "brawl", "cooperative", "event", "scenario", "training" }.All(mode => !HistoryResults.IsRandom(mode)),
+            "Random-only reports exclude other modes and unknown records");
+        Check(ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"ST_Test"}""")) == "training" &&
+            ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"domination_localweather_3point"}""")) == "pvp",
+            "Training replay aliases are excluded and normal weather variants still count");
+        JArray ResultsRow(int account, string name, int team, int initialDivision)
+        {
+            var row = new JArray(Enumerable.Range(0, 550).Select(_ => new JValue(0)));
+            row[0] = account; row[1] = name; row[6] = team; row[7] = 3298768880L; row[14] = initialDivision;
+            row[32] = 2; row[292] = 1; row[293] = 3; row[416] = 1490; row[438] = 87000;
+            return row;
+        }
+        var mine = ResultsRow(40, "PlayerOne", 0, 96);
+        var replayResults = new JObject { ["accountDBID"] = 40, ["commonList"] = new JArray(10, 1, 0, 0),
+            ["playersPublicInfo"] = new JObject { ["40"] = mine, ["41"] = ResultsRow(41, "Mate", 0, 96),
+                ["42"] = ResultsRow(42, "Enemy", 1, 96) } };
+        Check(ReplayPostBattle.Decode(replayResults, "PlayerOne", "3298768880") is
+            { Outcome: "win", Experience: 1490, Planes: 4, Frags: 2, Division: 2, Damage: 87000 },
+            "Post-battle fields are decoded from the exact player's row and team");
+        Check(ReplayPostBattle.Decode(replayResults, "OtherPlayer", "3298768880") == null, "Reject another player's results");
+        mine.Add(0);
+        Check(ReplayPostBattle.Decode(replayResults, "PlayerOne", "3298768880") == null, "Reject an unknown results schema");
+        var benchmarks = JObject.Parse("""
+            {"100":{"average_damage_dealt":40000,"average_frags":0.5,"win_rate":50}}
+            """);
+        var rating = PersonalRating.Calculate([new("100", 2, 1, 80000, 1), new("101", 2, 2, 200000, 4)], benchmarks);
+        Check(rating is { Battles: 2, Total: 4 } && Math.Abs(rating.Value - 1150) < 0.0001,
+            "Personal Rating uses matched ship benchmarks and tracks how many battles contributed");
         string folder = Path.Combine(root, "replays");
         Directory.CreateDirectory(folder);
         const string valid = """
@@ -40,6 +77,7 @@ internal static class Program
         string catalog = Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json");
         ShipInfoUtils.ReadShipInfoFile(catalog);
         Check(ShipInfoUtils.GetShipNameByID("3539940816", Language.ZH_TW) == "故土", "Rodina Traditional Chinese");
+        Check(ShipInfoUtils.GetShipNameByID("3298768880", Language.ZH_TW) == "新澤西 • 黑龍", "New Jersey BF uses its requested Traditional Chinese name");
         Check(ShipInfoUtils.GetShipNameByID("3539940816", Language.EN_US) == "Rodina", "Rodina original name");
         for (int i = 0; i < 50; i++)
         {
@@ -131,8 +169,14 @@ internal static class Program
         if (args.Length == 1)
         {
             int total = Directory.EnumerateFiles(Path.Combine(args[0], "replays"), "*.wowsreplay", SearchOption.AllDirectories).Count();
-            int count = ReplayCatalog.Scan(args[0]).Count;
-            Console.WriteLine($"Local game replay headers accepted: {count}/{total}");
+            var replays = ReplayCatalog.Scan(args[0]);
+            Console.WriteLine($"Local game replay headers accepted: {replays.Count}/{total}");
+            var results = replays.Where(replay => HistoryResults.IsRandom(replay.MatchGroup))
+                .OrderByDescending(replay => replay.Stamp, StringComparer.Ordinal).Take(24)
+                .Select(replay => ReplayPostBattle.Read(replay.Path, replay.Revision, replay.Player, replay.Ship))
+                .OfType<ReplayPostBattle.Result>().ToArray();
+            Console.WriteLine($"Local Random Battle reports decoded: {results.Length}/24, base XP: {results.Count(row => row.Experience != null)}, " +
+                $"planes: {results.Count(row => row.Planes != null)}, division: {results.Count(row => row.Division != null)}");
         }
         Console.WriteLine("Regression checks passed.");
     }

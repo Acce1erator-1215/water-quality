@@ -66,6 +66,84 @@ namespace ApeRadar.Utils
         public Task<string?> LookupAccountId(Server server, string name, CancellationToken token) =>
             FindAccount(Root(server), name, token, background: false);
 
+        internal async Task<(string? Tag, string? Color, string? Emblem)> QueryClanIdentity(Server server, string name, CancellationToken token)
+        {
+            string root = Root(server);
+            try
+            {
+                var id = await FindAccount(root, name, token, background: false).ConfigureAwait(false);
+                if (id == null) return default;
+                var clanTask = Fetch(root + id + "/clans/", token, background: false);
+                var accountTask = Fetch(root + id + "/", token, background: false);
+                await Task.WhenAll(clanTask, accountTask).ConfigureAwait(false);
+                var clan = (await clanTask.ConfigureAwait(false) as JObject)?["clan"];
+                return ((string?)clan?["tag"], ClanColors.Read(clan?["color"]),
+                    ReadEmblem((await accountTask.ConfigureAwait(false) as JObject)?[id]));
+            }
+            catch (Exception ex) when (IsLookupFailure(ex)) { return default; }
+        }
+
+        internal sealed record AccountTotals(string Id, bool Hidden, AccountMode[] Modes, ShipMode[] Ships,
+            string? Clan, string? ClanColor, long? Karma, string? Emblem = null);
+        internal sealed record AccountMode(string Mode, long Battles, long Wins, long? Damage, long? Frags, long? Xp, long? Planes);
+        internal sealed record ShipMode(string ShipId, AccountMode Stats);
+        private static readonly string[] RandomModes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
+
+        internal async Task<AccountTotals?> QueryAccountTotals(Server server, string name, CancellationToken token)
+        {
+            string root = Root(server);
+            var id = await FindAccount(root, name, token, background: false).ConfigureAwait(false);
+            if (id == null) return null;
+
+            var data = await Fetch(root + id + "/", token, background: false).ConfigureAwait(false);
+            if (data?[id] is not JObject account) throw new HttpRequestException("HttpRequestFailed");
+            if ((bool?)account["hidden_profile"] == true) return new AccountTotals(id, true, [], [], null, null, null);
+            if (account["statistics"] is not JObject stats) throw new HttpRequestException("HttpRequestFailed");
+
+            var modes = ReadModes(stats).ToArray();
+            if (!modes.Any(mode => mode.Mode == "pvp")) throw new HttpRequestException("HttpRequestFailed");
+            async Task<JToken?> Optional(string suffix)
+            {
+                try { return await Fetch(root + id + suffix, token, background: false).ConfigureAwait(false); }
+                catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
+            }
+            var clanTask = Optional("/clans/");
+            var details = await Task.WhenAll(modes.Where(mode => mode.Battles > 0)
+                .Select(mode => Optional($"/ships/{mode.Mode}/"))).ConfigureAwait(false);
+            var ships = details.SelectMany(detail => ((detail as JObject)?[id]?["statistics"] as JObject)?.Properties() ?? [])
+                .Where(ship => ship.Value is JObject && WoWsNumbers.AccountId(ship.Name) != null)
+                .SelectMany(ship => ReadModes((JObject)ship.Value)
+                    .Where(mode => mode.Battles > 0).Select(mode => new ShipMode(ship.Name, mode)))
+                .DistinctBy(ship => (ship.ShipId, ship.Stats.Mode)).ToArray();
+            var clan = (await clanTask.ConfigureAwait(false) as JObject)?["clan"] as JObject;
+            return new AccountTotals(id, false, modes, ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
+                stats["basic"] is JObject basic ? Counter(basic, "karma") : null, ReadEmblem(account));
+        }
+
+        private static string? ReadEmblem(JToken? account) =>
+            WoWsNumbers.AccountId((string?)account?["dog_tag"]?["symbol_id"]);
+
+        private static IEnumerable<AccountMode> ReadModes(JObject stats)
+        {
+            foreach (string mode in RandomModes)
+            {
+                if (stats[mode] is not JObject row) continue;
+                if (row.Count == 0)
+                {
+                    yield return new AccountMode(mode, 0, 0, null, null, null, null);
+                    continue;
+                }
+                var battles = Counter(row, "battles_count");
+                var wins = Counter(row, "wins");
+                if (battles == null || wins == null || wins > battles) continue;
+                yield return new AccountMode(mode, battles.Value, wins.Value, Counter(row, "damage_dealt"),
+                    Counter(row, "frags"), Counter(row, "original_exp"), Counter(row, "planes_killed"));
+            }
+        }
+
+        private static long? Counter(JObject row, string key) =>
+            row[key] is JValue { Type: JTokenType.Integer } value && value.Value<long>() >= 0 ? value.Value<long>() : null;
+
         private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background)
         {
             var found = (await Fetch(root + "search/" + Uri.EscapeDataString(name), token, background).ConfigureAwait(false) as JArray)?

@@ -27,7 +27,7 @@ namespace ApeRadar.Utils
             return db;
         }
 
-        internal sealed record BattleRecord(string Stamp, string Owner, string Map, string Ship, string[][][] Rows);
+        internal sealed record BattleRecord(string Stamp, string Owner, string Map, string Ship, string[][][] Rows, string MatchGroup = "");
         public static void Save(BattleRecord record)
         {
             lock (WriteLock)
@@ -42,7 +42,7 @@ namespace ApeRadar.Utils
                 cmd.Parameters.AddWithValue("$p", record.Owner);
                 cmd.Parameters.AddWithValue("$m", record.Map);
                 cmd.Parameters.AddWithValue("$s", record.Ship);
-                cmd.Parameters.AddWithValue("$d", Encode(record.Rows));
+                cmd.Parameters.AddWithValue("$d", Encode(record.Rows, record.MatchGroup));
                 cmd.ExecuteNonQuery();
             }
         }
@@ -54,9 +54,9 @@ namespace ApeRadar.Utils
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
 
-        private sealed record StoredBattle(int Version, HistoryRow[][] Teams);
-        public static string Encode(string[][][] rows) =>
-            JsonConvert.SerializeObject(new StoredBattle(2, rows.Select(team => team.Select(HistoryRow.FromCells).ToArray()).ToArray()));
+        private sealed record StoredBattle(int Version, HistoryRow[][] Teams, string? MatchGroup = null);
+        public static string Encode(string[][][] rows, string? matchGroup = null) =>
+            JsonConvert.SerializeObject(new StoredBattle(2, rows.Select(team => team.Select(HistoryRow.FromCells).ToArray()).ToArray(), matchGroup));
 
         public static string[][][] Decode(string raw)
         {

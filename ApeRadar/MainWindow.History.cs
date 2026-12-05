@@ -24,8 +24,13 @@ namespace ApeRadar
         private static readonly string PotatoDb = HistoryStore.PotatoDb;
         private static readonly string[] Fields = {"name","ship","battles","win_rate","avg_dmg","battles_ship","win_rate_ship","avg_dmg_ship","karma"};
         private static readonly string[] Headers = {"DataGridHeaderPlayer","ColShip","ColBattles","ColWR","ColDmg","ColSB","ColSW","ColSD","KarmaLabel"};
-        private sealed record MatchEntry(string File, long Id, string Stamp, string Map, string PlayerName, bool Imported, string Outcome, bool ReplayOnly = false, string Region = "", string ShipId = "", string? ReplayPath = null, string? ReplayRevision = null, string RecordedShip = "")
+        private sealed record MatchEntry(string File, long Id, string Stamp, string Map, string PlayerName, bool Imported,
+            string Outcome, bool ReplayOnly = false, string Region = "", string ShipId = "", string? ReplayPath = null,
+            string? ReplayRevision = null, string RecordedShip = "", double? Damage = null, int? Frags = null,
+            int? Planes = null, string MatchGroup = "", int? Experience = null, int? Division = null)
         {
+            public bool IsRandom => HistoryResults.IsRandom(MatchGroup);
+            public DateOnly? Day => HistoryResults.Day(Stamp);
             public string? LookupPath => ReplayOnly ? File : ReplayPath;
             public string Label => $"{Stamp}   {VisibleDetail}";
             public string VisibleDetail =>
@@ -52,7 +57,7 @@ namespace ApeRadar
         {
             var owner = battle.Allies.FirstOrDefault(player => player.Relation == "0");
             return new HistoryStore.BattleRecord(battle.BattleStartTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                owner?.Name ?? "", map, owner?.ShipName ?? "", Rows(battle));
+                owner?.Name ?? "", map, owner?.ShipName ?? "", Rows(battle), battle.BattleType);
         }
 
         private static List<MatchEntry> Matches(string path,bool imported)
@@ -61,22 +66,73 @@ namespace ApeRadar
             if(!File.Exists(path)) return list;
             using var db=OpenDb(path,true); using var cmd=db.CreateCommand();
             cmd.CommandText = imported
-                ? "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region FROM matches"
-                : "SELECT rowid,stamp,map,ship,owner FROM battles";
+                ? "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo FROM matches"
+                : "SELECT rowid,stamp,map,ship,owner,CASE WHEN json_valid(data) THEN json_extract(data,'$.MatchGroup') END FROM battles";
             using var reader=cmd.ExecuteReader();
             while (reader.Read())
             {
                 string outcome = "unknown";
+                double? damage = null;
+                int? frags = null;
+                int? planes = null;
                 if (imported && reader[5].ToString() is string summary && summary.Length > 0)
                 {
-                    try { outcome = (string?)JObject.Parse(summary)["outcome"] ?? "unknown"; }
+                    try
+                    {
+                        var result = JObject.Parse(summary);
+                        outcome = (string?)result["outcome"] ?? "unknown";
+                        if (result["damage_dealt"] is JValue { Type: JTokenType.Integer or JTokenType.Float } value &&
+                            value.Value<double>() is double amount && double.IsFinite(amount) && amount >= 0)
+                            damage = amount;
+                        if (result["ribbons"] is JObject ribbons)
+                        {
+                            frags = RibbonCount(ribbons, "Destroyed");
+                            planes = RibbonCount(ribbons, "PlaneShotDown");
+                        }
+                    }
+                    catch (JsonException) { }
+                }
+                string mode = reader[imported ? 7 : 5].ToString() ?? "";
+                if (imported && HistoryResults.IsRandom(mode) && reader[8].ToString() is { Length: > 0 } arena)
+                {
+                    try { mode = ReplayCatalog.MatchGroup(JObject.Parse(arena), mode); }
                     catch (JsonException) { }
                 }
                 list.Add(new MatchEntry(path, reader.GetInt64(0), reader[1].ToString() ?? "",
                     reader[2].ToString() ?? "", reader[4].ToString() ?? "", imported, outcome,
-                    Region: imported ? reader[6].ToString() ?? "" : "", RecordedShip: reader[3].ToString() ?? ""));
+                    Region: imported ? reader[6].ToString() ?? "" : "", RecordedShip: reader[3].ToString() ?? "",
+                    Damage: damage, Frags: frags, Planes: planes, MatchGroup: mode));
             }
             return list;
+        }
+
+        private static int? RibbonCount(JObject ribbons, string key) =>
+            !ribbons.TryGetValue(key, out var count) ? 0 :
+            count is JValue { Type: JTokenType.Integer } value && value.Value<long>() is >= 0 and <= int.MaxValue
+                ? value.Value<int>() : null;
+
+        private static List<MatchEntry> CompleteBattleReports(List<MatchEntry> entries, DateOnly first, DateOnly last,
+            System.Threading.CancellationToken token)
+        {
+            var updated = entries.ToArray();
+            System.Threading.Tasks.Parallel.For(0, entries.Count, new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token }, i =>
+            {
+                var entry = entries[i];
+                if (!entry.IsRandom || entry.Day is not DateOnly day || day < first || day > last ||
+                    entry.LookupPath is not string path || entry.ReplayRevision is not string revision || ShipId(entry) is not string ship)
+                    return;
+                if (ReplayPostBattle.Read(path, revision, entry.PlayerName, ship) is not { } report) return;
+                updated[i] = entry with
+                {
+                    Outcome = HistoryResults.IsKnown(report.Outcome) ? report.Outcome : entry.Outcome,
+                    Damage = report.Damage ?? entry.Damage,
+                    Frags = report.Frags ?? entry.Frags,
+                    Experience = report.Experience ?? entry.Experience,
+                    Planes = report.Planes ?? entry.Planes,
+                    Division = report.Division ?? entry.Division
+                };
+            });
+            return updated.ToList();
         }
 
         private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null)
@@ -95,12 +151,13 @@ namespace ApeRadar
                 if (known.Contains(key))
                 {
                     foreach (int index in known[key])
-                        result[index] = result[index] with { ShipId = replay.Ship, ReplayPath = replay.Path, ReplayRevision = replay.Revision };
+                        result[index] = result[index] with { ShipId = replay.Ship, ReplayPath = replay.Path,
+                            ReplayRevision = replay.Revision, MatchGroup = replay.MatchGroup.Length == 0 ? result[index].MatchGroup : replay.MatchGroup };
                     continue;
                 }
 
                 result.Add(new MatchEntry(replay.Path, 0, replay.Stamp, replay.Map, replay.Player,
-                    false, "unknown", ReplayOnly: true, ShipId: replay.Ship, ReplayRevision: replay.Revision));
+                    false, "unknown", ReplayOnly: true, ShipId: replay.Ship, ReplayRevision: replay.Revision, MatchGroup: replay.MatchGroup));
             }
             return result;
         }
@@ -336,8 +393,11 @@ namespace ApeRadar
                 while (reader.Read())
                     saved[(reader.GetString(0), reader.GetString(1))] = reader.GetString(2);
 
-            var wanted = entries.Where(entry => entry.Outcome == "unknown")
-                .Select(entry => (entry.Stamp, entry.PlayerName)).Where(key => !saved.ContainsKey(key)).ToHashSet();
+            var since = DateOnly.FromDateTime(DateTime.Today.AddDays(-29));
+            var wanted = entries
+                .Where(entry => !HistoryResults.IsKnown(entry.Outcome) && !saved.ContainsKey((entry.Stamp, entry.PlayerName)) ||
+                    entry.LookupPath != null && entry.Day >= since && (entry.Damage == null || entry.Frags == null))
+                .Select(entry => (entry.Stamp, entry.PlayerName)).ToHashSet();
             var discovered = ReplayOutcomes.Find(gamePath, wanted);
             if (discovered.Count > 0)
             {
@@ -349,15 +409,24 @@ namespace ApeRadar
                     cmd.Parameters.Clear();
                     cmd.Parameters.AddWithValue("$stamp", result.Key.Stamp);
                     cmd.Parameters.AddWithValue("$owner", result.Key.Player);
-                    cmd.Parameters.AddWithValue("$outcome", result.Value);
+                    cmd.Parameters.AddWithValue("$outcome", result.Value.Outcome);
                     cmd.ExecuteNonQuery();
-                    saved[result.Key] = result.Value;
+                    saved.TryAdd(result.Key, result.Value.Outcome);
                 }
                 transaction.Commit();
             }
-            return entries.Select(entry => entry.Outcome == "unknown" &&
-                saved.TryGetValue((entry.Stamp, entry.PlayerName), out string? outcome)
-                ? entry with { Outcome = outcome } : entry).ToList();
+            return entries.Select(entry =>
+            {
+                var key = (entry.Stamp, entry.PlayerName);
+                discovered.TryGetValue(key, out var result);
+                return entry with
+                {
+                    Outcome = !HistoryResults.IsKnown(entry.Outcome) && saved.TryGetValue(key, out var outcome)
+                        ? outcome : entry.Outcome,
+                    Damage = entry.Damage ?? result?.Damage,
+                    Frags = entry.Frags ?? result?.Frags
+                };
+            }).ToList();
         }
 
         private sealed record ReplayStatsSnapshot(string[][][] Rows, DateTimeOffset QueriedAt, bool IncludesPlayerDetails, string? Revision = null);
@@ -578,17 +647,7 @@ namespace ApeRadar
             TxtOutputText.Text = TextUtils.GenerateGeneralStatisticsOutputText(battle);
             ExportButton.IsEnabled = true;
             SwitchSorting(Properties.Settings.Default.PlayerListSortBy);
-            if (entry.ReplayOnly && !currentSnapshot)
-            {
-                WinrateChart.Series = Array.Empty<LiveChartsCore.ISeries>();
-                WinrateChart.Sections = Array.Empty<LiveChartsCore.SkiaSharpView.RectangularSection>();
-                KDEChart.Series = Array.Empty<LiveChartsCore.ISeries>();
-            }
-            else
-            {
-                SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
-                KDEChart.Series = ChartUtils.GetKDEChartSeries(battle);
-            }
+            SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
             SetPage(true);
         }
 
@@ -617,7 +676,26 @@ namespace ApeRadar
             win.MinWidth = 740;
             win.MinHeight = 390;
             win.SourceInitialized+=(_,_)=>App.ThemeCaption(win);
-            var body=new DockPanel {Margin=new Thickness(12)};win.Content=body;
+            var shell = new DockPanel { Margin = new Thickness(12) };
+            win.Content = shell;
+            var accountBar = Toolbar(shell);
+            var accountChoice = Choice(accountBar, "PersonalAccount", 260);
+            accountChoice.DisplayMemberPath = nameof(HistoryAccount.Label);
+            var tabs = new TabControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            shell.Children.Add(tabs);
+            var body = new DockPanel { Margin = new Thickness(12) };
+            tabs.Items.Add(new TabItem { Header = T("HistoryMatches"), Content = body,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch });
+            var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice);
+            tabs.Items.Add(recentTab);
+            tabs.Items.Add(overallTab);
+            tabs.SelectionChanged += (_, args) =>
+            {
+                if (args.Source != tabs || accountBar.Children[0] is not Label label) return;
+                string text = tabs.SelectedIndex == 0 ? T("PersonalAccount") : R("PersonalAccount");
+                label.Content = text;
+                System.Windows.Automation.AutomationProperties.SetName(accountChoice, text);
+            };
             var toolbar=new DockPanel {Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(toolbar,Dock.Top);body.Children.Add(toolbar);
             var export=new Button {Content=T("Export"), IsEnabled=false};DockPanel.SetDock(export,Dock.Right);toolbar.Children.Add(export);
             var open = new Button { Content = T("OpenHistoryMatch"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
@@ -628,7 +706,7 @@ namespace ApeRadar
             DockPanel.SetDock(clear,Dock.Right);toolbar.Children.Add(clear);
             toolbar.Children.Add(new Label {Content=T("SearchMatches")});var search=new TextBox();toolbar.Children.Add(search);
             var panes = new Grid();
-            panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(.26, GridUnitType.Star), MinWidth=150 });
+            panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(.26, GridUnitType.Star), MinWidth=190 });
             panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(6) });
             panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(.74, GridUnitType.Star), MinWidth=310 });
             body.Children.Add(panes);
@@ -639,10 +717,16 @@ namespace ApeRadar
                 VerticalAlignment=VerticalAlignment.Stretch, Style=(Style)FindResource("Divider"), ToolTip=T("SidebarResize") };
             Grid.SetColumn(divider,1);
             panes.Children.Add(divider);
-            var count = new TextBlock {Margin=new Thickness(6,0,0,6), FontWeight=FontWeights.SemiBold};
+            var count = new TextBlock { Margin=new Thickness(6,0,4,6), FontSize=12, TextWrapping=TextWrapping.Wrap };
+            count.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             DockPanel.SetDock(count,Dock.Top);sidebar.Children.Add(count);
-            var list = new ListBox {ItemTemplate=(DataTemplate)FindResource("HistoryEntry"), Background=Background, Foreground=Foreground};
+            var list = new ListBox { BorderThickness = new Thickness(0), Padding = new Thickness(2,0,3,0), Foreground = Foreground };
+            list.SetResourceReference(Control.BackgroundProperty, "Canvas");
+            list.ItemTemplateSelector = new HistoryEntryTemplates((DataTemplate)FindResource("HistoryEntry"),
+                (DataTemplate)FindResource("HistoryDayEntry"));
             list.ItemContainerStyle = (Style)FindResource("HistoryEntryContainer");
+            VirtualizingPanel.SetVirtualizationMode(list, VirtualizationMode.Recycling);
+            ScrollViewer.SetCanContentScroll(list, true);
             ScrollViewer.SetHorizontalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
             sidebar.Children.Add(list);
             System.Windows.Automation.AutomationProperties.SetName(search,T("SearchMatches"));
@@ -651,14 +735,14 @@ namespace ApeRadar
             win.PreviewKeyDown += (_,args) =>
             {
                 if(args.Key==System.Windows.Input.Key.F && System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control)
-                { search.Focus();search.SelectAll();args.Handled=true; }
+                { tabs.SelectedIndex=0;search.Focus();search.SelectAll();args.Handled=true; }
                 if(args.Key==System.Windows.Input.Key.Escape)
-                { if(search.Text.Length>0) search.Clear();else win.Close();args.Handled=true; }
+                { if(tabs.SelectedIndex==0 && search.Text.Length>0) search.Clear();else win.Close();args.Handled=true; }
             };
             var detail = new DockPanel { Margin = new Thickness(10, 0, 0, 0) };
             Grid.SetColumn(detail, 2);
             panes.Children.Add(detail);
-            var matchTitle = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold,
+            var matchTitle = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 3, 0, 7) };
             DockPanel.SetDock(matchTitle, Dock.Top);
             detail.Children.Add(matchTitle);
@@ -770,7 +854,7 @@ namespace ApeRadar
             list.MouseDoubleClick += (_, args) =>
             {
                 if (args.OriginalSource is DependencyObject origin &&
-                    ItemsControl.ContainerFromElement(list, origin) is ListBoxItem) OpenInMain();
+                    ItemsControl.ContainerFromElement(list, origin) is ListBoxItem { Content: MatchEntry }) OpenInMain();
             };
             export.Click += (_, _) =>
             {
@@ -778,22 +862,61 @@ namespace ApeRadar
                 var snapshot = FindReplaySnapshot(entry);
                 ExportRows(current, win, snapshot?.QueriedAt, entry.ReplayOnly && ReferenceEquals(current, snapshot?.Rows));
             };
-            void Filter()
+            var days = new Dictionary<string, HistoryDay>();
+            List<MatchEntry> accountEntries = [];
+            void Filter(HistoryDay? toggle = null)
             {
-                var selected=list.SelectedItem as MatchEntry;
-                string query=search.Text.Trim();
+                var selected = list.SelectedItem as MatchEntry;
+                string query = search.Text.Trim();
+                var visible = accountEntries.Where(entry => entry.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+                    (entry.Day is DateOnly day && day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture).Contains(query))).ToList();
+                var items = new List<object>();
+                foreach (var group in visible.GroupBy(entry => DailyKey(entry.Day)))
+                {
+                    var summary = days[group.Key];
+                    var header = query.Length == 0 ? summary :
+                        new HistoryDay(summary.Date, summary.Results, toggle?.Date != summary.Date || toggle.IsExpanded, day => Filter(day));
+                    items.Add(header);
+                    if (header.IsExpanded) items.AddRange(group);
+                }
                 filtering = true;
-                list.ItemsSource=entries.Where(x=>x.Label.Contains(query,StringComparison.CurrentCultureIgnoreCase)).ToList();
-                var retained = selected == null ? null : entries.FirstOrDefault(entry =>
-                    entry.File == selected.File && entry.Id == selected.Id && list.Items.Contains(entry));
-                if (retained != null) list.SelectedItem = retained;
-                else list.SelectedIndex = list.Items.Count > 0 ? 0 : -1;
-                filtering = false;
-                count.Text=list.Items.Count==0 ? T(query.Length==0?"NoMatches":"NoSearchResults") : string.Format(T("MatchCount"),list.Items.Count);
-                clear.IsEnabled=search.Text.Length>0;
+                try
+                {
+                    list.ItemsSource = items;
+                    var matches = items.OfType<MatchEntry>();
+                    list.SelectedItem = selected == null ? matches.FirstOrDefault() :
+                        matches.FirstOrDefault(entry => entry.File == selected.File && entry.Id == selected.Id) ?? matches.FirstOrDefault();
+                    if (toggle != null && items.OfType<HistoryDay>().FirstOrDefault(day => day.Date == toggle.Date) is { } updated)
+                    {
+                        list.ScrollIntoView(updated);
+                        list.UpdateLayout();
+                        if (list.ItemContainerGenerator.ContainerFromItem(updated) is ListBoxItem item)
+                            item.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+                    }
+                }
+                finally { filtering = false; }
+                count.Text = visible.Count == 0 ? T(query.Length == 0 ? "NoMatches" : "NoSearchResults") :
+                    $"{string.Format(T("MatchCount"), visible.Count)}  ·  {T("HistoryRandomRate")}";
+                clear.IsEnabled = search.Text.Length > 0;
             }
+            string DailyKey(DateOnly? day) => day?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? T("HistoryUnknownDate");
+            void SelectHistoryAccount(bool keepExpanded = false)
+            {
+                var selected = accountChoice.SelectedItem as HistoryAccount;
+                accountEntries = selected == null ? [] : entries.Where(selected.Matches).ToList();
+                var expanded = keepExpanded ? days.ToDictionary(day => day.Key, day => day.Value.IsExpanded) : null;
+                days.Clear();
+                foreach (var day in accountEntries.GroupBy(entry => DailyKey(entry.Day)))
+                    days.Add(day.Key, new HistoryDay(day.Key, HistoryResults.Count(day.Where(entry => entry.IsRandom).Select(entry => entry.Outcome)),
+                        expanded?.GetValueOrDefault(day.Key) ?? (days.Count == 0), selectedDay => Filter(selectedDay)));
+                Filter();
+            }
+            accountChoice.SelectionChanged += (_, _) => SelectHistoryAccount();
             search.TextChanged+=(_,_)=>Filter();
             Filter();
+            using var reportCancellation = new System.Threading.CancellationTokenSource();
+            var reportToken = reportCancellation.Token;
+            win.Closed += (_, _) => reportCancellation.Cancel();
             win.Loaded += async (_, _) =>
             {
                 try
@@ -804,9 +927,64 @@ namespace ApeRadar
                     var resolved = await Task.Run(() => ResolveHistoryOutcomes(
                         AddMissingReplays(ReadMatchCatalog(), gamePath, cachedFiles), gamePath));
                     if (!win.IsLoaded) return;
-                    entries = resolved.OrderByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
-                    Filter();
+                    var realmsByName = resolved.ToLookup(entry => entry.PlayerName, StringComparer.OrdinalIgnoreCase);
+                    var realms = realmsByName.ToDictionary(group => group.Key, group => group
+                        .Select(entry => WoWsNumbers.ReadServer(entry.Region)).Where(server => server != Server.AUTO)
+                        .Distinct().ToArray(), StringComparer.OrdinalIgnoreCase);
+                    entries = resolved.Select(entry =>
+                        {
+                            var recorded = WoWsNumbers.ReadServer(entry.Region);
+                            return entry with { Region = recorded != Server.AUTO ? recorded.ToString() :
+                                realms[entry.PlayerName] is [var oneRealm] ? oneRealm.ToString() : "" };
+                        })
+                        .GroupBy(entry => (entry.Stamp, entry.PlayerName.ToUpperInvariant(), entry.Region,
+                            // Without a timestamp, keep each source row distinct.
+                            Unidentified: entry.Day == null || entry.PlayerName.Length == 0 ? (entry.File, entry.Id) : ("", 0L)))
+                        .Select(group =>
+                        {
+                            var first = group.OrderBy(entry => entry.ReplayOnly).ThenBy(entry => entry.Imported).First();
+                            var known = group.FirstOrDefault(entry => HistoryResults.IsKnown(entry.Outcome));
+                            return first with
+                            {
+                                Outcome = HistoryResults.IsKnown(first.Outcome) ? first.Outcome : known?.Outcome ?? first.Outcome,
+                                Region = group.Select(entry => entry.Region).FirstOrDefault(region => region.Length > 0) ?? first.Region,
+                                Damage = first.Damage ?? group.Select(entry => entry.Damage).FirstOrDefault(value => value.HasValue),
+                                Frags = first.Frags ?? group.Select(entry => entry.Frags).FirstOrDefault(value => value.HasValue),
+                                Planes = first.Planes ?? group.Select(entry => entry.Planes).FirstOrDefault(value => value.HasValue),
+                                Experience = first.Experience ?? group.Select(entry => entry.Experience).FirstOrDefault(value => value.HasValue),
+                                Division = first.Division ?? group.Select(entry => entry.Division).FirstOrDefault(value => value.HasValue),
+                                MatchGroup = group.Select(entry => entry.MatchGroup).FirstOrDefault(mode => mode.Length > 0) ?? ""
+                            };
+                        })
+                        .OrderByDescending(entry => entry.Day).ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
+                    setPersonalMatches(entries);
+                    var names = entries.Where(entry => WoWsNumbers.IsPlayer(entry.PlayerName))
+                        .DistinctBy(entry => (entry.PlayerName.ToUpperInvariant(), entry.Region)).Select(entry =>
+                        {
+                            var server = WoWsNumbers.ReadServer(entry.Region);
+                            var label = realms[entry.PlayerName].Length <= 1 ? entry.PlayerName :
+                                $"{entry.PlayerName} · {(server == Server.AUTO ? T("HistoryUnknown") : server.ToString())}";
+                            return new HistoryAccount(entry.PlayerName, server, label);
+                        }).ToList();
+                    if (entries.Any(entry => !WoWsNumbers.IsPlayer(entry.PlayerName)))
+                        names.Add(new HistoryAccount(null, Server.AUTO, T("HistoryUnknownAccount")));
+                    accountChoice.ItemsSource = names;
+                    accountChoice.SelectedIndex = names.Count > 0 ? 0 : -1;
+                    async Task Decode(DateOnly first, DateOnly last)
+                    {
+                        var source = entries;
+                        var completed = await Task.Run(() => CompleteBattleReports(source, first, last, reportToken), reportToken);
+                        if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
+                        entries = completed;
+                        setPersonalMatches(entries);
+                        SelectHistoryAccount(keepExpanded: true);
+                    }
+                    var today = DateOnly.FromDateTime(DateTime.Today);
+                    await Decode(today.AddDays(-6), today);
+                    if (!reportToken.IsCancellationRequested)
+                        await Decode(today.AddDays(-29), today.AddDays(-7));
                 }
+                catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }
                 catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException or JsonException)
                 {
                     LogUtils.WriteError("Replay results", ex);

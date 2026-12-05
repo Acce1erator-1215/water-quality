@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -166,7 +167,53 @@ namespace ApeRadar
         }
 
         private void Teams_Click(object sender, RoutedEventArgs e) => SetPage(true);
-        private void Analysis_Click(object sender, RoutedEventArgs e) => SetPage(false);
+        private void Analysis_Click(object sender, RoutedEventArgs e)
+        {
+            RefreshBattleAnalysis(DataContext as Battlefield, Properties.Settings.Default.WinrateChartType);
+            SetPage(false);
+        }
+
+        private void RefreshBattleAnalysis(Battlefield? battle, int chartType)
+        {
+            string metric = T(Properties.Settings.Default.WinrateTypeUsed == 0 ? "ListItemAccountWinrate" : "ListItemWeightedWinrate");
+            AnalysisPlotTitle.Text = metric;
+            AnalysisMatch.Text = battle == null ? "" : activeArchive != null ? HistoryMatchCaption.Text :
+                $"{battle.BattleStartTime.LocalDateTime:yyyy-MM-dd HH:mm} · {T("AnalysisLiveRoster")}";
+            string Summary(IEnumerable<Player> team, string label)
+            {
+                var players = team.Where(player => WoWsNumbers.IsPlayer(player.Name)).ToArray();
+                var rates = players.Select(Battlefield.ChartWinrate).Where(rate => rate >= 0).ToArray();
+                var damage = players.Where(player => player.Battles > 0 && player.AccountAvgDamage >= 0 && double.IsFinite(player.AccountAvgDamage))
+                    .Select(player => player.AccountAvgDamage).ToArray();
+                return string.Format(T("AnalysisTeamSummary"), label, rates.Length, players.Length,
+                    rates.Length > 0 ? rates.Average().ToString("0.0%") : "—",
+                    damage.Length > 0 ? damage.Average().ToString("N0") : "—");
+            }
+            AnalysisAllies.Text = battle == null ? "" : Summary(battle.Allies, T("LabelAllies"));
+            AnalysisEnemies.Text = battle == null ? "" : Summary(battle.Enemies, T("LabelEnemies"));
+            var valid = battle?.Allies.Concat(battle.Enemies).Select(Battlefield.ChartWinrate).Where(rate => rate >= 0).ToArray() ?? [];
+            AnalysisPlots.Visibility = valid.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            AnalysisEmpty.Visibility = valid.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            AnalysisEmpty.Text = T(battle == null ? "AnalysisNoBattle" : "AnalysisNoRates");
+            if (battle == null || valid.Length == 0)
+            {
+                WinrateChart.Series = [];
+                WinrateChart.Sections = [];
+                KDEChart.Series = [];
+                return;
+            }
+
+            double lower = Math.Max(0, Math.Floor((valid.Min() - .035) * 20) / 20);
+            double upper = Math.Min(1, Math.Ceiling((valid.Max() + .035) * 20) / 20);
+            foreach (Axis axis in WinrateChart.YAxes.Concat(KDEChart.XAxes))
+            {
+                axis.MinLimit = lower;
+                axis.MaxLimit = upper;
+            }
+            WinrateChart.Series = ChartUtils.GetWinrateChartSeries(battle, chartType);
+            WinrateChart.Sections = ChartUtils.GetWinrateChartSections(battle, chartType);
+            KDEChart.Series = ChartUtils.GetKDEChartSeries(battle, lower, upper);
+        }
 
         private void ApplyTheme()
         {
@@ -185,6 +232,7 @@ namespace ApeRadar
                 axis.LabelsPaint = new SolidColorPaint(text);
                 axis.SeparatorsPaint = new SolidColorPaint(grid);
             }
+            if (DataContext is Battlefield battle) RefreshBattleAnalysis(battle, Properties.Settings.Default.WinrateChartType);
         }
 
         private void ApplyAppearance()
