@@ -25,6 +25,9 @@ namespace ApeRadar.Utils
         public static string DisplayStamp(string stamp) => Timestamp(stamp)?.ToString(TimestampFormat, CultureInfo.InvariantCulture) ??
             Day(stamp)?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? stamp;
 
+        internal static (string Stamp, string Player) MatchKey(string stamp, string player) =>
+            (Timestamp(stamp)?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? stamp, player.ToUpperInvariant());
+
         public static DateOnly? Day(string stamp)
         {
             int separator = stamp.IndexOfAny([' ', 'T']);

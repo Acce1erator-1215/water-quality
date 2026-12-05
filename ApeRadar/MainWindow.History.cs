@@ -4,6 +4,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -82,10 +83,15 @@ namespace ApeRadar
                     {
                         var result = JObject.Parse(summary);
                         outcome = (string?)result["outcome"] ?? "unknown";
-                        if (result["damage_dealt"] is JValue { Type: JTokenType.Integer or JTokenType.Float } value &&
+                        var ribbons = result["ribbons"] as JObject;
+                        // Imported histories can contain an empty summary filled with zero counters.
+                        bool recorded = HistoryResults.IsKnown(outcome) || ribbons?.HasValues == true ||
+                            new[] { "damage_dealt", "damage_taken", "damage_spotting", "damage_potential" }.Any(field =>
+                                result[field] is JValue { Type: JTokenType.Integer or JTokenType.Float } counter && counter.Value<double>() > 0);
+                        if (recorded && result["damage_dealt"] is JValue { Type: JTokenType.Integer or JTokenType.Float } value &&
                             value.Value<double>() is double amount && double.IsFinite(amount) && amount >= 0)
                             damage = amount;
-                        if (result["ribbons"] is JObject ribbons)
+                        if (recorded && ribbons != null)
                         {
                             frags = RibbonCount(ribbons, "Destroyed");
                             planes = RibbonCount(ribbons, "PlaneShotDown");
@@ -112,47 +118,71 @@ namespace ApeRadar
             count is JValue { Type: JTokenType.Integer } value && value.Value<long>() is >= 0 and <= int.MaxValue
                 ? value.Value<int>() : null;
 
-        private static List<MatchEntry> CompleteBattleReports(List<MatchEntry> entries, DateOnly first, DateOnly last,
-            System.Threading.CancellationToken token)
+        private static HistoryStore.ReportKey ReportKey(MatchEntry entry)
         {
-            var updated = entries.ToArray();
-            System.Threading.Tasks.Parallel.For(0, entries.Count, new ParallelOptions { MaxDegreeOfParallelism = 2, CancellationToken = token }, i =>
+            var (stamp, owner) = HistoryResults.MatchKey(entry.Stamp, entry.PlayerName);
+            return new HistoryStore.ReportKey(stamp, owner, entry.Region);
+        }
+
+        private static MatchEntry ApplyBattleReport(MatchEntry entry, ReplayPostBattle.Result report) => entry with
+        {
+            Outcome = HistoryResults.IsKnown(report.Outcome) ? report.Outcome : entry.Outcome,
+            Damage = report.Damage ?? entry.Damage,
+            Frags = report.Frags ?? entry.Frags,
+            Experience = report.Experience ?? entry.Experience,
+            Planes = report.Planes ?? entry.Planes,
+            Division = report.Division ?? entry.Division
+        };
+
+        private static int[] ApplySavedBattleReports(List<MatchEntry> entries)
+        {
+            var saved = HistoryStore.ReadReports(LocalDb);
+            var pending = new List<int>();
+            for (int i = 0; i < entries.Count; i++)
             {
                 var entry = entries[i];
-                if (!entry.IsRandom || entry.Day is not DateOnly day || day < first || day > last ||
-                    entry.LookupPath is not string path || entry.ReplayRevision is not string revision || ShipId(entry) is not string ship)
+                if (saved.TryGetValue(ReportKey(entry), out var cached) &&
+                    (entry.ReplayRevision == null || entry.ReplayRevision == cached.Revision))
+                    entries[i] = ApplyBattleReport(entry, cached.Report);
+                else if (entry.LookupPath != null && entry.ReplayRevision != null && ShipId(entry) != null)
+                    pending.Add(i);
+            }
+            return pending.ToArray();
+        }
+
+        private static List<MatchEntry> CompleteBattleReports(List<MatchEntry> entries, int[] pending, CancellationToken token)
+        {
+            var updated = entries.ToArray();
+            var recovered = new HistoryStore.CachedReport?[pending.Length];
+            Parallel.For(0, pending.Length, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token }, i =>
+            {
+                var entry = entries[pending[i]];
+                if (entry.LookupPath is not string path || entry.ReplayRevision is not string revision || ShipId(entry) is not string ship ||
+                    ReplayPostBattle.Read(path, revision, entry.PlayerName, ship, token) is not { } report)
                     return;
-                if (ReplayPostBattle.Read(path, revision, entry.PlayerName, ship) is not { } report) return;
-                updated[i] = entry with
-                {
-                    Outcome = HistoryResults.IsKnown(report.Outcome) ? report.Outcome : entry.Outcome,
-                    Damage = report.Damage ?? entry.Damage,
-                    Frags = report.Frags ?? entry.Frags,
-                    Experience = report.Experience ?? entry.Experience,
-                    Planes = report.Planes ?? entry.Planes,
-                    Division = report.Division ?? entry.Division
-                };
+                var improved = ApplyBattleReport(entry, report);
+                if (improved == entry && !HistoryResults.IsKnown(report.Outcome)) return;
+                updated[pending[i]] = improved;
+                recovered[i] = new HistoryStore.CachedReport(ReportKey(entry), revision, report);
             });
+            try { HistoryStore.SaveReports(LocalDb, recovered.OfType<HistoryStore.CachedReport>().ToArray()); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+            { LogUtils.WriteError("Save battle reports", ex); }
             return updated.ToList();
         }
 
         private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null)
         {
-            static (DateTime? Timestamp, string UnparsedStamp, string Player) Key(string stamp, string player)
-            {
-                var time = HistoryResults.Timestamp(stamp);
-                return (time, time == null ? stamp : "", player.ToUpperInvariant());
-            }
             var known = entries.Select((entry, index) => (entry, index))
-                .ToLookup(item => Key(item.entry.Stamp, item.entry.PlayerName), item => item.index);
-            var replayKeys = new HashSet<(DateTime?, string, string)>();
+                .ToLookup(item => HistoryResults.MatchKey(item.entry.Stamp, item.entry.PlayerName), item => item.index);
+            var replayKeys = new HashSet<(string, string)>();
             var result = new List<MatchEntry>(entries);
             var replays = ReplayCatalog.Scan(gamePath);
             if (replays.Count == 0 && cachedFiles is { Length: > 0 })
                 replays = ReplayCatalog.FromKnownFiles(cachedFiles);
             foreach (var replay in replays)
             {
-                var key = Key(replay.Stamp, replay.Player);
+                var key = HistoryResults.MatchKey(replay.Stamp, replay.Player);
                 if (!replayKeys.Add(key)) continue;
                 if (known.Contains(key))
                 {
@@ -397,13 +427,14 @@ namespace ApeRadar
             cmd.CommandText = "SELECT stamp,owner,outcome FROM battle_outcomes";
             using (var reader = cmd.ExecuteReader())
                 while (reader.Read())
-                    saved[(reader.GetString(0), reader.GetString(1))] = reader.GetString(2);
+                    if (HistoryResults.IsKnown(reader.GetString(2)))
+                        saved[HistoryResults.MatchKey(reader.GetString(0), reader.GetString(1))] = reader.GetString(2);
 
-            var since = DateOnly.FromDateTime(DateTime.Today.AddDays(-29));
             var wanted = entries
-                .Where(entry => !HistoryResults.IsKnown(entry.Outcome) && !saved.ContainsKey((entry.Stamp, entry.PlayerName)) ||
-                    entry.LookupPath != null && entry.Day >= since && (entry.Damage == null || entry.Frags == null))
-                .Select(entry => (entry.Stamp, entry.PlayerName)).ToHashSet();
+                .Where(entry => entry.LookupPath != null &&
+                    (!HistoryResults.IsKnown(entry.Outcome) && !saved.ContainsKey(HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)) ||
+                    entry.Damage == null || entry.Frags == null))
+                .Select(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)).ToHashSet();
             var discovered = ReplayOutcomes.Find(gamePath, wanted);
             if (discovered.Count > 0)
             {
@@ -423,7 +454,7 @@ namespace ApeRadar
             }
             return entries.Select(entry =>
             {
-                var key = (entry.Stamp, entry.PlayerName);
+                var key = HistoryResults.MatchKey(entry.Stamp, entry.PlayerName);
                 discovered.TryGetValue(key, out var result);
                 return entry with
                 {
@@ -731,6 +762,11 @@ namespace ApeRadar
             var count = new TextBlock { Margin=new Thickness(6,0,4,6), FontSize=12, TextWrapping=TextWrapping.Wrap };
             count.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             DockPanel.SetDock(count,Dock.Top);sidebar.Children.Add(count);
+            var reportStatus = new TextBlock { Margin = new Thickness(6, 0, 4, 6), FontSize = 12,
+                TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            reportStatus.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            DockPanel.SetDock(reportStatus, Dock.Top);
+            sidebar.Children.Add(reportStatus);
             var list = new ListBox { BorderThickness = new Thickness(0), Padding = new Thickness(2,0,3,0), Foreground = Foreground };
             list.SetResourceReference(Control.BackgroundProperty, "Canvas");
             list.ItemTemplateSelector = new HistoryEntryTemplates((DataTemplate)FindResource("HistoryEntry"),
@@ -974,6 +1010,8 @@ namespace ApeRadar
                         })
                         .OrderByDescending(entry => entry.Day).ThenByDescending(entry => HistoryResults.Timestamp(entry.Stamp))
                         .ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
+                    var pending = await Task.Run(() => ApplySavedBattleReports(entries), reportToken);
+                    if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
                     setPersonalMatches(entries);
                     var names = entries.Where(entry => WoWsNumbers.IsPlayer(entry.PlayerName))
                         .DistinctBy(entry => (entry.PlayerName.ToUpperInvariant(), entry.Region)).Select(entry =>
@@ -987,25 +1025,35 @@ namespace ApeRadar
                         names.Add(new HistoryAccount(null, Server.AUTO, T("HistoryUnknownAccount")));
                     accountChoice.ItemsSource = names;
                     accountChoice.SelectedIndex = names.Count > 0 ? 0 : -1;
-                    async Task Decode(DateOnly first, DateOnly last)
+                    if (pending.Length == 0) return;
+                    reportStatus.Text = string.Format(T("HistoryReadingReports"), 0, pending.Length);
+                    reportStatus.Visibility = Visibility.Visible;
+                    int finished = 0;
+                    foreach (var batch in pending.Chunk(64))
                     {
                         var source = entries;
-                        var completed = await Task.Run(() => CompleteBattleReports(source, first, last, reportToken), reportToken);
+                        var completed = await Task.Run(() => CompleteBattleReports(source, batch, reportToken), reportToken);
                         if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
                         entries = completed;
+                        finished += batch.Length;
+                        reportStatus.Text = string.Format(T("HistoryReadingReports"), finished, pending.Length);
                         setPersonalMatches(entries);
                         SelectHistoryAccount(keepExpanded: true);
+                        if (activeArchive is MatchEntry active && DataContext is Battlefield shown &&
+                            entries.FirstOrDefault(entry => entry.File == active.File && entry.Id == active.Id) is { } refreshed &&
+                            refreshed.Outcome != active.Outcome)
+                        {
+                            activeArchive = refreshed;
+                            UpdateHistoryBanner(refreshed, shown);
+                        }
                     }
-                    var today = DateOnly.FromDateTime(DateTime.Today);
-                    await Decode(today.AddDays(-6), today);
-                    if (!reportToken.IsCancellationRequested)
-                        await Decode(today.AddDays(-29), today.AddDays(-7));
                 }
                 catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }
                 catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException or JsonException)
                 {
                     LogUtils.WriteError("Replay results", ex);
                 }
+                finally { reportStatus.Visibility = Visibility.Collapsed; }
             };
             void UpdateSelectedReplay(string file)
             {

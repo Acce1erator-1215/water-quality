@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
@@ -24,13 +25,14 @@ namespace ApeRadar.Utils
             var resolved = new Dictionary<(string Stamp, string Player), BattleResult>();
             string profile = Path.Combine(gamePath, "profile");
             string replays = Path.Combine(gamePath, "replays");
-            if (wanted.Count == 0 || !Directory.Exists(profile) || !Directory.Exists(replays))
+            if (string.IsNullOrWhiteSpace(gamePath) || wanted.Count == 0 || !Directory.Exists(profile) || !Directory.Exists(replays))
                 return resolved;
 
+            wanted = wanted.Select(key => HistoryResults.MatchKey(key.Stamp, key.Player)).ToHashSet();
             var outcomes = ReadResults(profile);
             foreach (var replay in ReplayCatalog.Scan(gamePath))
             {
-                var key = (replay.Stamp, replay.Player);
+                var key = HistoryResults.MatchKey(replay.Stamp, replay.Player);
                 if (!wanted.Contains(key)) continue;
                 try
                 {

@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using ApeRadar.Models;
 using ApeRadar.Utils;
 
@@ -37,8 +39,12 @@ namespace ApeRadar
             status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             DockPanel.SetDock(status, Dock.Top);
             body.Children.Add(status);
-            var transcript = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontSize = 15,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10) };
+            var transcript = new RichTextBox { IsReadOnly = true, FontSize = 15,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Document = new FlowDocument { PagePadding = new Thickness(10) } };
+            transcript.SetResourceReference(Control.BackgroundProperty, "Panel");
+            transcript.SetResourceReference(Control.ForegroundProperty, "Ink");
+            transcript.SetResourceReference(Control.BorderBrushProperty, "Edge");
             System.Windows.Automation.AutomationProperties.SetName(transcript, T("BattleChat"));
             body.Children.Add(transcript);
             using var closing = new CancellationTokenSource();
@@ -48,7 +54,8 @@ namespace ApeRadar
             async Task Load(string? path, bool findMatch = false)
             {
                 open.IsEnabled = false;
-                title.Text = transcript.Text = "";
+                title.Text = "";
+                transcript.Document.Blocks.Clear();
                 status.Text = T("BattleChatLoading");
                 try
                 {
@@ -70,7 +77,9 @@ namespace ApeRadar
                     }
                     title.Text = $"{HistoryResults.DisplayStamp(chat.Stamp)}  ·  {chat.Map}";
                     status.Text = chat.Messages.Count == 0 ? T("BattleChatEmpty") : T("BattleChatRecorded");
-                    transcript.Text = string.Join(Environment.NewLine, chat.Messages.Select(message =>
+                    var shipLanguage = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
+                    var shipNames = new Dictionary<string, string>();
+                    foreach (var message in chat.Messages)
                     {
                         string channel = T(message.Channel switch
                         {
@@ -79,9 +88,36 @@ namespace ApeRadar
                             _ => "BattleChatDivision"
                         });
                         string senderName = message.Sender ?? string.Format(T("BattleChatUnknownSender"), message.SenderId);
+                        var side = message.Source?.Side ?? ReplayChat.Side.Unknown;
+                        string sideLabel = T(side switch
+                        {
+                            ReplayChat.Side.Self => "BattleChatSelf",
+                            ReplayChat.Side.Ally => "BattleChatAlly",
+                            ReplayChat.Side.Enemy => "BattleChatEnemy",
+                            _ => "BattleChatUnknownSide"
+                        });
+                        if (message.Source is { ShipId.Length: > 0 } source)
+                        {
+                            if (!shipNames.TryGetValue(source.ShipId, out var shipName))
+                                shipName = shipNames[source.ShipId] = ShipInfoUtils.GetShipNameByID(source.ShipId, shipLanguage);
+                            senderName = $"{shipName} · {senderName}";
+                        }
                         var time = TimeSpan.FromSeconds(message.Seconds);
-                        return $"{(int)time.TotalMinutes:00}:{time.Seconds:00}   [{channel}]   {senderName}  {message.Text}";
-                    }));
+                        var line = new Paragraph { Margin = new Thickness(0, 0, 0, 5) };
+                        var prefix = new Run($"{(int)time.TotalMinutes:00}:{time.Seconds:00}   [{channel}]   ");
+                        prefix.SetResourceReference(TextElement.ForegroundProperty, "Muted");
+                        var identity = new Run($"[{sideLabel}] {senderName}") { FontWeight = FontWeights.SemiBold };
+                        identity.SetResourceReference(TextElement.ForegroundProperty, side switch
+                        {
+                            ReplayChat.Side.Self or ReplayChat.Side.Ally => "AnalysisAllyInk",
+                            ReplayChat.Side.Enemy => "AnalysisEnemyInk",
+                            _ => "Muted"
+                        });
+                        line.Inlines.Add(prefix);
+                        line.Inlines.Add(identity);
+                        line.Inlines.Add(new Run($"  {message.Text}"));
+                        transcript.Document.Blocks.Add(line);
+                    }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FileFormatException)

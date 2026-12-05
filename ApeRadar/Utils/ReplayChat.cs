@@ -11,26 +11,39 @@ namespace ApeRadar.Utils
     internal static class ReplayChat
     {
         internal enum Channel { All, Team, Division }
-        internal sealed record Message(float Seconds, int SenderId, string? Sender, Channel Channel, string Text);
+        internal enum Side { Unknown, Self, Ally, Enemy }
+        internal sealed record Speaker(string Name, string ShipId, Side Side);
+        internal sealed record Message(float Seconds, int SenderId, Speaker? Source, Channel Channel, string Text)
+        {
+            public string? Sender => Source?.Name;
+        }
         internal sealed record Transcript(string Stamp, string Map, IReadOnlyList<Message> Messages);
 
         public static Transcript Read(string path, CancellationToken token)
         {
             var arena = FileUtils.ReadReplayArenaInfo(path);
-            var names = new Dictionary<int, string>();
+            var speakers = new Dictionary<int, Speaker>();
             foreach (var vehicle in ((JArray)arena["vehicles"]!).OfType<JObject>())
+            {
                 if ((int?)vehicle["id"] is int id && (string?)vehicle["name"] is { Length: > 0 } name)
-                    names.TryAdd(id, name);
+                {
+                    Side side = (int?)vehicle["relation"] switch
+                    {
+                        0 => Side.Self, 1 => Side.Ally, 2 => Side.Enemy, _ => Side.Unknown
+                    };
+                    speakers.TryAdd(id, new Speaker(name, ArchivedShips.Scalar(vehicle["shipId"]) ?? "", side));
+                }
+            }
 
             using var packets = ReplayPackets.Open(path, out int expanded, out _, token);
             var messages = new List<Message>();
             foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, size) => kind == 0x08 && size is >= 19 and <= 8256, token))
-                if (Decode(packet.Seconds, packet.Payload, names) is { } message) messages.Add(message);
+                if (Decode(packet.Seconds, packet.Payload, speakers) is { } message) messages.Add(message);
             return new Transcript((string?)arena["dateTime"] ?? "",
                 (string?)arena["mapDisplayName"] ?? (string?)arena["mapName"] ?? "", messages);
         }
 
-        internal static Message? Decode(float seconds, ReadOnlySpan<byte> payload, IReadOnlyDictionary<int, string> names)
+        internal static Message? Decode(float seconds, ReadOnlySpan<byte> payload, IReadOnlyDictionary<int, Speaker> speakers)
         {
             if (!float.IsFinite(seconds) || seconds is < 0 or >= 86_400 || payload.Length < 19 ||
                 BinaryPrimitives.ReadInt32LittleEndian(payload[8..]) != payload.Length - 12)
@@ -52,7 +65,7 @@ namespace ApeRadar.Utils
                 return null;
 
             string text = Encoding.UTF8.GetString(body).Replace("\0", "").ReplaceLineEndings(" ").Trim();
-            return text.Length == 0 ? null : new Message(seconds, sender, names.GetValueOrDefault(sender), channel, text);
+            return text.Length == 0 ? null : new Message(seconds, sender, speakers.GetValueOrDefault(sender), channel, text);
         }
 
         private static bool TakeString(ref ReadOnlySpan<byte> rest, int maxLength, out ReadOnlySpan<byte> value)

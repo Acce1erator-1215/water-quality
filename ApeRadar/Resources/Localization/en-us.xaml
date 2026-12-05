@@ -615,4 +615,11 @@
     <system:String x:Key="BattleChatTeam">Team</system:String>
     <system:String x:Key="BattleChatDivision">Division</system:String>
     <system:String x:Key="BattleChatUnknownSender">Player #{0}</system:String>
+    <system:String x:Key="HistoryReadingReports">Reading local battle reports {0}/{1}</system:String>
+    <system:String x:Key="PersonalAllRecorded">All history</system:String>
+    <system:String x:Key="PersonalAllRecordedTitle">All recorded Random Battles</system:String>
+    <system:String x:Key="BattleChatSelf">You</system:String>
+    <system:String x:Key="BattleChatAlly">Ally</system:String>
+    <system:String x:Key="BattleChatEnemy">Enemy</system:String>
+    <system:String x:Key="BattleChatUnknownSide">Unknown side</system:String>
 </ResourceDictionary>

@@ -29,6 +29,8 @@ internal static class Program
             HistoryResults.Day("") == null, "Different history date formats group by the same calendar day");
         Check(HistoryResults.DisplayStamp("04.12.2026 21:00:00") == "2026.12.04 21:00:00" &&
             HistoryResults.DisplayStamp("2026-12-04") == "2026.12.04", "Display legacy dates in year-month-day order");
+        Check(HistoryResults.MatchKey("04.12.2026 21:00:00", "PlayerOne") ==
+            HistoryResults.MatchKey("2026-12-04 21:00:00", "playerone"), "Match saved results by the same date and account");
         VerifyEncounterHistory();
         VerifyChatMessage();
         Check(HistoryResults.IsRandom("pvp") &&
@@ -124,6 +126,15 @@ internal static class Program
             command.CommandText = "SELECT 1";
             Check((long)command.ExecuteScalar()! == 1, "SQLite provider works with the upgraded platform");
         }
+        string reportDb = Path.Combine(root, "report-cache.db");
+        var oldReport = new HistoryStore.CachedReport(new HistoryStore.ReportKey("2025-01-02 15:00:00", "PLAYERONE", "ASIA"),
+            "large-replay:version", new ReplayPostBattle.Result("win", 84000, 1, 1510, 0, 2));
+        HistoryStore.SaveReports(reportDb, [oldReport]);
+        Check(HistoryStore.ReadReports(reportDb).GetValueOrDefault(oldReport.Key) == oldReport,
+            "Older reports survive reopening with the full statistics and their replay revision");
+        var anotherRealm = oldReport with { Key = oldReport.Key with { Region = "EU" }, Report = oldReport.Report with { Outcome = "loss" } };
+        HistoryStore.SaveReports(reportDb, [anotherRealm]);
+        Check(HistoryStore.ReadReports(reportDb).Count == 2, "Account regions retain separate saved battle reports");
         var newRows = new[] { new[] { HistoryRow.FromPlayer(a).Cells() }, Array.Empty<string[]>() };
         Check(HistoryStore.Decode(HistoryStore.Encode(newRows))[0][0][16] == "202", "Versioned history retains achievements");
         Check(HistoryStore.Decode("""[[["P","Ship","100","50","100","10","50","90","0"]],[]]""")[0][0][8] == "0",
@@ -348,10 +359,11 @@ internal static class Program
             writer.Write((byte)0);
         }
         var payload = stream.ToArray();
-        var names = new Dictionary<int, string> { [42] = "PlayerOne" };
+        var names = new Dictionary<int, ReplayChat.Speaker> { [42] = new("PlayerOne", "3298768880", ReplayChat.Side.Enemy) };
         Check(ReplayChat.Decode(82.5f, payload, names) is
-            { Seconds: 82.5f, Channel: ReplayChat.Channel.Team, Sender: "PlayerOne", Text: "測試聊天 ⚓" },
-            "Decode replay clock, known sender, channel and Unicode text");
+            { Seconds: 82.5f, Channel: ReplayChat.Channel.Team, Sender: "PlayerOne", Text: "測試聊天 ⚓",
+                Source: { ShipId: "3298768880", Side: ReplayChat.Side.Enemy } },
+            "Decode the clock, player, ship, side, channel and Unicode text independently");
         Check(ReplayChat.Decode(float.NaN, payload, names) == null &&
             ReplayChat.Decode(10, payload.AsSpan(..^1), names) == null, "Reject invalid timestamps and incomplete replay payloads");
         payload[17] = (byte)'x';

@@ -93,7 +93,8 @@ namespace ApeRadar
             recentBar.Margin = new Thickness(13, 12, 13, 6);
             var periods = Choice(recentBar, "PersonalPeriod", 126, english: true);
             periods.ItemsSource = Enumerable.Range(1, 30).Select(days =>
-                new ComboBoxItem { Content = string.Format(R("PersonalDays"), days), Tag = days }).ToArray();
+                new ComboBoxItem { Content = string.Format(R("PersonalDays"), days), Tag = days })
+                .Append(new ComboBoxItem { Content = R("PersonalAllRecorded"), Tag = 0 }).ToArray();
             periods.MaxDropDownHeight = 360;
             periods.SelectedIndex = 6;
             var dateRange = new TextBlock { Foreground = ReportMuted, VerticalAlignment = VerticalAlignment.Center };
@@ -124,16 +125,22 @@ namespace ApeRadar
                 }
 
                 var today = DateOnly.FromDateTime(DateTime.Today);
-                var since = today.AddDays(1 - days);
-                string todayLabel = today.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
-                dateRange.Text = since == today ? todayLabel :
-                    $"{since.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {todayLabel}";
+                var since = days > 0 ? today.AddDays(1 - days) : DateOnly.MinValue;
                 var period = matches.Where(entry => entry.IsRandom && account.Matches(entry) &&
-                    entry.Day is DateOnly day && day >= since && day <= today).ToArray();
+                    (days == 0 || entry.Day is DateOnly day && day >= since && day <= today)).ToArray();
+                string todayLabel = today.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
+                if (days == 0)
+                {
+                    var dates = period.Select(entry => entry.Day).OfType<DateOnly>().ToArray();
+                    if (dates.Length > 0)
+                        dateRange.Text = $"{dates.Min().ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {dates.Max().ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)}";
+                }
+                else dateRange.Text = since == today ? todayLabel :
+                    $"{since.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {todayLabel}";
                 var counts = HistoryResults.Count(period.Select(entry => entry.Outcome));
                 var clan = recentClans.GetValueOrDefault(account);
                 ReportIdentity(recentReport, name, AccountRealm(account), clan.Tag, clan.Color, null, clan.Avatar, compact: true);
-                ReportText(recentReport, string.Format(R("PersonalRecentTitle"), days), 34);
+                ReportText(recentReport, days == 0 ? R("PersonalAllRecordedTitle") : string.Format(R("PersonalRecentTitle"), days), 34);
                 if (period.Length == 0)
                 {
                     ReportText(recentReport, R("PersonalNoRecent"), 15);

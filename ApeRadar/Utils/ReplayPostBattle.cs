@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using Newtonsoft.Json.Linq;
 
 namespace ApeRadar.Utils
@@ -14,13 +15,13 @@ namespace ApeRadar.Utils
         private sealed record Cached(string Revision, string Player, string Ship, Result? Value);
         private static readonly ConcurrentDictionary<string, Cached> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-        public static Result? Read(string path, string revision, string player, string ship)
+        public static Result? Read(string path, string revision, string player, string ship, CancellationToken token = default)
         {
             if (Cache.TryGetValue(path, out var cached) && cached.Revision == revision &&
                 cached.Player == player && cached.Ship == ship) return cached.Value;
             try
             {
-                var result = ReadFile(path, player, ship);
+                var result = ReadFile(path, player, ship, token);
                 Cache[path] = new Cached(revision, player, ship, result);
                 return result;
             }
@@ -31,11 +32,11 @@ namespace ApeRadar.Utils
             }
         }
 
-        private static Result? ReadFile(string path, string player, string ship)
+        private static Result? ReadFile(string path, string player, string ship, CancellationToken token)
         {
-            using var packets = ReplayPackets.Open(path, out int expanded, out long? arenaId);
+            using var packets = ReplayPackets.Open(path, out int expanded, out long? arenaId, token);
             if (arenaId == null) return null;
-            foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, length) => kind == 0x22 && length is > 4 and <= 5_000_000))
+            foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, length) => kind == 0x22 && length is > 4 and <= 5_000_000, token))
             {
                 byte[] payload = packet.Payload;
                 if (BinaryPrimitives.ReadInt32LittleEndian(payload) != payload.Length - 4) continue;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -28,6 +29,75 @@ namespace ApeRadar.Utils
         }
 
         internal sealed record BattleRecord(string Stamp, string Owner, string Map, string Ship, string[][][] Rows, string MatchGroup = "");
+        internal readonly record struct ReportKey(string Stamp, string Owner, string Region);
+        internal sealed record CachedReport(ReportKey Key, string Revision, ReplayPostBattle.Result Report);
+
+        internal static Dictionary<ReportKey, CachedReport> ReadReports(string path)
+        {
+            var reports = new Dictionary<ReportKey, CachedReport>();
+            if (!File.Exists(path)) return reports;
+            try
+            {
+                using var db = Open(path, true);
+                using var query = db.CreateCommand();
+                query.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='battle_reports'";
+                if (query.ExecuteScalar() == null) return reports;
+                query.CommandText = "SELECT stamp,owner,region,revision,report FROM battle_reports";
+                using var reader = query.ExecuteReader();
+                while (reader.Read())
+                {
+                    try
+                    {
+                        if (JsonConvert.DeserializeObject<ReplayPostBattle.Result>(reader.GetString(4)) is not { } report) continue;
+                        var key = new ReportKey(reader.GetString(0), reader.GetString(1), reader.GetString(2));
+                        reports[key] = new CachedReport(key, reader.GetString(3), report);
+                    }
+                    catch (JsonException ex) { LogUtils.WriteError("Read saved battle report", ex); }
+                }
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            { LogUtils.WriteError("Read battle reports", ex); }
+            return reports;
+        }
+
+        internal static void SaveReports(string path, IReadOnlyCollection<CachedReport> reports)
+        {
+            if (reports.Count == 0) return;
+            lock (WriteLock)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                using var db = Open(path, false);
+                using var cmd = db.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE IF NOT EXISTS battle_reports (
+                        stamp TEXT NOT NULL, owner TEXT NOT NULL, region TEXT NOT NULL,
+                        revision TEXT NOT NULL, report TEXT NOT NULL, PRIMARY KEY(stamp,owner,region));
+                    """;
+                cmd.ExecuteNonQuery();
+                using var transaction = db.BeginTransaction();
+                cmd.Transaction = transaction;
+                cmd.CommandText = """
+                    INSERT INTO battle_reports VALUES($stamp,$owner,$region,$revision,$report)
+                    ON CONFLICT(stamp,owner,region) DO UPDATE SET revision=excluded.revision, report=excluded.report
+                    """;
+                var stamp = cmd.Parameters.Add("$stamp", SqliteType.Text);
+                var owner = cmd.Parameters.Add("$owner", SqliteType.Text);
+                var region = cmd.Parameters.Add("$region", SqliteType.Text);
+                var revision = cmd.Parameters.Add("$revision", SqliteType.Text);
+                var data = cmd.Parameters.Add("$report", SqliteType.Text);
+                foreach (var row in reports)
+                {
+                    stamp.Value = row.Key.Stamp;
+                    owner.Value = row.Key.Owner;
+                    region.Value = row.Key.Region;
+                    revision.Value = row.Revision;
+                    data.Value = JsonConvert.SerializeObject(row.Report);
+                    cmd.ExecuteNonQuery();
+                }
+                transaction.Commit();
+            }
+        }
+
         public static void Save(BattleRecord record)
         {
             lock (WriteLock)
