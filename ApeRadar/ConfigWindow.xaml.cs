@@ -175,10 +175,27 @@ namespace ApeRadar
         public ConfigWindow()
         {
             InitializeComponent();
+            UsageNotice.Visibility = UsageReporting.Service == null ? Visibility.Collapsed : Visibility.Visible;
             SourceInitialized += (_, _) => App.ThemeCaption(this);
             AutoDetectGamePath();
             LoadSettings();
             ComboBoxGamePath.AddHandler(System.Windows.Controls.TextBox.TextChangedEvent, new TextChangedEventHandler(GamePath_TextChanged));
+        }
+
+        private void UsageDashboard_Click(object sender, RoutedEventArgs e)
+        {
+            if (UsageReporting.Service is not Uri service) return;
+            try
+            {
+                using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(service.AbsoluteUri)
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                LogUtils.WriteError("Open online statistics dashboard", ex);
+            }
         }
 
         private void SetGamePathDraft(string path)

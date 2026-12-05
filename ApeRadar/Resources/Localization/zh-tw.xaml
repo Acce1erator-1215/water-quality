@@ -32,6 +32,8 @@
     <system:String x:Key="WoWsNumbersOpenFailed">無法查詢或開啟 WoWS Numbers。請稍後再試。</system:String>
     <system:String x:Key="AutomaticUpdates">自動下載並安裝更新</system:String>
     <system:String x:Key="CheckForUpdates">檢查更新</system:String>
+    <system:String x:Key="UsageDashboard">查看在線統計</system:String>
+    <system:String x:Key="UsageNotice">程式開啟時每分鐘回報一次隨機連線代碼，用於統計在線數。每次重開都會換新代碼，回報不包含遊戲帳號或對戰紀錄。</system:String>
     <system:String x:Key="UpdateTitle">程式更新</system:String>
     <system:String x:Key="UpdateDownloading">正在下載 {0}。完成後會重新開啟程式。</system:String>
     <system:String x:Key="UpdateInstalled">已更新至 {0}。</system:String>

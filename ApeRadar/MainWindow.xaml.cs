@@ -294,6 +294,7 @@ namespace ApeRadar
                     { LogUtils.WriteError("Restart game startup monitor", ex); }
                 }
             };
+            ContentRendered += StartUsageReporting;
 
             DispatcherTimer timer = new()
             {
@@ -309,6 +310,16 @@ namespace ApeRadar
         private bool checkingArena;
         private CancellationTokenSource? liveRequest;
         private string? lastOpenedBattle;
+
+        private async void StartUsageReporting(object? sender, EventArgs e)
+        {
+            ContentRendered -= StartUsageReporting;
+            if (UsageReporting.Service is not Uri service) return;
+
+            using var stop = new CancellationTokenSource();
+            Closed += (_, _) => stop.Cancel();
+            await UsageReporting.RunAsync(service, stop.Token);
+        }
 
         private async void Timer_Tick(object? sender, EventArgs e)
         {

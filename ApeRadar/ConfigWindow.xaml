@@ -86,6 +86,12 @@
                             <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
                                     HorizontalAlignment="Left" Padding="12,5"/>
                         </StackPanel>
+                        <StackPanel x:Name="UsageNotice" Visibility="Collapsed" Margin="148,0,12,12">
+                            <TextBlock Text="{DynamicResource UsageNotice}" Foreground="{DynamicResource Muted}"
+                                       TextWrapping="Wrap" Margin="0,0,0,7"/>
+                            <Button Content="{DynamicResource UsageDashboard}" Click="UsageDashboard_Click"
+                                    HorizontalAlignment="Left" Padding="12,5"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

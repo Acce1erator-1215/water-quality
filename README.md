@@ -30,6 +30,10 @@ dotnet run --project .\Regression\ApeRadar.Regression.csproj -c Release
 
 程式沿用 ApeRadar 的 MIT 授權。原作者為 zylalx1，原始站點為 <https://lxdev.org/aperadar/>。第三方元件的授權與原作者通知請參閱 `ThirdParty`。
 
+## 在線統計
+
+使用中的程式可透過短期隨機連線代碼回報在線狀態。彙總方式、保留期間和本機測試在[在線統計說明](Usage/README.md)。
+
 ## 自動更新與發行
 
 「設定 → 通用」可開關自動更新，也可手動檢查。程式從本專案的 GitHub Releases 取得套件，核對 GitHub 提供的 SHA-256 後安裝並重新開啟。輕量版會下載輕量版更新。

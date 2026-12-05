@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>在線統計 · 水質檢測器</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <p class="product">水質檢測器</p>
+      <h1>在線統計</h1>
+    </header>
+
+    <section class="metrics" aria-label="使用概況">
+      <article>
+        <h2>目前在線</h2>
+        <p class="metric"><output id="online">—</output> <span>個程式實例</span></p>
+        <p class="description">最近 5 分鐘有回報</p>
+      </article>
+      <article>
+        <h2>區間峰值</h2>
+        <p class="metric"><output id="peak">—</output> <span>個程式實例</span></p>
+        <p class="description" id="peak-time">所選區間的最高在線數</p>
+      </article>
+    </section>
+
+    <section class="timeline" aria-labelledby="timeline-heading">
+      <header class="chart-header">
+        <div>
+          <h2 id="timeline-heading">在線時間軸</h2>
+          <p class="description" id="interval">載入中</p>
+        </div>
+        <fieldset>
+          <legend class="sr-only">顯示區間</legend>
+          <label><input type="radio" name="range" value="24h" checked><span>24 小時</span></label>
+          <label><input type="radio" name="range" value="7d"><span>7 天</span></label>
+          <label><input type="radio" name="range" value="30d"><span>30 天</span></label>
+        </fieldset>
+      </header>
+      <div class="chart-area">
+        <canvas id="chart" aria-hidden="true"></canvas>
+        <p id="empty" class="empty" hidden></p>
+      </div>
+      <div class="chart-control">
+        <input type="range" id="cursor" min="0" max="0" disabled aria-label="查看時間軸上的時間點">
+        <output id="point" for="cursor">—</output>
+      </div>
+    </section>
+
+    <footer>
+      <p>每次啟動會使用新的隨機代碼。面板僅呈現彙總數字，時間軸保留 30 天。</p>
+      <p id="updated" role="status">正在取得統計…</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,13 +1,14 @@
 ﻿param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.3.0',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.4.0',
     [switch]$GitHubAssets
 )
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
 $projectFile = Join-Path $projectRoot 'ApeRadar/ApeRadar.csproj'
+$usageOrigin = (Get-Content -LiteralPath (Join-Path $projectRoot 'Usage/production-origin.txt') -Raw).Trim()
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('water-release-' + [guid]::NewGuid())
 $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
 
@@ -71,7 +72,7 @@ $jobs = @(
 $archives = foreach ($job in $jobs) {
     $container = Join-Path $stage $job.Style
     $publish = Join-Path $container '水質檢測器'
-    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' "-p:Version=$Version" -o $publish | Out-Host
+    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' "-p:Version=$Version" "-p:WATER_QUALITY_USAGE_URL=$usageOrigin" -o $publish | Out-Host
     Get-ChildItem -LiteralPath $publish -Recurse -File -Filter '*.pdb' |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if ($job.Style -eq 'light') { New-Item -ItemType File -Path (Join-Path $publish 'edition-lite') | Out-Null }
@@ -81,7 +82,7 @@ $archives = foreach ($job in $jobs) {
 
 $sourceRoot = Join-Path $stage 'source/水質檢測器'
 New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
-foreach ($path in 'ApeRadar', 'Regression', 'ThirdParty', 'ApeRadar.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
+foreach ($path in 'ApeRadar', 'Regression', 'Usage', 'ThirdParty', 'ApeRadar.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
     $original = Join-Path $projectRoot $path
     if (Test-Path -LiteralPath $original -PathType Leaf) {
         Copy-Item -LiteralPath $original -Destination $sourceRoot
@@ -89,7 +90,8 @@ foreach ($path in 'ApeRadar', 'Regression', 'ThirdParty', 'ApeRadar.sln', 'LICEN
     else {
         Get-ChildItem -LiteralPath $original -File -Recurse | ForEach-Object {
             $relative = [IO.Path]::GetRelativePath($projectRoot, $_.FullName)
-            if ($relative -notmatch '(^|[\\/])(obj|bin|\.vs|Log|Screenshot)([\\/]|$)' -and $_.Name -notin @('user.config','matches.db','placement.config')) {
+            if ($relative -notmatch '(^|[\\/])(obj|bin|\.vs|Log|Screenshot|node_modules|\.wrangler)([\\/]|$)' -and
+                $_.Name -notmatch '^(\.env|\.dev\.vars)(\.|$)' -and $_.Name -notin @('user.config','matches.db','placement.config')) {
                 $destination = Join-Path $sourceRoot $relative
                 New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
                 Copy-Item -LiteralPath $_.FullName -Destination $destination

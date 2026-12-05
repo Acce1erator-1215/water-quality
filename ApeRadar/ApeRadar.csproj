@@ -14,7 +14,7 @@
     <ApplicationIcon>Resources\Image\water-quality.ico</ApplicationIcon>
     <AssemblyVersion>2.1.1.0</AssemblyVersion>
     <FileVersion></FileVersion>
-    <Version>2.3.0</Version>
+    <Version>2.4.0</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <Resource Include="Resources\Image\water-quality.ico" />
+    <AssemblyMetadata Include="UsageService" Value="$(WATER_QUALITY_USAGE_URL)" Condition="'$(WATER_QUALITY_USAGE_URL)' != ''" />
   </ItemGroup>
 
   <ItemGroup>

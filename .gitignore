@@ -12,3 +12,7 @@ user.config
 placement.config
 Log/
 Screenshot/
+Usage/node_modules/
+Usage/.wrangler/
+Usage/.env*
+Usage/.dev.vars*
