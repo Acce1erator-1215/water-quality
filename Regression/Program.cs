@@ -39,6 +39,11 @@ internal static class Program
         Check(ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"ST_Test"}""")) == "training" &&
             ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"domination_localweather_3point"}""")) == "pvp",
             "Training replay aliases are excluded and normal weather variants still count");
+        Check(new[] { "pvp", "ranked", "brawl", "event", "training", "" }
+                .All(mode => ReplayCatalog.RosterSecondaryServer(mode, Server.ASIA, Server.EU) == null) &&
+            ReplayCatalog.RosterSecondaryServer("clan", Server.ASIA, Server.EU) == Server.EU &&
+            ReplayCatalog.RosterSecondaryServer("ClanBattle", Server.ASIA, Server.ASIA) == null,
+            "Only a clan battle can override the enemy realm");
         JArray ResultsRow(int account, string name, int team, int initialDivision)
         {
             var row = new JArray(Enumerable.Range(0, 550).Select(_ => new JValue(0)));
@@ -164,6 +169,10 @@ internal static class Program
             "Select the latest verified package for the installed edition");
         Check(ApplicationUpdate.Select(release, new Version(2, 2, 1), lite: true) == null, "Do not reinstall the same version");
         VerifyReleaseManifest(release);
+        var issueUrl = ApeRadar.ConfigWindow.IssueReportUrl("問題描述\n\n程式版本 {0}", new Version(2, 4, 7));
+        Check(issueUrl.Host == "github.com" && issueUrl.AbsolutePath == $"/{ApplicationUpdate.Repository}/issues/new" &&
+            Uri.UnescapeDataString(issueUrl.Query) == "?body=問題描述\n\n程式版本 2.4.7",
+            "The issue draft opens the project form with an encoded localized body and application version");
         string installation = Directory.CreateDirectory(Path.Combine(root, "installed")).FullName;
         string payload = Directory.CreateDirectory(Path.Combine(root, "payload")).FullName;
         File.WriteAllText(Path.Combine(installation, "README.txt"), "old");
@@ -188,6 +197,28 @@ internal static class Program
         var fetched = fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true).GetAwaiter().GetResult();
         Check(!fetched.Complete && fetched.Players.Single() is { Karma: 21, AccountWinrate: 0.6, ClanTag: "[DEMO]", ClanID: "404", ShipWinrate: -1 },
             "One unavailable endpoint preserves usable fields and marks the roster partial");
+        var twoSides = JArray.Parse("""
+            [{"name":"Ally","relation":0,"shipId":"1"},{"name":"Enemy","relation":2,"shipId":"1"}]
+            """);
+        var splitRealm = new ReplayStatsClient((url, _) => Task.FromResult(JObject.Parse(url switch
+        {
+            _ when url.Contains("search/") && !url.Contains("worldofwarships.asia") => """{"status":"ok","data":[]}""",
+            _ when url.EndsWith("search/Enemy") => """{"status":"ok","data":[{"name":"Enemy","spa_id":"2"}]}""",
+            _ when url.EndsWith("search/Ally") => """{"status":"ok","data":[{"name":"Ally","spa_id":"1"}]}""",
+            _ when url.EndsWith("/1/") => """{"status":"ok","data":{"1":{"statistics":{"pvp":{}}}}}""",
+            _ when url.EndsWith("/2/") => """{"status":"ok","data":{"2":{"statistics":{"pvp":{"battles_count":10,"wins":6,"damage_dealt":500000}}}}}""",
+            _ => """{"status":"not_found"}"""
+        })));
+        var ordinary = splitRealm.QueryRoster(twoSides, Server.ASIA,
+            ReplayCatalog.RosterSecondaryServer("pvp", Server.ASIA, Server.EU), false).GetAwaiter().GetResult();
+        Check(ordinary.Complete && ordinary.Players[1] is { Server: Server.ASIA, AccountWinrate: 0.6 },
+            "A secondary realm setting does not break ordinary enemy statistics");
+        var missing = splitRealm.QueryRoster(twoSides, Server.ASIA, Server.EU, false).GetAwaiter().GetResult();
+        Check(!missing.Complete && missing.Players[1] is { Name: "Enemy", Battles: -1 },
+            "An unresolved player stays visible and the roster is marked partial");
+        var noBattles = new Battlefield("history", DateTimeOffset.UtcNow, ordinary.Players, archived: true);
+        Check(noBattles.AllyAvgAccountWinrate == -1 && noBattles.AllyAvgDamage == -1 &&
+            noBattles.EnemyAvgAccountWinrate == 0.6, "Zero-battle profiles do not skew team performance");
         bool canceled = false;
         try { fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true, new CancellationToken(true)).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { canceled = true; }

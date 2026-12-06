@@ -86,6 +86,16 @@
                             <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
                                     HorizontalAlignment="Left" Padding="12,5"/>
                         </StackPanel>
+                        <StackPanel Margin="148,2,0,0">
+                            <WrapPanel>
+                                <Button x:Name="ReportIssueButton" Content="{DynamicResource ReportIssue}" Click="ReportIssue_Click"
+                                        Padding="12,5" Margin="0,0,8,4"/>
+                                <Button Content="{DynamicResource OpenIssueLog}" Click="OpenIssueLog_Click"
+                                        Padding="12,5" Margin="0,0,0,4"/>
+                            </WrapPanel>
+                            <TextBlock Text="{DynamicResource ReportIssueHint}" Foreground="{DynamicResource Muted}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

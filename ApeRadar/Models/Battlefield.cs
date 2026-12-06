@@ -17,11 +17,10 @@ namespace ApeRadar.Models
         public double AllyAvgBattleCount { get; set; }
         public double EnemyAvgBattleCount { get; set; }
 
-        // Average only public accounts with an available damage statistic.
-        public double AllyAvgDamage => MeanAccountDamage(Allies);
-        public double EnemyAvgDamage => MeanAccountDamage(Enemies);
-        private static double MeanAccountDamage(List<Player> players) =>
-            players.Where(p => p.AccountAvgDamage >= 0).Select(p => p.AccountAvgDamage).DefaultIfEmpty(-1).Average();
+        public double AllyAvgDamage => Average(Allies.Where(p => p.Battles > 0), p => p.AccountAvgDamage);
+        public double EnemyAvgDamage => Average(Enemies.Where(p => p.Battles > 0), p => p.AccountAvgDamage);
+        private static double Average(IEnumerable<Player> team, Func<Player, double> metric) =>
+            team.Select(metric).Where(value => value >= 0 && double.IsFinite(value)).DefaultIfEmpty(-1).Average();
 
         public List<Player> Allies { get; set; }
         public List<Player> Enemies { get; set; }
@@ -213,13 +212,11 @@ namespace ApeRadar.Models
             }
 
 
-            static double Average(IEnumerable<Player> team, Func<Player, double> metric) =>
-                team.Select(metric).Where(value => value >= 0 && double.IsFinite(value)).DefaultIfEmpty(-1).Average();
-            AllyAvgAccountWinrate = Average(Allies, p => p.AccountWinrate);
-            AllyAvgWeightedWinrate = Average(Allies, p => p.WeightedWinrate);
+            AllyAvgAccountWinrate = Average(Allies.Where(p => p.Battles > 0), p => p.AccountWinrate);
+            AllyAvgWeightedWinrate = Average(Allies.Where(p => p.Battles > 0), p => p.WeightedWinrate);
             AllyAvgBattleCount = Average(Allies, p => p.Battles);
-            EnemyAvgAccountWinrate = Average(Enemies, p => p.AccountWinrate);
-            EnemyAvgWeightedWinrate = Average(Enemies, p => p.WeightedWinrate);
+            EnemyAvgAccountWinrate = Average(Enemies.Where(p => p.Battles > 0), p => p.AccountWinrate);
+            EnemyAvgWeightedWinrate = Average(Enemies.Where(p => p.Battles > 0), p => p.WeightedWinrate);
             EnemyAvgBattleCount = Average(Enemies, p => p.Battles);
 
             Allies.Sort(SortPlayersByShipTypeAndShipTierAndWinrateDescending);

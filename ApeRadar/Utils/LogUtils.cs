@@ -1,10 +1,16 @@
 ﻿using System;
 
+using System.Linq;
+using log4net.Appender;
+
 namespace ApeRadar.Utils
 {
     internal class LogUtils
     {
         public static log4net.ILog log_info = log4net.LogManager.GetLogger("loginfo");
+        internal static string? CurrentLogFile =>
+            log_info.Logger.Repository?.GetAppenders().OfType<RollingFileAppender>()
+                .FirstOrDefault(appender => appender.Name == "InfoAppender")?.File;
 
         public static void SetLogLevel(log4net.Core.Level level)
         {

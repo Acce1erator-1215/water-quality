@@ -32,6 +32,13 @@
     <system:String x:Key="WoWsNumbersOpenFailed">無法查詢或開啟 WoWS Numbers。請稍後再試。</system:String>
     <system:String x:Key="AutomaticUpdates">自動下載並安裝更新</system:String>
     <system:String x:Key="CheckForUpdates">檢查更新</system:String>
+    <system:String x:Key="ReportIssue">回報問題</system:String>
+    <system:String x:Key="OpenIssueLog">開啟記錄檔位置</system:String>
+    <system:String x:Key="ReportIssueHint">登入 GitHub 後，可把截圖和 Log.txt 拖到同一份回報。回報與附件會公開，請先檢查是否含有個人資料。</system:String>
+    <system:String x:Key="ReportIssueTemplate">### 問題描述&#xA;&#xA;&#xA;### 發生步驟&#xA;&#xA;&#xA;### 截圖和記錄檔&#xA;&#xA;請在這裡附上截圖和 Log.txt。&#xA;&#xA;程式版本 {0}</system:String>
+    <system:String x:Key="ReportIssueOpenFailed">無法開啟 GitHub 問題回報頁面。</system:String>
+    <system:String x:Key="ReportIssueLogMissing">目前沒有可附上的程式記錄檔。</system:String>
+    <system:String x:Key="ReportIssueLogOpenFailed">無法開啟程式記錄檔所在的位置。</system:String>
     <system:String x:Key="UpdateTitle">程式更新</system:String>
     <system:String x:Key="UpdateChecking">正在檢查更新…</system:String>
     <system:String x:Key="UpdateDownloading">正在下載 v{0}</system:String>

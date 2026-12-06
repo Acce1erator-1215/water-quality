@@ -37,7 +37,7 @@ namespace ApeRadar.Utils
             try
             {
                 var data = await cached.Value.Value.WaitAsync(token).ConfigureAwait(false);
-                if (data == null) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
+                if (data is null or JArray { Count: 0 }) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
                 return data;
             }
             catch
@@ -180,7 +180,7 @@ namespace ApeRadar.Utils
                 string relation = (string?)vehicle["relation"] ?? "2";
                 Server server = relation == "2" && secondary.HasValue ? secondary.Value : primary;
                 var player = new Player(name, server, relation, shipId);
-                if (name.Length == 0 || name.StartsWith(":") || (int?)vehicle["id"] is <= 30) return (player, true);
+                if (!WoWsNumbers.IsPlayer(name) || (int?)vehicle["id"] is <= 30) return (player, true);
 
                 bool complete = true;
                 async Task<JToken?> Optional(string url)
@@ -197,7 +197,7 @@ namespace ApeRadar.Utils
                 string? id;
                 try { id = await FindAccount(root, name, token, background).ConfigureAwait(false); }
                 catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return (player, false); }
-                if (id == null) return (player, true);
+                if (id == null) return (player, false);
                 player.ID = id;
                 var fields = await Task.WhenAll(Optional($"{root}{id}/"), Optional($"{root}{id}/clans/"),
                     includeShipStats ? Optional($"{root}{id}/ships/{shipId}/pvp/") : Task.FromResult<JToken?>(null)).ConfigureAwait(false);
@@ -214,7 +214,6 @@ namespace ApeRadar.Utils
 
                 player.IsHidden = account?["hidden_profile"] is JValue { Value: true };
                 if (player.IsHidden) return (player, complete);
-                if (fields[0] != null && account?["statistics"] is not JObject) complete = false;
                 if (includeShipStats && fields[2] != null && ship?["statistics"] is not JObject) complete = false;
                 player.Karma = Metric(account?.SelectToken("statistics.basic") as JObject, "karma");
                 var stats = account?["statistics"] as JObject;
@@ -245,7 +244,7 @@ namespace ApeRadar.Utils
                 player.WeightedWinrate = ApiUtils.CalcWeightedWinrate(player.AccountWinrate_Solo, player.Battles_Solo,
                     player.AccountWinrate_Div2, player.Battles_Div2, player.AccountWinrate_Div3, player.Battles_Div3,
                     player.ShipWinrate, player.ShipBattles);
-                return (player, complete);
+                return (player, complete && player.HasAccountStatistics);
             })).ConfigureAwait(false);
             return new RosterResult(result.Select(row => row.Item1).ToList(), result.All(row => row.Item2));
         }

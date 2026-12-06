@@ -565,7 +565,8 @@ namespace ApeRadar
             Server primary = ResolveArchiveServer(entry);
             if (primary == Server.AUTO) throw new IOException("ServerAutoDetectionFailed");
             string revision = SnapshotRevision(entry, primary);
-            Server? secondary = settings.SecondaryServerEnabled ? ServerExt.GetServerByName(settings.SecondaryServer) : null;
+            string matchGroup = ReplayCatalog.MatchGroup(arena, entry.MatchGroup);
+            Server? secondary = ResolveRosterSecondaryServer(matchGroup, primary);
             var result = await replayLookupClient.QueryRoster(vehicles, primary, secondary, includeShipStats: entry.ReplayOnly, background: true);
             var players = result.Players;
             if (settings.ShowDevastatingStrikes)
@@ -580,7 +581,7 @@ namespace ApeRadar
                 player.ShipTier = ShipInfoUtils.GetShipTierByID(player.ShipID);
                 player.ShipType = ShipInfoUtils.GetShipTypeByID(player.ShipID);
             }
-            var battle = new Battlefield((string?)arena["matchGroup"] ?? "history", start, players, archived: true);
+            var battle = new Battlefield(matchGroup, start, players, archived: true);
             return new ReplayStatsSnapshot(Rows(battle), DateTimeOffset.Now, result.Complete, revision);
         }
 

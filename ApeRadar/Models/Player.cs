@@ -51,6 +51,8 @@ namespace ApeRadar.Models
         public double Wins_Div3 { get; set; }
         public double AccountAvgDamage { get; set; } = -1;
         public double Battles { get; set; }
+        internal bool HasAccountStatistics => Battles == 0 ||
+            Battles > 0 && AccountWinrate is >= 0 and <= 1 && double.IsFinite(AccountAvgDamage) && AccountAvgDamage >= 0;
         public double Battles_Solo { get; set; }
         public double Battles_Div2 { get; set; }
         public double Battles_Div3 { get; set; }

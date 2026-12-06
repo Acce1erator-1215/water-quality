@@ -32,6 +32,13 @@
     <system:String x:Key="WoWsNumbersOpenFailed">Could not look up or open WoWS Numbers. Please try again later.</system:String>
     <system:String x:Key="AutomaticUpdates">Download and install updates automatically</system:String>
     <system:String x:Key="CheckForUpdates">Check for updates</system:String>
+    <system:String x:Key="ReportIssue">Report an issue</system:String>
+    <system:String x:Key="OpenIssueLog">Show log file</system:String>
+    <system:String x:Key="ReportIssueHint">Sign in to GitHub and drag your screenshot and Log.txt into the same report. Reports and attachments are public, so check them for personal information first.</system:String>
+    <system:String x:Key="ReportIssueTemplate">### What happened&#xA;&#xA;&#xA;### Steps to reproduce&#xA;&#xA;&#xA;### Screenshot and log&#xA;&#xA;Attach your screenshot and Log.txt here.&#xA;&#xA;App version {0}</system:String>
+    <system:String x:Key="ReportIssueOpenFailed">Couldn't open the GitHub issue form.</system:String>
+    <system:String x:Key="ReportIssueLogMissing">There is no application log to attach yet.</system:String>
+    <system:String x:Key="ReportIssueLogOpenFailed">Couldn't open the application log location.</system:String>
     <system:String x:Key="UpdateTitle">Application update</system:String>
     <system:String x:Key="UpdateChecking">Checking for updates…</system:String>
     <system:String x:Key="UpdateDownloading">Downloading v{0}</system:String>

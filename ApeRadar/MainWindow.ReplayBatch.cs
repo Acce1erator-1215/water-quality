@@ -88,11 +88,8 @@ namespace ApeRadar
             transaction.Commit();
         }
 
-        private static string SnapshotRevision(MatchEntry entry, Server primary)
-        {
-            var settings = Properties.Settings.Default;
-            return $"{entry.ReplayRevision}:{primary}:{(settings.SecondaryServerEnabled ? settings.SecondaryServer : "")}";
-        }
+        private static string SnapshotRevision(MatchEntry entry, Server primary) =>
+            $"{entry.ReplayRevision}:{primary}:{ResolveRosterSecondaryServer(entry.MatchGroup, primary)}";
 
         private bool SnapshotComplete(MatchEntry entry, Server? fallback = null) =>
             FindReplaySnapshot(entry) is { IncludesPlayerDetails: true } snapshot &&

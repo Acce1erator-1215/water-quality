@@ -1,4 +1,6 @@
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows.Controls;
@@ -284,6 +286,41 @@ namespace ApeRadar
             CheckForUpdates.IsEnabled = false;
             try { await main.CheckForUpdate(this); }
             finally { CheckForUpdates.IsEnabled = true; }
+        }
+
+        internal static Uri IssueReportUrl(string template, Version version) =>
+            new($"https://github.com/{ApplicationUpdate.Repository}/issues/new?body={Uri.EscapeDataString(string.Format(template, version))}");
+
+        private void ReportIssue_Click(object sender, RoutedEventArgs e)
+        {
+            var url = IssueReportUrl((string)FindResource("ReportIssueTemplate"), ApplicationUpdate.Current);
+            OpenIssueResource(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }, "ReportIssueOpenFailed");
+        }
+
+        private void OpenIssueLog_Click(object sender, RoutedEventArgs e)
+        {
+            var path = LogUtils.CurrentLogFile;
+            if (path == null || !File.Exists(path))
+            {
+                System.Windows.MessageBox.Show(this, (string)FindResource("ReportIssueLogMissing"),
+                    (string)FindResource("ReportIssue"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var start = new ProcessStartInfo("explorer.exe");
+            start.ArgumentList.Add($"/select,{path}");
+            OpenIssueResource(start, "ReportIssueLogOpenFailed");
+        }
+
+        private void OpenIssueResource(ProcessStartInfo start, string error)
+        {
+            try { using var process = Process.Start(start); }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
+            {
+                LogUtils.WriteError(error, ex);
+                System.Windows.MessageBox.Show(this, (string)FindResource(error),
+                    (string)FindResource("MsgBoxError"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)

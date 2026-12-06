@@ -65,7 +65,7 @@ namespace ApeRadar.Utils
 
             foreach (Player p in playerList)
             {
-                if (!p.Name.StartsWith(":"))
+                if (WoWsNumbers.IsPlayer(p.Name))
                 {
                     playerNameList = playerNameList + Uri.EscapeDataString(p.Name) + "%2C";
                 }
@@ -83,29 +83,29 @@ namespace ApeRadar.Utils
                 requestUrl = $"https://api.{serverUrlString}/wows/account/list/?application_id={WG_PUBLIC_API_APPLICATION_ID}&type=exact&search={playerNameList}";
             }
 
-            responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, token);
+            responseBodyAsText = await FetchOptional(requestUrl);
 
             JObject JObjectWgPublicApiPlayersIDList = JsonUtils.Parse(responseBodyAsText);
-            if (JObjectWgPublicApiPlayersIDList["status"]!.Value<string>() != "ok")
+            if ((string?)JObjectWgPublicApiPlayersIDList["status"] != "ok" ||
+                JObjectWgPublicApiPlayersIDList["data"] is not JArray accounts)
             {
-                return new List<Player>();
+                return playerList;
             }
-            int dataExistPlayerCount = Convert.ToInt32(JObjectWgPublicApiPlayersIDList["meta"]!["count"]!);
             string playerIdList = "";
-            LogUtils.WriteDebug($"dataExistPlayerCount={dataExistPlayerCount}");
-            for (int i = 0; i < dataExistPlayerCount; i++)
+            LogUtils.WriteDebug($"dataExistPlayerCount={accounts.Count}");
+            foreach (var account in accounts.OfType<JObject>())
             {
-                Player? p = playerList.Find(a => a.Name == JObjectWgPublicApiPlayersIDList["data"]![i]!["nickname"]!.Value<string>()!);
-                if (p != null)
+                Player? p = playerList.Find(a => string.Equals(a.Name, (string?)account["nickname"], StringComparison.OrdinalIgnoreCase));
+                if (p != null && WoWsNumbers.AccountId((string?)account["account_id"]) is string id)
                 {
-                    p.ID = JObjectWgPublicApiPlayersIDList["data"]![i]!["account_id"]!.Value<string>()!;
-                    playerIdList = playerIdList + JObjectWgPublicApiPlayersIDList["data"]![i]!["account_id"]!.Value<string>() + "%2C";
+                    p.ID = id;
+                    playerIdList = playerIdList + id + "%2C";
                 }
             }
 
             if (playerIdList == "")
             {
-                return new List<Player>();
+                return playerList;
             }
 
             playerIdList = playerIdList.Remove(playerIdList.Length - 3);
@@ -120,7 +120,7 @@ namespace ApeRadar.Utils
                 requestUrl = $"https://api.{serverUrlString}/wows/account/info/?application_id={WG_PUBLIC_API_APPLICATION_ID}&extra=statistics.pvp_solo%2Cstatistics.pvp_div2%2Cstatistics.pvp_div3&fields=hidden_profile%2Cstatistics.pvp.damage_dealt%2Cstatistics.pvp.wins%2Cstatistics.pvp.battles%2Cstatistics.pvp_solo.wins%2Cstatistics.pvp_solo.battles%2Cstatistics.pvp_div2.wins%2Cstatistics.pvp_div2.battles%2Cstatistics.pvp_div3.wins%2Cstatistics.pvp_div3.battles&account_id={playerIdList}";
             }
 
-            responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, token);
+            responseBodyAsText = await FetchOptional(requestUrl);
             JObject JObjectWgPublicApiPlayersAccountDataList = JsonUtils.Parse(responseBodyAsText);
 
             if (useYuyukoProxy)
@@ -131,7 +131,7 @@ namespace ApeRadar.Utils
             {
                 requestUrl = $"https://api.{serverUrlString}/wows/clans/accountinfo/?application_id={WG_PUBLIC_API_APPLICATION_ID}&extra=clan&fields=clan_id%2Cclan.tag&account_id={playerIdList}";
             }
-            responseBodyAsText = await NetworkUtils.HttpGet(requestUrl, token);
+            responseBodyAsText = await FetchOptional(requestUrl);
             JObject JObjectWgPublicApiPlayersClanDataList = JsonUtils.Parse(responseBodyAsText);
 
             foreach (Player p in playerList)
@@ -139,9 +139,11 @@ namespace ApeRadar.Utils
 
                 if (!p.Name.StartsWith(":") && p.ID != "-1")
                 {
-                    if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!.HasValues && JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["hidden_profile"]!.Value<string>() != "true" && JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!.HasValues)
+                    var account = (JObjectWgPublicApiPlayersAccountDataList["data"] as JObject)?[p.ID] as JObject;
+                    p.IsHidden = (bool?)account?["hidden_profile"] == true;
+                    if (!p.IsHidden && account?["statistics"] is JObject stats && stats["pvp"] is JObject pvp)
                     {
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!.HasValues)
+                        if (pvp.HasValues)
                         {
                             p.Wins = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["wins"]!.Value<double>();
                             p.Battles = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["battles"]!.Value<double>();
@@ -163,7 +165,7 @@ namespace ApeRadar.Utils
                             p.AccountWinrate = 0;
                         }
 
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!.HasValues)
+                        if (stats["pvp_solo"] is JObject { HasValues: true })
                         {
                             p.Wins_Solo = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!["wins"]!.Value<double>();
                             p.Battles_Solo = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!["battles"]!.Value<double>();
@@ -185,7 +187,7 @@ namespace ApeRadar.Utils
                         }
 
 
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!.HasValues)
+                        if (stats["pvp_div2"] is JObject { HasValues: true })
                         {
                             p.Wins_Div2 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!["wins"]!.Value<double>();
                             p.Battles_Div2 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!["battles"]!.Value<double>();
@@ -206,7 +208,7 @@ namespace ApeRadar.Utils
                             p.AccountWinrate_Div2 = 0;
                         }
 
-                        if (JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!.HasValues)
+                        if (stats["pvp_div3"] is JObject { HasValues: true })
                         {
                             p.Wins_Div3 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!["wins"]!.Value<double>();
                             p.Battles_Div3 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!["battles"]!.Value<double>();
@@ -228,15 +230,11 @@ namespace ApeRadar.Utils
                             p.AccountWinrate_Div3 = 0;
                         }
                     }
-                    else
+                    var membership = (JObjectWgPublicApiPlayersClanDataList["data"] as JObject)?[p.ID] as JObject;
+                    if ((string?)(membership?["clan"] as JObject)?["tag"] is { Length: > 0 } tag)
                     {
-                        p.IsHidden = true;
-                    }
-
-                    if (JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!.HasValues && JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!["clan"]!.HasValues)
-                    {
-                        p.ClanID = JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!["clan_id"]!.Value<string>()!;
-                        p.ClanTag = $"[{JObjectWgPublicApiPlayersClanDataList["data"]![p.ID]!["clan"]!["tag"]!.Value<string>()}]";
+                        p.ClanID = (string?)membership?["clan_id"] ?? p.ClanID;
+                        p.ClanTag = $"[{tag}]";
                     }
                 }
             }
@@ -268,7 +266,9 @@ namespace ApeRadar.Utils
                     JObject JObjectWgPublicApiPlayerShipsData = JsonUtils.Parse(taskListWgPublicApiGetPlayersShipsData[0].Result);
                     taskListWgPublicApiGetPlayersShipsData.RemoveAt(0);
 
-                    if (JObjectWgPublicApiPlayerShipsData["status"]!.Value<string>() == "ok" && JObjectWgPublicApiPlayerShipsData["meta"]!["count"]!.Value<string>() == "1" && JObjectWgPublicApiPlayerShipsData["data"]![p.ID]!.HasValues)
+                    var ships = (JObjectWgPublicApiPlayerShipsData["data"] as JObject)?[p.ID] as JArray;
+                    if ((string?)JObjectWgPublicApiPlayerShipsData["status"] == "ok" && ships is { Count: 1 } &&
+                        ships[0] is JObject ship && ship["pvp"] is JObject)
                     {
                         p.ShipWins = JObjectWgPublicApiPlayerShipsData!["data"]![p.ID]![0]!["pvp"]!["wins"]!.Value<double>();
                         p.ShipBattles = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp"]!["battles"]!.Value<double>();
@@ -330,7 +330,7 @@ namespace ApeRadar.Utils
                     }
                     else
                     {
-                        if (!p.IsHidden && (string?)JObjectWgPublicApiPlayerShipsData["status"] == "ok")
+                        if (!p.IsHidden && (string?)JObjectWgPublicApiPlayerShipsData["status"] == "ok" && ships is null or { Count: 0 })
                         {
                             p.ShipWins = 0;
                             p.ShipBattles = 0;

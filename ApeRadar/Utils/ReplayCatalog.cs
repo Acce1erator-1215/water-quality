@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ApeRadar.Models;
 using Newtonsoft.Json.Linq;
 
 namespace ApeRadar.Utils
@@ -95,9 +96,16 @@ namespace ApeRadar.Utils
             // ST_Test training replays can carry RandomBattle / pvp even with human-defined bots.
             if (string.Equals(scenario, "ST_Test", StringComparison.OrdinalIgnoreCase) ||
                 type?.StartsWith("Training", StringComparison.OrdinalIgnoreCase) == true) return "training";
+            if (IsClanBattle(type)) return type!;
             if (HistoryResults.IsRandom(group) && !string.IsNullOrWhiteSpace(type) &&
                 !string.Equals(type, "RandomBattle", StringComparison.OrdinalIgnoreCase)) return type;
             return group;
         }
+
+        internal static Server? RosterSecondaryServer(string matchGroup, Server primary, Server configured) =>
+            configured != Server.AUTO && configured != primary && IsClanBattle(matchGroup) ? configured : null;
+
+        private static bool IsClanBattle(string? mode) =>
+            mode?.Trim().ToLowerInvariant() is "clan" or "clanbattle" or "clanbattles" or "clanwar" or "clanwars" or "cw";
     }
 }

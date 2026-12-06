@@ -351,9 +351,10 @@ namespace ApeRadar
                 var server = ServerExt.GetServerByName(settings.Server);
                 if (server == Server.AUTO)
                     server = await Task.Run(() => ServerExt.AutoDetectServer(Path.Combine(settings.GamePath, "profile", "clientrunner.log")), token);
-                Server? secondary = settings.SecondaryServerEnabled ? ServerExt.GetServerByName(settings.SecondaryServer) : null;
                 var apiType = APITypeExt.GetAPITypeByName(settings.APITypeSelection);
                 var arena = await Task.Run(() => FileUtils.ReadTempArenaInfoFile(filename), token);
+                string matchGroup = ReplayCatalog.MatchGroup(arena);
+                Server? secondary = ResolveRosterSecondaryServer(matchGroup, server);
                 var roster = (JArray)arena["vehicles"]!;
                 if (!DateTimeOffset.TryParseExact((string?)arena["dateTime"], "dd.MM.yyyy HH:mm:ss",
                     CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var start))
@@ -365,7 +366,7 @@ namespace ApeRadar
                     (apiType == APIType.WG_PUBLIC_WITH_YUYUKO_PROXY ||
                      apiType == APIType.WG_PUBLIC && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WATER_QUALITY_WG_APP_ID")));
                 List<Player> players;
-                bool complete = true;
+                bool complete;
                 if (useWg)
                 {
                     bool proxy = apiType == APIType.WG_PUBLIC_WITH_YUYUKO_PROXY;
@@ -375,6 +376,8 @@ namespace ApeRadar
                         ? await Task.WhenAll(primary, ApiUtils.WgPublicApiGetPlayersStatistics(roster.Count, 2, arena, other, proxy, token))
                         : new[] { await primary };
                     players = sides.SelectMany(side => side).ToList();
+                    complete = players.All(player => !WoWsNumbers.IsPlayer(player.Name) || player.IsHidden ||
+                        player.HasAccountStatistics && player.ShipBattles >= 0);
                 }
                 else
                 {
@@ -384,7 +387,14 @@ namespace ApeRadar
                 }
 
                 token.ThrowIfCancellationRequested();
-                var battle = new Battlefield(ReplayCatalog.MatchGroup(arena), start, players);
+                var battle = new Battlefield(matchGroup, start, players);
+                if (!complete)
+                {
+                    int resolvedAllies = battle.Allies.Count(player => player.IsHidden || player.HasAccountStatistics);
+                    int resolvedEnemies = battle.Enemies.Count(player => player.IsHidden || player.HasAccountStatistics);
+                    LogUtils.WriteInfo($"Partial roster ({(useWg ? apiType.ToString() : "VORTEX")}, {matchGroup}): " +
+                        $"allies {server} {resolvedAllies}/{battle.Allies.Count}, enemies {secondary ?? server} {resolvedEnemies}/{battle.Enemies.Count}");
+                }
                 lastOpenedBattle = filename;
                 activeArchive = null;
                 HistoryMatchBanner.Visibility = Visibility.Collapsed;
@@ -426,6 +436,14 @@ namespace ApeRadar
                     BtnRefresh.IsEnabled = BtnOpen.IsEnabled = true;
                 }
             }
+        }
+
+        private static Server? ResolveRosterSecondaryServer(string matchGroup, Server primary)
+        {
+            var settings = Properties.Settings.Default;
+            return settings.SecondaryServerEnabled
+                ? ReplayCatalog.RosterSecondaryServer(matchGroup, primary, WoWsNumbers.ReadServer(settings.SecondaryServer))
+                : null;
         }
 
         private async Task LoadDevastatingStrikes(Battlefield battle, CancellationToken token = default)
