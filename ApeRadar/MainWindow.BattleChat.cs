@@ -138,8 +138,13 @@ namespace ApeRadar
                             var glyph = new System.Windows.Shapes.Path { Style = glyphStyle, DataContext = ship,
                                 Width = 18, Height = 10, Stretch = System.Windows.Media.Stretch.Uniform, Margin = new Thickness(1, 0, 5, 0),
                                 ToolTip = T(ClassLabelKey(ship.ShipType)) };
-                            string glyphInk = side == ReplayChat.Side.Enemy ? "BattleChatEnemyInk" :
-                                message.Channel == ReplayChat.Channel.All ? "ShipMark" : channelInk;
+                            string glyphInk = side switch
+                            {
+                                ReplayChat.Side.Enemy => "BattleChatEnemyInk",
+                                ReplayChat.Side.Self or ReplayChat.Side.Ally => message.Source?.InOwnDivision == true
+                                    ? "BattleChatDivisionInk" : "BattleChatTeamInk",
+                                _ => "ShipMark"
+                            };
                             glyph.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, glyphInk);
                             System.Windows.Automation.AutomationProperties.SetName(glyph, (string)glyph.ToolTip);
                             line.Inlines.Add(new InlineUIContainer(glyph) { BaselineAlignment = BaselineAlignment.Center });
@@ -148,8 +153,9 @@ namespace ApeRadar
                         identity.SetResourceReference(TextElement.ForegroundProperty, sideInk);
                         line.Inlines.Add(identity);
                         var messageText = new Run($"  {message.Text}");
-                        if (side == ReplayChat.Side.Enemy)
-                            messageText.SetResourceReference(TextElement.ForegroundProperty, "BattleChatEnemyInk");
+                        messageText.SetResourceReference(TextElement.ForegroundProperty, channelInk);
+                        if (message.Channel == ReplayChat.Channel.All)
+                            messageText.SetResourceReference(TextElement.BackgroundProperty, "BattleChatAllTagBackground");
                         line.Inlines.Add(messageText);
                         transcript.Document.Blocks.Add(line);
                     }

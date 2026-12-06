@@ -54,6 +54,8 @@ internal static class Program
             { Outcome: "win", Experience: 1490, Planes: 4, Frags: 2, Division: 2, Damage: 87000 },
             "Post-battle fields are decoded from the exact player's row and team");
         Check(ReplayPostBattle.Decode(replayResults, "OtherPlayer", "3298768880") == null, "Reject another player's results");
+        Check(ReplayChat.DivisionMembers(replayResults, new("PlayerOne", "3298768880", ReplayChat.Side.Self))
+            .ToHashSet().SetEquals(["PlayerOne", "Mate"]), "Use the recording player's division across channels and exclude the enemy team");
         mine.Add(0);
         Check(ReplayPostBattle.Decode(replayResults, "PlayerOne", "3298768880") == null, "Reject an unknown results schema");
         var benchmarks = JObject.Parse("""

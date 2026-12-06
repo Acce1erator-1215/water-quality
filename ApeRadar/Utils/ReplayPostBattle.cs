@@ -38,14 +38,21 @@ namespace ApeRadar.Utils
             if (arenaId == null) return null;
             foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, length) => kind == 0x22 && length is > 4 and <= 5_000_000, token))
             {
-                byte[] payload = packet.Payload;
-                if (BinaryPrimitives.ReadInt32LittleEndian(payload) != payload.Length - 4) continue;
-                var document = JObject.Parse(Encoding.UTF8.GetString(payload, 4, payload.Length - 4));
-                if ((long?)document["arenaUniqueID"] == arenaId && Decode(document, player, ship) is { } result)
+                if (ReadDocument(packet.Payload, arenaId.Value) is { } document && Decode(document, player, ship) is { } result)
                     return result;
             }
             return null;
         }
+
+        internal static JObject? ReadDocument(byte[] payload, long arenaId)
+        {
+            if (payload.Length <= 4 || BinaryPrimitives.ReadInt32LittleEndian(payload) != payload.Length - 4) return null;
+            var document = JObject.Parse(Encoding.UTF8.GetString(payload, 4, payload.Length - 4));
+            return (long?)document["arenaUniqueID"] == arenaId ? document : null;
+        }
+
+        internal static long? DivisionId(JArray row) =>
+            (long?)row[14] is >= 0 and var initial ? initial : (long?)row[8] is >= 0 and var group ? group : null;
 
         internal static Result? Decode(JObject document, string player, string ship)
         {
@@ -63,13 +70,13 @@ namespace ApeRadar.Utils
             int? aircraft = Number(280 + shift) is int fromShip && Number(281 + shift) is int fromAircraft &&
                 (long)fromShip + fromAircraft <= int.MaxValue ? fromShip + fromAircraft : null;
             int? division = null;
-            if (ownerDivision(own) is long group)
+            if (DivisionId(own) is long group)
             {
                 if (group == 0) division = 1;
                 else
                 {
                     int members = roster.Values().OfType<JArray>().Count(row => row.Count == own.Count &&
-                        JToken.DeepEquals(row[6], own[6]) && ownerDivision(row) == group);
+                        JToken.DeepEquals(row[6], own[6]) && DivisionId(row) == group);
                     if (members is 2 or 3) division = members;
                 }
             }
@@ -81,8 +88,6 @@ namespace ApeRadar.Utils
             return new Result(outcome, Number(426 + shift), Number(32),
                 Number(404 + shift) is > 0 and var xp ? xp : null, aircraft, division);
 
-            static long? ownerDivision(JArray row) =>
-                (long?)row[14] is >= 0 and var initial ? initial : (long?)row[8] is >= 0 and var group ? group : null;
         }
 
         private static int? Counter(JToken value) =>

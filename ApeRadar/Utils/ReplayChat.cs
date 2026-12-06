@@ -12,7 +12,7 @@ namespace ApeRadar.Utils
     {
         internal enum Channel { All, Team, Division }
         internal enum Side { Unknown, Self, Ally, Enemy }
-        internal sealed record Speaker(string Name, string ShipId, Side Side);
+        internal sealed record Speaker(string Name, string ShipId, Side Side, bool InOwnDivision = false);
         internal sealed record Message(float Seconds, int SenderId, Speaker? Source, Channel Channel, string Text)
         {
             public string? Sender => Source?.Name;
@@ -35,12 +35,54 @@ namespace ApeRadar.Utils
                 }
             }
 
-            using var packets = ReplayPackets.Open(path, out int expanded, out _, token);
+            using var packets = ReplayPackets.Open(path, out int expanded, out var arenaId, token);
             var messages = new List<Message>();
-            foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, size) => kind == 0x08 && size is >= 19 and <= 8256, token))
-                if (Decode(packet.Seconds, packet.Payload, speakers) is { } message) messages.Add(message);
+            var own = speakers.Values.FirstOrDefault(speaker => speaker.Side == Side.Self);
+            var division = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, size) =>
+                kind == 0x08 && size is >= 19 and <= 8256 ||
+                kind == 0x22 && arenaId.HasValue && own != null && size is > 4 and <= 5_000_000, token))
+            {
+                if (packet.Kind == 0x08)
+                {
+                    if (Decode(packet.Seconds, packet.Payload, speakers) is not { } message) continue;
+                    messages.Add(message);
+                    if (message.Channel == Channel.Division && message.Source is { Side: Side.Self or Side.Ally } sender)
+                    {
+                        division.Add(sender.Name);
+                        if (own != null) division.Add(own.Name);
+                    }
+                    continue;
+                }
+                try
+                {
+                    if (ReplayPostBattle.ReadDocument(packet.Payload, arenaId!.Value) is { } document)
+                        division.UnionWith(DivisionMembers(document, own!));
+                }
+                catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or ArgumentException or InvalidCastException or OverflowException)
+                { /* A missing or unreadable report should not hide the chat. */ }
+            }
+            for (int i = 0; i < messages.Count; i++)
+                if (messages[i].Source is { Side: Side.Self or Side.Ally } speaker && division.Contains(speaker.Name))
+                    messages[i] = messages[i] with { Source = speaker with { InOwnDivision = true } };
             return new Transcript((string?)arena["dateTime"] ?? "",
                 (string?)arena["mapDisplayName"] ?? (string?)arena["mapName"] ?? "", messages);
+        }
+
+        internal static IEnumerable<string> DivisionMembers(JObject document, Speaker own)
+        {
+            if (WoWsNumbers.AccountId((string?)document["accountDBID"]) is not string account ||
+                document["playersPublicInfo"] is not JObject roster || roster[account] is not JArray row ||
+                row.Count is not (538 or 550) || (string?)row[0] != account ||
+                !string.Equals((string?)row[1], own.Name, StringComparison.OrdinalIgnoreCase) ||
+                (string?)row[7] != own.ShipId || (int?)row[6] is not (0 or 1) ||
+                ReplayPostBattle.DivisionId(row) is not (> 0 and var group))
+                return [];
+
+            var members = roster.Values().OfType<JArray>().Where(player => player.Count == row.Count &&
+                JToken.DeepEquals(player[6], row[6]) && ReplayPostBattle.DivisionId(player) == group)
+                .Select(player => (string?)player[1]).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            return members.Length is 2 or 3 ? members : [];
         }
 
         internal static Message? Decode(float seconds, ReadOnlySpan<byte> payload, IReadOnlyDictionary<int, Speaker> speakers)
