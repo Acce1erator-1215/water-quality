@@ -89,7 +89,7 @@ namespace ApeRadar.Utils
         internal sealed record ShipMode(string ShipId, AccountMode Stats);
         private static readonly string[] RandomModes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
 
-        internal async Task<AccountTotals?> QueryAccountTotals(Server server, string name, CancellationToken token)
+        internal async Task<AccountTotals?> QueryAccountTotals(Server server, string name, CancellationToken token, bool includeIdentity = true)
         {
             string root = Root(server);
             var id = await FindAccount(root, name, token, background: false).ConfigureAwait(false);
@@ -107,18 +107,29 @@ namespace ApeRadar.Utils
                 try { return await Fetch(root + id + suffix, token, background: false).ConfigureAwait(false); }
                 catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
             }
-            var clanTask = Optional("/clans/");
+            var clanTask = includeIdentity ? Optional("/clans/") : Task.FromResult<JToken?>(null);
             var details = await Task.WhenAll(modes.Where(mode => mode.Battles > 0)
                 .Select(mode => Optional($"/ships/{mode.Mode}/"))).ConfigureAwait(false);
-            var ships = details.SelectMany(detail => ((detail as JObject)?[id]?["statistics"] as JObject)?.Properties() ?? [])
-                .Where(ship => ship.Value is JObject && WoWsNumbers.AccountId(ship.Name) != null)
-                .SelectMany(ship => ReadModes((JObject)ship.Value)
-                    .Where(mode => mode.Battles > 0).Select(mode => new ShipMode(ship.Name, mode)))
+            var ships = details.SelectMany(detail => ReadShipModes((detail as JObject)?[id]?["statistics"] as JObject))
                 .DistinctBy(ship => (ship.ShipId, ship.Stats.Mode)).ToArray();
             var clan = (await clanTask.ConfigureAwait(false) as JObject)?["clan"] as JObject;
             return new AccountTotals(id, false, modes, ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
                 stats["basic"] is JObject basic ? Counter(basic, "karma") : null, ReadEmblem(account));
         }
+
+        internal static IEnumerable<ShipMode> ReadShipModes(JObject? ships) =>
+            (ships?.Properties() ?? []).Where(ship => ship.Value is JObject && WoWsNumbers.AccountId(ship.Name) != null)
+                .SelectMany(ship => ReadModes((JObject)ship.Value)
+                    .Where(mode => mode.Battles > 0).Select(mode => new ShipMode(ship.Name, mode)));
+
+        internal static AccountMode[] SumShipModes(ShipMode[] ships) => RandomModes.Select(mode =>
+        {
+            var rows = ships.Where(ship => ship.Stats.Mode == mode).Select(ship => ship.Stats).ToArray();
+            long? Sum(Func<AccountMode, long?> metric) => rows.All(row => metric(row).HasValue)
+                ? rows.Sum(row => metric(row)!.Value) : null;
+            return new AccountMode(mode, rows.Sum(row => row.Battles), rows.Sum(row => row.Wins),
+                Sum(row => row.Damage), Sum(row => row.Frags), Sum(row => row.Xp), Sum(row => row.Planes));
+        }).ToArray();
 
         private static string? ReadEmblem(JToken? account) =>
             WoWsNumbers.AccountId((string?)account?["dog_tag"]?["symbol_id"]);

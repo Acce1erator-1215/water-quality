@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -24,6 +25,42 @@ namespace ApeRadar
         private static readonly Lazy<ResourceDictionary> EnglishReportText = new(() =>
             LanguageExt.GetResourceDictionaryByLanguage(Models.Language.EN_US));
         private static string R(string key) => (string)EnglishReportText.Value[key];
+
+        private async void StartFavoriteSnapshots()
+        {
+            using var stop = new CancellationTokenSource();
+            void Stop(object? sender, EventArgs args) => stop.Cancel();
+            Closed += Stop;
+            using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+            try
+            {
+                do
+                {
+                    var day = DateOnly.FromDateTime(DateTime.Today);
+                    var favorites = await Task.Run(() => PlayerReports.Favorites(uncheckedOn: day), stop.Token);
+                    foreach (var favorite in favorites)
+                    {
+                        stop.Token.ThrowIfCancellationRequested();
+                        try
+                        {
+                            var account = await replayLookupClient.QueryAccountTotals(favorite.Region, favorite.Name, stop.Token,
+                                includeIdentity: false);
+                            if (account is { Hidden: false })
+                                await Task.Run(() => PlayerReports.Capture(favorite.Region, account, DateTimeOffset.Now), stop.Token);
+                            await Task.Run(() => PlayerReports.MarkChecked(favorite, day), stop.Token);
+                        }
+                        catch (Exception ex) when (!stop.IsCancellationRequested &&
+                            ex is System.Net.Http.HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException or
+                                Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+                        { LogUtils.WriteError("Capture favorite Vortex stats", ex); }
+                    }
+                } while (await timer.WaitForNextTickAsync(stop.Token));
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+            { LogUtils.WriteError("Read tracked favorite players", ex); }
+            finally { Closed -= Stop; }
+        }
 
         private sealed record HistoryAccount(string? Name, Server Region, string Label)
         {
@@ -158,6 +195,9 @@ namespace ApeRadar
             var webRecent = new Button { Content = R("PersonalOnlineRecent"), Margin = new Thickness(10, 0, 0, 0),
                 Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             recentBar.Children.Add(webRecent);
+            var importIsac = new Button { Content = R("PersonalImportIsac"), Margin = new Thickness(10, 0, 0, 0),
+                Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+            recentBar.Children.Add(importIsac);
             var recentReport = Report(recentPanel, minimumHeightScale: .82);
             JObject? expected = null;
             bool expectedLoaded = false;
@@ -177,6 +217,7 @@ namespace ApeRadar
                 recentReport.Children.Clear();
                 dateRange.Text = "";
                 webRecent.Visibility = other != null && onlineTotals is { Hidden: false } ? Visibility.Visible : Visibility.Collapsed;
+                importIsac.Visibility = webRecent.Visibility;
                 if (other is { Name: string otherName } && periods.SelectedItem is ComboBoxItem { Tag: int otherDays })
                 {
                     if (onlineTotals is not { Hidden: false } current)
@@ -190,21 +231,22 @@ namespace ApeRadar
                         string.Format(R("PersonalRecentTitle"), otherDays), 34);
                     try
                     {
-                        var report = PlayerReports.Compare(other.Region, current, DateOnly.FromDateTime(DateTime.Today), otherDays);
+                        var report = PlayerReports.Compare(other.Region, current, DateTimeOffset.Now, otherDays);
                         var remote = onlineHistory == null ? null :
                             OnlineRecent.Select(onlineHistory, DateOnly.FromDateTime(DateTime.Today), otherDays);
-                        if (remote != null && (report == null || remote.From <= report.From ||
-                            remote.Modes.Sum(mode => mode.Battles) > report.Totals.Modes.First(mode => mode.Mode == "pvp").Battles))
+                        if (report != null)
+                        {
+                            string fromFormat = report.HasTime ? HistoryResults.TimestampFormat : HistoryResults.DateFormat;
+                            dateRange.Text = $"{report.From.ToString(fromFormat, CultureInfo.InvariantCulture)} – " +
+                                report.To.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture);
+                            RenderPlayerRecent(recentReport, report.Totals, expected);
+                        }
+                        else if (remote != null)
                         {
                             dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
                             RenderOnlineRecent(recentReport, remote, expected);
                         }
-                        else if (report != null)
-                        {
-                            dateRange.Text = ReportDates(report.From, report.To);
-                            RenderPlayerRecent(recentReport, report.Totals, expected);
-                        }
-                        else ReportText(recentReport, R(onlineHistory == null ? "PersonalLoading" : "PersonalNoPlayerSnapshot"), 15);
+                        else ReportText(recentReport, R(historyRequest != null ? "PersonalLoading" : "PersonalNoPlayerSnapshot"), 15);
                     }
                     catch (Exception ex) when (IsStoreError(ex))
                     {
@@ -296,11 +338,13 @@ namespace ApeRadar
                     historyRequest != null || onlineHistory != null) return;
                 using var request = new CancellationTokenSource();
                 historyRequest = request;
+                RenderRecent();
                 try
                 {
                     var reports = await OnlineRecent.Load(current.Id, DateOnly.FromDateTime(DateTime.Today), request.Token);
                     if (request.IsCancellationRequested || !window.IsLoaded) return;
                     onlineHistory = reports;
+                    historyRequest = null;
                     RenderRecent();
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -308,6 +352,7 @@ namespace ApeRadar
                 {
                     LogUtils.WriteError("Read online recent chart", ex);
                     onlineHistory = [];
+                    if (historyRequest == request) historyRequest = null;
                     if (!request.IsCancellationRequested && window.IsLoaded) RenderRecent();
                 }
                 finally { if (historyRequest == request) historyRequest = null; }
@@ -414,8 +459,7 @@ namespace ApeRadar
                     if (account == null || account.Hidden) { Status(onlineStatus); RenderRecent(); return; }
                     if (other != null)
                     {
-                        LoadOnlineRecent();
-                        try { PlayerReports.Capture(server, account, DateOnly.FromDateTime(DateTime.Today)); }
+                        try { PlayerReports.Capture(server, account, DateTimeOffset.Now); }
                         catch (Exception ex) when (IsStoreError(ex))
                         {
                             LogUtils.WriteError("Save recent player snapshot", ex);
@@ -552,7 +596,6 @@ namespace ApeRadar
                     LoadRating();
                     if (other == null) LoadRecentClan();
                     else if (!attempted) QueryOverall();
-                    else LoadOnlineRecent();
                 }
             };
             query.Click += (_, _) => QueryOverall();
@@ -561,16 +604,31 @@ namespace ApeRadar
                 if (profileId != null && ReportAccount() is { Name: string name } && realms.SelectedItem is Server server)
                     await OpenWoWsNumbers(window, name, profileId, server);
             };
-            webRecent.Click += (_, _) =>
+            webRecent.Click += (_, _) => LoadOnlineRecent();
+            importIsac.Click += async (_, _) =>
             {
-                if (WoWsNumbers.AccountId(onlineTotals?.Id) is not string id) return;
+                if (other is not { } player || onlineTotals is not { Hidden: false } account) return;
+                var picker = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = R("PersonalImportIsac"), Filter = "ISAC snapshot (*.json)|*.json",
+                    FileName = account.Id + ".json"
+                };
+                if (picker.ShowDialog(window) != true) return;
+                importIsac.IsEnabled = false;
                 try
                 {
-                    using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                        $"https://api.battleintel.net/GlobalReports/Player/{id}?mode=pvp_solo&period=day") { UseShellExecute = true });
+                    int count = await Task.Run(() =>
+                        PlayerReports.ImportIsac(picker.FileName, player.Region, account, DateTimeOffset.Now));
+                    if (!window.IsLoaded || other != player) return;
+                    playerNote.Text = string.Format(R("PersonalImportCount"), count);
+                    RenderRecent();
                 }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-                { playerNote.Text = R("PersonalQueryFailed"); }
+                catch (Exception ex) when (IsStoreError(ex) || ex is System.IO.InvalidDataException or OverflowException)
+                {
+                    LogUtils.WriteError("Import ISAC snapshots", ex);
+                    if (window.IsLoaded && other == player) playerNote.Text = R("PersonalImportFailed");
+                }
+                finally { importIsac.IsEnabled = true; }
             };
             window.Closed += (_, _) => { pending?.Cancel(); clanRequest?.Cancel(); ResetOnlineRecent(); };
 

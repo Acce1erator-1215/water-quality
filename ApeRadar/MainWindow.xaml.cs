@@ -286,6 +286,7 @@ namespace ApeRadar
             {
                 StartAutomaticReplayLookup();
                 StartUpdateChecks();
+                StartFavoriteSnapshots();
                 if (args.Contains(ApplicationUpdate.InstalledArgument, StringComparer.Ordinal) ||
                     args.Contains(ApplicationUpdate.FailedArgument, StringComparer.Ordinal))
                 {

@@ -548,7 +548,7 @@
     <system:String x:Key="PersonalRemoveFavorite">Remove favorite</system:String>
     <system:String x:Key="PersonalEnterPlayer">Enter a player name and choose a server.</system:String>
     <system:String x:Key="PersonalStorageFailed">Could not read or save player data on this computer.</system:String>
-    <system:String x:Key="PersonalNoPlayerSnapshot">No online Random Battles data or local comparison is available for this period.</system:String>
+    <system:String x:Key="PersonalNoPlayerSnapshot">No Vortex comparison for this period yet. Import an ISAC snapshot, or add this player to Favorites to collect snapshots while the app is open.</system:String>
     <system:String x:Key="PersonalOnlineCoverage">Battle Intel nightly history · Random Battles only. Unavailable metrics are shown as —.</system:String>
     <system:String x:Key="PersonalOnlinePartial">Battle Intel nightly history · Partial coverage. Dates and totals reflect the available Random Battles data.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">Available dates: {0}</system:String>
@@ -556,7 +556,10 @@
     <system:String x:Key="PersonalOnlineMissingFields">Online history has no base XP or aircraft totals. PR and frags show their battle coverage when incomplete.</system:String>
     <system:String x:Key="PersonalSnapshotUnavailable">No complete breakdown for this period.</system:String>
     <system:String x:Key="PersonalSnapshotCoverage">Random Battles between the displayed saved lookup and the latest lookup.</system:String>
-    <system:String x:Key="PersonalOnlineRecent">Online history · 7-day Solo</system:String>
+    <system:String x:Key="PersonalOnlineRecent">Try Battle Intel instead</system:String>
+    <system:String x:Key="PersonalImportIsac">Import ISAC snapshot</system:String>
+    <system:String x:Key="PersonalImportCount">Imported {0} new snapshots.</system:String>
+    <system:String x:Key="PersonalImportFailed">Import failed. Select the original &lt;account ID&gt;.json file from the player’s ISAC server folder (asia, eu or na).</system:String>
     <system:String x:Key="PersonalOverall">Overall</system:String>
     <system:String x:Key="PersonalAccount">Player</system:String>
     <system:String x:Key="PersonalPeriod">Period</system:String>

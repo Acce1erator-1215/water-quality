@@ -209,6 +209,29 @@ internal static class Program
         Check(PlayerReports.Compare(Server.EU, currentPlayer, start.AddDays(1), 7, playersDb) == null &&
             PlayerReports.Compare(Server.ASIA, currentPlayer, start.AddDays(1), 1, playersDb) == null,
             "Recent does not borrow a baseline from a different realm or date range");
+        var importedDb = Path.Combine(root, "isac-import.db");
+        var importFolder = Directory.CreateDirectory(Path.Combine(root, "asia")).FullName;
+        var exportPath = Path.Combine(importFolder, "123.json");
+        var observed = new DateTimeOffset(2026, 12, 6, 18, 0, 0, TimeSpan.FromHours(8));
+        var baseline = observed.AddHours(-23);
+        File.WriteAllText(exportPath, """
+            {"last_update_at":EPOCH,"last_request":{"Normal":EPOCH},
+              "data":{"EPOCH":{"321":{"pvp":{
+                "battles_count":4,"wins":2,"damage_dealt":100,"frags":4,"original_exp":40,"planes_killed":2
+              }}}}}
+            """.Replace("EPOCH", baseline.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        var livePlayer = currentPlayer with { Modes = [after with { Frags = 7, Planes = 5 }],
+            Ships = [new("321", after with { Frags = 7, Planes = 5 })] };
+        Check(PlayerReports.ImportIsac(exportPath, Server.ASIA, livePlayer, observed, importedDb) == 1 &&
+            PlayerReports.ImportIsac(exportPath, Server.ASIA, livePlayer, observed, importedDb) == 0,
+            "Native ISAC history imports once from the matching account and region folder");
+        var fromIsac = PlayerReports.Compare(Server.ASIA, livePlayer, observed, 1, importedDb);
+        Check(fromIsac?.From == baseline && fromIsac.Totals.Ships.Single().Stats is
+            { Battles: 2, Xp: 50, Planes: 3, Frags: 3 }, "Vortex Recent compares the preceding 24 hours with imported ship counters");
+        bool wrongRegion = false;
+        try { PlayerReports.ImportIsac(exportPath, Server.EU, livePlayer, observed, importedDb); }
+        catch (InvalidDataException) { wrongRegion = true; }
+        Check(wrongRegion, "A raw ISAC file cannot be imported under another realm");
         var newRows = new[] { new[] { HistoryRow.FromPlayer(a).Cells() }, Array.Empty<string[]>() };
         Check(HistoryStore.Decode(HistoryStore.Encode(newRows))[0][0][16] == "202", "Versioned history retains achievements");
         Check(HistoryStore.Decode("""[[["P","Ship","100","50","100","10","50","90","0"]],[]]""")[0][0][8] == "0",
