@@ -18,17 +18,19 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        if (args is ["--online-recent", string player])
+        if (args is ["--online-recent", string player, string days] && int.TryParse(days, out int range) && range is >= 1 and <= 30)
         {
             var lookup = new ReplayStatsClient();
             string id = lookup.LookupAccountId(Server.ASIA, player, CancellationToken.None).GetAwaiter().GetResult() ??
                 throw new InvalidOperationException("Public player not found.");
             var today = DateOnly.FromDateTime(DateTime.Today);
             var history = OnlineRecent.Load(id, today, CancellationToken.None).GetAwaiter().GetResult();
-            var report = OnlineRecent.Select(history, today, 20) ?? throw new InvalidOperationException("No online data returned.");
+            var report = OnlineRecent.Select(history, today, range) ?? throw new InvalidOperationException("No online data returned.");
             Check(report.Modes.Sum(mode => mode.Battles) > 0, "Online history contains recent Random Battles");
             Console.WriteLine($"{player}: {report.From:yyyy.MM.dd} – {report.To:yyyy.MM.dd}, " +
                 string.Join(", ", report.Modes.Select(mode => $"{mode.Mode}: {mode.Battles}")));
+            Console.WriteLine(string.Join(", ", report.Ships.Select(ship =>
+                $"{ship.ShipId} {ship.Stats.Mode}: {ship.Stats.Battles} battles, {ship.Stats.Frags?.ToString() ?? "—"} frags")));
             return;
         }
         string root = Path.Combine(Path.GetTempPath(), "water-quality-regression-" + Guid.NewGuid().ToString("N"));
@@ -69,6 +71,17 @@ internal static class Program
         var week = new OnlineRecent.Bucket(new DateOnly(2025, 12, 28), new DateOnly(2026, 1, 3), 4, 50, 50000);
         var longRecent = OnlineRecent.Select([new("pvp_solo", chartData, [week])], onlineDay.AddDays(2), 20);
         Check(longRecent?.Modes.Single().Battles == 4, "Online Recent does not count a covered day again inside a weekly bucket");
+        var shipTable = OnlineRecent.ParseShips("""
+            <table><tr><th>Ship</th><th>Battles</th><th>Avg Frags</th></tr>
+            <tr><td><a href="/GlobalReports/Ship/123">Example</a></td><td>2</td><td>1.50</td></tr></table>
+            """);
+        var scoped = new OnlineRecent.Mode("pvp_solo", chartData, [], shipTable, [], [new("123", chartData, [])]);
+        Check(OnlineRecent.Select([scoped], onlineDay, 7)?.Ships.Single().Stats.Frags == 3,
+            "Recent uses per-ship frags when the whole source row matches the selected period");
+        var earlier = chartData[0] with { From = onlineDay.AddDays(-9), To = onlineDay.AddDays(-9), Battles = 1 };
+        var broader = scoped with { DailyShips = [new("123", 3, 4)], Trends = [new("123", [earlier, .. chartData], [])] };
+        Check(OnlineRecent.Select([broader], onlineDay, 7)?.Ships.Single().Stats is { Battles: 2, Frags: null },
+            "Recent keeps the ship and suppresses frags belonging to a broader period");
         Check(new[] { "pvp", "ranked", "brawl", "event", "training", "" }
                 .All(mode => ReplayCatalog.RosterSecondaryServer(mode, Server.ASIA, Server.EU) == null) &&
             ReplayCatalog.RosterSecondaryServer("clan", Server.ASIA, Server.EU) == Server.EU &&

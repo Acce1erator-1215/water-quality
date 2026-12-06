@@ -551,6 +551,9 @@
     <system:String x:Key="PersonalNoPlayerSnapshot">No online Random Battles data or local comparison is available for this period.</system:String>
     <system:String x:Key="PersonalOnlineCoverage">Battle Intel nightly history · Random Battles only. Unavailable metrics are shown as —.</system:String>
     <system:String x:Key="PersonalOnlinePartial">Battle Intel nightly history · Partial coverage. Dates and totals reflect the available Random Battles data.</system:String>
+    <system:String x:Key="PersonalOnlineAvailable">Available dates: {0}</system:String>
+    <system:String x:Key="PersonalOnlineShipCoverage">Ship details cover {0}/{1} battles.</system:String>
+    <system:String x:Key="PersonalOnlineMissingFields">Online history has no base XP or aircraft totals. PR and frags show their battle coverage when incomplete.</system:String>
     <system:String x:Key="PersonalSnapshotUnavailable">No complete breakdown for this period.</system:String>
     <system:String x:Key="PersonalSnapshotCoverage">Random Battles between the displayed saved lookup and the latest lookup.</system:String>
     <system:String x:Key="PersonalOnlineRecent">Online history · 7-day Solo</system:String>

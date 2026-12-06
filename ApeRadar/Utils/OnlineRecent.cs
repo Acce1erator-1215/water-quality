@@ -14,39 +14,80 @@ namespace ApeRadar.Utils
     internal static class OnlineRecent
     {
         internal sealed record Bucket(DateOnly From, DateOnly To, long Battles, double? WinRate, double? Damage);
-        internal sealed record Mode(string Name, Bucket[] Daily, Bucket[] Weekly);
-        internal sealed record Summary(DateOnly From, DateOnly To, ReplayStatsClient.AccountMode[] Modes, bool Partial);
+        internal sealed record ShipRow(string Id, long Battles, long? Frags);
+        internal sealed record ShipTrend(string Id, Bucket[] Daily, Bucket[] Weekly);
+        internal sealed record Mode(string Name, Bucket[] Daily, Bucket[] Weekly,
+            ShipRow[]? DailyShips = null, ShipRow[]? WeeklyShips = null, ShipTrend[]? Trends = null);
+        internal sealed record Summary(DateOnly From, DateOnly To, ReplayStatsClient.AccountMode[] Modes,
+            bool Partial, ReplayStatsClient.ShipMode[] Ships);
         private static readonly string[] Modes = ["pvp_solo", "pvp_div2", "pvp_div3"];
-        private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_000_000 };
+        private static readonly HttpClient Client = new(new HttpClientHandler { MaxConnectionsPerServer = 6 })
+            { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_000_000 };
 
-        static OnlineRecent() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("WaterQuality/2.4.11");
+        static OnlineRecent() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("WaterQuality/" + ApplicationUpdate.Current);
 
         internal static async Task<Mode[]> Load(string id, DateOnly today, CancellationToken token)
         {
             if (WoWsNumbers.AccountId(id) != id) return [];
 
-            async Task<Bucket[]> Read(string mode, bool weekly)
+            async Task<Mode> ReadMode(string mode)
             {
-                string period = weekly ? "week" : "day";
-                try
+                var root = $"https://api.battleintel.net/GlobalReports/Player/{id}";
+                var pages = await Task.WhenAll(ReadPage($"{root}?mode={mode}&period=day", token),
+                    ReadPage($"{root}?mode={mode}&period=week", token)).ConfigureAwait(false);
+                var daily = Parse(pages[0], today, false);
+                var weekly = Parse(pages[1], today, true);
+                var dailyShips = ParseShips(pages[0]);
+                var weeklyShips = ParseShips(pages[1]);
+                var candidates = dailyShips.Concat(weeklyShips).DistinctBy(ship => ship.Id).Take(6);
+                var trends = await Task.WhenAll(candidates.Select(async ship =>
                 {
-                    var html = await Client.GetStringAsync(
-                        $"https://api.battleintel.net/GlobalReports/Player/{id}?mode={mode}&period={period}", token).ConfigureAwait(false);
-                    return Parse(html, today, weekly);
-                }
-                catch (Exception ex) when (!token.IsCancellationRequested &&
-                    ex is HttpRequestException or OperationCanceledException or RegexMatchTimeoutException)
-                {
-                    LogUtils.WriteError("Online recent player history", ex);
-                    return [];
-                }
+                    var page = await ReadPage($"{root}/Ship/{ship.Id}?mode={mode}", token).ConfigureAwait(false);
+                    return new ShipTrend(ship.Id, Parse(page, today, false), Parse(page, today, true));
+                })).ConfigureAwait(false);
+                return new Mode(mode, daily, weekly, dailyShips, weeklyShips, trends);
             }
 
-            return await Task.WhenAll(Modes.Select(async mode =>
+            return await Task.WhenAll(Modes.Select(ReadMode)).ConfigureAwait(false);
+        }
+
+        private static async Task<string> ReadPage(string url, CancellationToken token)
+        {
+            try { return await Client.GetStringAsync(url, token).ConfigureAwait(false); }
+            catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException)
             {
-                var periods = await Task.WhenAll(Read(mode, false), Read(mode, true)).ConfigureAwait(false);
-                return new Mode(mode, periods[0], periods[1]);
-            })).ConfigureAwait(false);
+                LogUtils.WriteError("Online recent player history", ex);
+                return "";
+            }
+        }
+
+        internal static ShipRow[] ParseShips(string html)
+        {
+            var table = Regex.Matches(html, @"<table\b[^>]*>(.*?)</table>", RegexOptions.Singleline, TimeSpan.FromSeconds(2))
+                .Cast<Match>().FirstOrDefault(entry => entry.Value.Contains("Avg Frags", StringComparison.Ordinal) &&
+                    entry.Value.Contains("/GlobalReports/Ship/", StringComparison.Ordinal));
+            if (table == null) return [];
+            var headers = Regex.Matches(table.Value, @"<th\b[^>]*>(.*?)</th>", RegexOptions.Singleline)
+                .Select(cell => Plain(cell.Groups[1].Value)).ToArray();
+            int battles = Array.IndexOf(headers, "Battles");
+            int frags = Array.IndexOf(headers, "Avg Frags");
+            if (battles < 0 || frags < 0) return [];
+            var ships = new List<ShipRow>();
+            foreach (Match row in Regex.Matches(table.Value, @"<tr\b[^>]*>(.*?)</tr>", RegexOptions.Singleline))
+            {
+                var id = Regex.Match(row.Value, @"/GlobalReports/Ship/(\d+)").Groups[1].Value;
+                if (WoWsNumbers.AccountId(id) != id) continue;
+                var cells = Regex.Matches(row.Value, @"<td\b[^>]*>(.*?)</td>", RegexOptions.Singleline)
+                    .Select(cell => Plain(cell.Groups[1].Value)).ToArray();
+                if (cells.Length <= Math.Max(battles, frags) || !long.TryParse(cells[battles], NumberStyles.AllowThousands,
+                    CultureInfo.InvariantCulture, out long count) || count <= 0) continue;
+                long? kills = double.TryParse(cells[frags], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rate)
+                    ? WholeCount(count, rate, .005) : null;
+                ships.Add(new ShipRow(id, count, kills));
+            }
+            return ships.DistinctBy(ship => ship.Id).ToArray();
+
+            static string Plain(string cell) => WebUtility.HtmlDecode(Regex.Replace(cell, "<[^>]*>", "")).Trim();
         }
 
         internal static Bucket[] Parse(string html, DateOnly today, bool weekly)
@@ -111,6 +152,7 @@ namespace ApeRadar.Utils
             var start = days == 0 ? DateOnly.MinValue : today.AddDays(1 - days);
             var used = new List<Bucket>();
             var counts = new List<ReplayStatsClient.AccountMode>();
+            var ships = new List<ReplayStatsClient.ShipMode>();
             var coverage = new List<HashSet<DateOnly>>();
             foreach (var mode in source)
             {
@@ -123,26 +165,52 @@ namespace ApeRadar.Utils
                 coverage.Add(selected.SelectMany(bucket => Enumerable.Range(0, bucket.To.DayNumber - bucket.From.DayNumber + 1)
                     .Select(offset => bucket.From.AddDays(offset))).ToHashSet());
                 used.AddRange(selected);
-                var played = selected.Where(bucket => bucket.Battles > 0).ToArray();
-                long? Sum(Func<Bucket, double?> metric) => played.All(bucket => metric(bucket).HasValue)
-                    ? played.Sum(bucket => (long)Math.Round(bucket.Battles * metric(bucket)!.Value, MidpointRounding.AwayFromZero)) : null;
-                // Infer whole wins from the chart's rounded percentage. Keep unknown if a large bucket is ambiguous.
-                long? Wins(Bucket bucket)
+                var total = Aggregate(mode.Name, selected);
+                var matched = new List<ReplayStatsClient.ShipMode>();
+                foreach (var trend in mode.Trends ?? [])
                 {
-                    if (bucket.WinRate is not double rate) return null;
-                    var min = (long)Math.Ceiling(bucket.Battles * Math.Max(0, rate - .05) / 100 - 1e-8);
-                    var max = (long)Math.Floor(bucket.Battles * Math.Min(100, rate + .05) / 100 + 1e-8);
-                    return min == max ? min : null;
+                    var shipBuckets = trend.Daily.Concat(trend.Weekly).Where(bucket =>
+                        selected.Any(interval => interval.From == bucket.From && interval.To == bucket.To)).ToArray();
+                    var stats = Aggregate(mode.Name, shipBuckets);
+                    if (stats.Battles <= 0) continue;
+                    // A period-wide frags average is usable only when all its battles are in the selected buckets.
+                    long? Frags(ShipRow[]? rows, Bucket[] chart)
+                    {
+                        var summary = rows?.FirstOrDefault(row => row.Id == trend.Id);
+                        if (summary?.Frags == null || summary.Battles != stats.Battles ||
+                            chart.Sum(bucket => bucket.Battles) != stats.Battles) return null;
+                        return chart.Where(bucket => bucket.Battles > 0).All(bucket =>
+                            shipBuckets.Any(used => used.From == bucket.From && used.To == bucket.To)) ? summary.Frags : null;
+                    }
+                    var frags = Frags(mode.DailyShips, trend.Daily) ?? Frags(mode.WeeklyShips, trend.Weekly);
+                    matched.Add(new ReplayStatsClient.ShipMode(trend.Id, stats with { Frags = frags }));
                 }
-                var wins = played.Select(Wins).ToArray();
-                counts.Add(new ReplayStatsClient.AccountMode(mode.Name, played.Sum(bucket => bucket.Battles),
-                    wins.All(value => value.HasValue) ? wins.Sum(value => value!.Value) : -1, Sum(bucket => bucket.Damage), null, null, null));
+                if (matched.Sum(ship => ship.Stats.Battles) <= total.Battles) ships.AddRange(matched);
+                counts.Add(total);
             }
             if (used.Count == 0) return null;
             var from = used.Min(bucket => bucket.From);
             var to = used.Max(bucket => bucket.To);
             return new Summary(from, to, counts.ToArray(), coverage.Count != Modes.Length ||
-                coverage.Any(dates => dates.Count != today.DayNumber - (days == 0 ? from : start).DayNumber + 1));
+                coverage.Any(dates => dates.Count != today.DayNumber - (days == 0 ? from : start).DayNumber + 1), ships.ToArray());
+        }
+
+        private static ReplayStatsClient.AccountMode Aggregate(string mode, Bucket[] buckets)
+        {
+            var played = buckets.Where(bucket => bucket.Battles > 0).ToArray();
+            var wins = played.Select(bucket => bucket.WinRate is double rate ?
+                WholeCount(bucket.Battles, rate / 100, .0005) : null).ToArray();
+            long? damage = played.All(bucket => bucket.Damage.HasValue)
+                ? played.Sum(bucket => (long)Math.Round(bucket.Battles * bucket.Damage!.Value)) : null;
+            return new(mode, played.Sum(bucket => bucket.Battles),
+                wins.All(value => value.HasValue) ? wins.Sum(value => value!.Value) : -1, damage, null, null, null);
+        }
+
+        private static long? WholeCount(long battles, double average, double uncertainty)
+        {
+            var min = (long)Math.Ceiling(battles * Math.Max(0, average - uncertainty) - 1e-8);
+            var max = (long)Math.Floor(battles * (average + uncertainty) + 1e-8);
+            return min == max ? min : null;
         }
     }
 }

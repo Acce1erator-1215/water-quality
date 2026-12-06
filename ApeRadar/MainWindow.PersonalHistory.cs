@@ -196,8 +196,8 @@ namespace ApeRadar
                         if (remote != null && (report == null || remote.From <= report.From ||
                             remote.Modes.Sum(mode => mode.Battles) > report.Totals.Modes.First(mode => mode.Mode == "pvp").Battles))
                         {
-                            dateRange.Text = ReportDates(remote.From, remote.To);
-                            RenderOnlineRecent(recentReport, remote);
+                            dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
+                            RenderOnlineRecent(recentReport, remote, expected);
                         }
                         else if (report != null)
                         {
@@ -304,6 +304,12 @@ namespace ApeRadar
                     RenderRecent();
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                catch (System.Text.RegularExpressions.RegexMatchTimeoutException ex)
+                {
+                    LogUtils.WriteError("Read online recent chart", ex);
+                    onlineHistory = [];
+                    if (!request.IsCancellationRequested && window.IsLoaded) RenderRecent();
+                }
                 finally { if (historyRequest == request) historyRequest = null; }
             }
 
@@ -599,25 +605,66 @@ namespace ApeRadar
         private static string ReportDates(DateOnly from, DateOnly to) =>
             $"{from.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {to.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)}";
 
-        private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent)
+        private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected)
         {
             var rows = recent.Modes.Where(mode => mode.Battles > 0).ToArray();
             long battles = rows.Sum(mode => mode.Battles);
             long? wins = rows.All(mode => mode.Wins >= 0) ? rows.Sum(mode => mode.Wins) : null;
             long? damage = rows.All(mode => mode.Damage.HasValue) ? rows.Sum(mode => mode.Damage!.Value) : null;
+            PersonalRating.Rating? Rating(IEnumerable<ReplayStatsClient.ShipMode> ships, long count) =>
+                PersonalRating.Calculate(ships.Select(ship => new PersonalRating.ShipResult(ship.ShipId,
+                    ship.Stats.Battles, ship.Stats.Wins, ship.Stats.Damage, ship.Stats.Frags)), expected, count);
+            string Frags(IEnumerable<ReplayStatsClient.ShipMode> ships, long count)
+            {
+                var known = ships.Where(ship => ship.Stats.Frags.HasValue).ToArray();
+                long covered = known.Sum(ship => ship.Stats.Battles);
+                if (covered == 0) return "—";
+                string value = Average(known.Sum(ship => ship.Stats.Frags!.Value), covered, "0.##");
+                return covered == count ? value : $"{value} ({covered}/{count})";
+            }
+            RatingStrip(report, Rating(recent.Ships, battles));
             ReportMetrics(report, battles.ToString(), Average(wins, battles, "0.##%"),
-                Average(damage, battles, "0"), "—", "—");
+                Average(damage, battles, "0"), Frags(recent.Ships, battles), "—");
             if (rows.Length > 0)
             {
                 ReportSection(report, R("PersonalByDivision"), compact: true);
                 var divisions = ModeTable();
-                divisions.ItemsSource = rows.Select(mode => new PersonalMode(
-                    DivisionLabel(mode.Mode switch { "pvp_solo" => 1, "pvp_div2" => 2, "pvp_div3" => 3, _ => null }),
-                    mode.Battles.ToString(), "—", "—", Average(mode.Wins < 0 ? null : mode.Wins, mode.Battles, "0.##%"),
-                    Average(mode.Damage, mode.Battles, "0"), "—", "—")).ToArray();
+                divisions.ItemsSource = rows.Select(mode =>
+                {
+                    var ships = recent.Ships.Where(ship => ship.Stats.Mode == mode.Mode).ToArray();
+                    return new PersonalMode(
+                        DivisionLabel(mode.Mode switch { "pvp_solo" => 1, "pvp_div2" => 2, "pvp_div3" => 3, _ => null }),
+                        mode.Battles.ToString(), "—", Rating(ships, mode.Battles)?.Label ?? "—",
+                        Average(mode.Wins < 0 ? null : mode.Wins, mode.Battles, "0.##%"),
+                        Average(mode.Damage, mode.Battles, "0"), Frags(ships, mode.Battles), "—");
+                }).ToArray();
                 report.Children.Add(ReportTable(divisions));
             }
+            if (recent.Ships.Length > 0)
+            {
+                ReportSection(report, R("PersonalByShip"), compact: true);
+                var table = StatsTable(("PersonalTier", nameof(RecentShip.Tier), .65), ("ColShip", nameof(RecentShip.Ship), 2.1),
+                    ("ColBattles", nameof(RecentShip.Battles), 1), ("PersonalBaseXp", nameof(RecentShip.Xp), 1),
+                    ("PersonalRating", nameof(RecentShip.Rating), 1), ("ColWR", nameof(RecentShip.WinRate), 1),
+                    ("ColDmg", nameof(RecentShip.Damage), 1), ("PersonalFrags", nameof(RecentShip.Frags), 1),
+                    ("PersonalPlanes", nameof(RecentShip.Planes), 1));
+                table.ItemsSource = recent.Ships.GroupBy(ship => ship.ShipId).Select(ship =>
+                {
+                    long count = ship.Sum(row => row.Stats.Battles);
+                    return new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ship.Key)),
+                        ShipInfoUtils.GetShipNameByID(ship.Key, Models.Language.EN_US), (int)count, "—",
+                        Rating(ship, count)?.Label ?? "—",
+                        Average(ship.All(row => row.Stats.Wins >= 0) ? ship.Sum(row => row.Stats.Wins) : null, count, "0.##%"),
+                        Average(ship.All(row => row.Stats.Damage.HasValue) ? ship.Sum(row => row.Stats.Damage!.Value) : null, count, "0"),
+                        Frags(ship, count), "—");
+                }).OrderByDescending(ship => ship.Battles).ThenBy(ship => ship.Ship).ToArray();
+                table.RowHeight = table.ColumnHeaderHeight = 34;
+                report.Children.Add(ReportTable(table));
+                long covered = recent.Ships.Sum(ship => ship.Stats.Battles);
+                if (covered < battles) ReportText(report, string.Format(R("PersonalOnlineShipCoverage"), covered, battles), 12, "Muted");
+            }
             ReportText(report, R(recent.Partial ? "PersonalOnlinePartial" : "PersonalOnlineCoverage"), 12, "Muted");
+            ReportText(report, R("PersonalOnlineMissingFields"), 12, "Muted");
         }
 
         private void RenderPlayerRecent(StackPanel report, ReplayStatsClient.AccountTotals account, JObject? expected)
