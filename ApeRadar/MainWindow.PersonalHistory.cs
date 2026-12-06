@@ -116,6 +116,8 @@ namespace ApeRadar
             HistoryAccount? other = null;
             ReplayStatsClient.AccountTotals? onlineTotals = null;
             string onlineStatus = "PersonalQueryHint";
+            OnlineRecent.Mode[]? onlineHistory = null;
+            CancellationTokenSource? historyRequest = null;
             bool updatingFavorites = false;
             HistoryAccount? ReportAccount() => other ?? accountChoice.SelectedItem as HistoryAccount;
             bool IsStoreError(Exception ex) => ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or
@@ -189,13 +191,20 @@ namespace ApeRadar
                     try
                     {
                         var report = PlayerReports.Compare(other.Region, current, DateOnly.FromDateTime(DateTime.Today), otherDays);
-                        if (report == null) ReportText(recentReport, R("PersonalNoPlayerSnapshot"), 15);
-                        else
+                        var remote = onlineHistory == null ? null :
+                            OnlineRecent.Select(onlineHistory, DateOnly.FromDateTime(DateTime.Today), otherDays);
+                        if (remote != null && (report == null || remote.From <= report.From ||
+                            remote.Modes.Sum(mode => mode.Battles) > report.Totals.Modes.First(mode => mode.Mode == "pvp").Battles))
                         {
-                            dateRange.Text = $"{report.From.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – " +
-                                report.To.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
+                            dateRange.Text = ReportDates(remote.From, remote.To);
+                            RenderOnlineRecent(recentReport, remote);
+                        }
+                        else if (report != null)
+                        {
+                            dateRange.Text = ReportDates(report.From, report.To);
                             RenderPlayerRecent(recentReport, report.Totals, expected);
                         }
+                        else ReportText(recentReport, R(onlineHistory == null ? "PersonalLoading" : "PersonalNoPlayerSnapshot"), 15);
                     }
                     catch (Exception ex) when (IsStoreError(ex))
                     {
@@ -281,6 +290,30 @@ namespace ApeRadar
                 ReportText(recentReport, R("PersonalCoverage"), 12, "Muted");
             }
 
+            async void LoadOnlineRecent()
+            {
+                if (tabs.SelectedItem != recent || other == null || onlineTotals is not { Hidden: false } current ||
+                    historyRequest != null || onlineHistory != null) return;
+                using var request = new CancellationTokenSource();
+                historyRequest = request;
+                try
+                {
+                    var reports = await OnlineRecent.Load(current.Id, DateOnly.FromDateTime(DateTime.Today), request.Token);
+                    if (request.IsCancellationRequested || !window.IsLoaded) return;
+                    onlineHistory = reports;
+                    RenderRecent();
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                finally { if (historyRequest == request) historyRequest = null; }
+            }
+
+            void ResetOnlineRecent()
+            {
+                historyRequest?.Cancel();
+                historyRequest = null;
+                onlineHistory = null;
+            }
+
             Server AccountRealm(HistoryAccount account) => account.Region != Server.AUTO ? account.Region :
                 matches.Any(entry => string.Equals(entry.PlayerName, account.Name, StringComparison.OrdinalIgnoreCase) &&
                     WoWsNumbers.ReadServer(entry.Region) != Server.AUTO) ? Server.AUTO : ResolveConfiguredArchiveServer();
@@ -356,6 +389,7 @@ namespace ApeRadar
                 pending = request;
                 attempted = true;
                 query.IsEnabled = false;
+                ResetOnlineRecent();
                 onlineTotals = null;
                 UpdateFavorite();
                 onlineStatus = "PersonalLoading";
@@ -374,6 +408,7 @@ namespace ApeRadar
                     if (account == null || account.Hidden) { Status(onlineStatus); RenderRecent(); return; }
                     if (other != null)
                     {
+                        LoadOnlineRecent();
                         try { PlayerReports.Capture(server, account, DateOnly.FromDateTime(DateTime.Today)); }
                         catch (Exception ex) when (IsStoreError(ex))
                         {
@@ -430,6 +465,7 @@ namespace ApeRadar
                 else realms.SelectedIndex = -1;
                 realms.IsEnabled = other == null;
                 choosingServer = false;
+                ResetOnlineRecent();
                 onlineTotals = null;
                 onlineStatus = "PersonalQueryHint";
                 UpdateFavorite();
@@ -510,6 +546,7 @@ namespace ApeRadar
                     LoadRating();
                     if (other == null) LoadRecentClan();
                     else if (!attempted) QueryOverall();
+                    else LoadOnlineRecent();
                 }
             };
             query.Click += (_, _) => QueryOverall();
@@ -529,7 +566,7 @@ namespace ApeRadar
                 catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
                 { playerNote.Text = R("PersonalQueryFailed"); }
             };
-            window.Closed += (_, _) => { pending?.Cancel(); clanRequest?.Cancel(); };
+            window.Closed += (_, _) => { pending?.Cancel(); clanRequest?.Cancel(); ResetOnlineRecent(); };
 
             RenderRecent();
             ResetOverall();
@@ -558,6 +595,30 @@ namespace ApeRadar
             1 => "LabelWeightedWinratePieChartSolo", 2 => "LabelWeightedWinratePieChartDiv2",
             3 => "LabelWeightedWinratePieChartDiv3", _ => "PersonalDivisionUnknown"
         });
+
+        private static string ReportDates(DateOnly from, DateOnly to) =>
+            $"{from.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {to.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)}";
+
+        private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent)
+        {
+            var rows = recent.Modes.Where(mode => mode.Battles > 0).ToArray();
+            long battles = rows.Sum(mode => mode.Battles);
+            long? wins = rows.All(mode => mode.Wins >= 0) ? rows.Sum(mode => mode.Wins) : null;
+            long? damage = rows.All(mode => mode.Damage.HasValue) ? rows.Sum(mode => mode.Damage!.Value) : null;
+            ReportMetrics(report, battles.ToString(), Average(wins, battles, "0.##%"),
+                Average(damage, battles, "0"), "—", "—");
+            if (rows.Length > 0)
+            {
+                ReportSection(report, R("PersonalByDivision"), compact: true);
+                var divisions = ModeTable();
+                divisions.ItemsSource = rows.Select(mode => new PersonalMode(
+                    DivisionLabel(mode.Mode switch { "pvp_solo" => 1, "pvp_div2" => 2, "pvp_div3" => 3, _ => null }),
+                    mode.Battles.ToString(), "—", "—", Average(mode.Wins < 0 ? null : mode.Wins, mode.Battles, "0.##%"),
+                    Average(mode.Damage, mode.Battles, "0"), "—", "—")).ToArray();
+                report.Children.Add(ReportTable(divisions));
+            }
+            ReportText(report, R(recent.Partial ? "PersonalOnlinePartial" : "PersonalOnlineCoverage"), 12, "Muted");
+        }
 
         private void RenderPlayerRecent(StackPanel report, ReplayStatsClient.AccountTotals account, JObject? expected)
         {

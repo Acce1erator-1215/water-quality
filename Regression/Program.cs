@@ -18,6 +18,19 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--online-recent", string player])
+        {
+            var lookup = new ReplayStatsClient();
+            string id = lookup.LookupAccountId(Server.ASIA, player, CancellationToken.None).GetAwaiter().GetResult() ??
+                throw new InvalidOperationException("Public player not found.");
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var history = OnlineRecent.Load(id, today, CancellationToken.None).GetAwaiter().GetResult();
+            var report = OnlineRecent.Select(history, today, 20) ?? throw new InvalidOperationException("No online data returned.");
+            Check(report.Modes.Sum(mode => mode.Battles) > 0, "Online history contains recent Random Battles");
+            Console.WriteLine($"{player}: {report.From:yyyy.MM.dd} – {report.To:yyyy.MM.dd}, " +
+                string.Join(", ", report.Modes.Select(mode => $"{mode.Mode}: {mode.Battles}")));
+            return;
+        }
         string root = Path.Combine(Path.GetTempPath(), "water-quality-regression-" + Guid.NewGuid().ToString("N"));
         var daily = HistoryResults.Count(Enumerable.Repeat("win", 13)
             .Concat(Enumerable.Repeat("loss", 14)).Concat(["unknown", ""]));
@@ -39,6 +52,23 @@ internal static class Program
         Check(ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"ST_Test"}""")) == "training" &&
             ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"domination_localweather_3point"}""")) == "pvp",
             "Training replay aliases are excluded and normal weather variants still count");
+        var onlineDay = new DateOnly(2026, 1, 2);
+        var chartData = OnlineRecent.Parse("""
+            <svg class="trend-chart" aria-label="Battles &#183; per day">
+              <title>Played Wed 31 Dec (nightly update of 1 Jan) · Battles: 2</title>
+              <title>Played Wed 31 Dec (nightly update of 1 Jan) · Total battles: 55</title></svg>
+            <svg class="trend-chart" aria-label="Win rate &#183; per day">
+              <title>Played Wed 31 Dec (nightly update of 1 Jan) · Win rate: 50.0%</title></svg>
+            <svg class="trend-chart" aria-label="Average damage &#183; per day">
+              <title>Played Wed 31 Dec (nightly update of 1 Jan) · Avg damage: 40,123</title></svg>
+            """, onlineDay, false);
+        var recentOnline = OnlineRecent.Select([new("pvp_solo", chartData, [])], onlineDay, 7);
+        Check(recentOnline is { Partial: true } && recentOnline.From == new DateOnly(2025, 12, 31) &&
+            recentOnline.Modes.Single() is { Battles: 2, Wins: 1, Damage: 80246 },
+            "Online Recent parses interval values across New Year and labels partial coverage");
+        var week = new OnlineRecent.Bucket(new DateOnly(2025, 12, 28), new DateOnly(2026, 1, 3), 4, 50, 50000);
+        var longRecent = OnlineRecent.Select([new("pvp_solo", chartData, [week])], onlineDay.AddDays(2), 20);
+        Check(longRecent?.Modes.Single().Battles == 4, "Online Recent does not count a covered day again inside a weekly bucket");
         Check(new[] { "pvp", "ranked", "brawl", "event", "training", "" }
                 .All(mode => ReplayCatalog.RosterSecondaryServer(mode, Server.ASIA, Server.EU) == null) &&
             ReplayCatalog.RosterSecondaryServer("clan", Server.ASIA, Server.EU) == Server.EU &&

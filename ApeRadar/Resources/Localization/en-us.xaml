@@ -548,7 +548,9 @@
     <system:String x:Key="PersonalRemoveFavorite">Remove favorite</system:String>
     <system:String x:Key="PersonalEnterPlayer">Enter a player name and choose a server.</system:String>
     <system:String x:Key="PersonalStorageFailed">Could not read or save player data on this computer.</system:String>
-    <system:String x:Key="PersonalNoPlayerSnapshot">No change in Random Battles is available for this period yet. Look up this player again after they play, or open the online history.</system:String>
+    <system:String x:Key="PersonalNoPlayerSnapshot">No online Random Battles data or local comparison is available for this period.</system:String>
+    <system:String x:Key="PersonalOnlineCoverage">Battle Intel nightly history · Random Battles only. Unavailable metrics are shown as —.</system:String>
+    <system:String x:Key="PersonalOnlinePartial">Battle Intel nightly history · Partial coverage. Dates and totals reflect the available Random Battles data.</system:String>
     <system:String x:Key="PersonalSnapshotUnavailable">No complete breakdown for this period.</system:String>
     <system:String x:Key="PersonalSnapshotCoverage">Random Battles between the displayed saved lookup and the latest lookup.</system:String>
     <system:String x:Key="PersonalOnlineRecent">Online history · 7-day Solo</system:String>
