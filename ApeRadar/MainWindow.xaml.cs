@@ -511,7 +511,7 @@ namespace ApeRadar
             else if (lastOpenedBattle != null && File.Exists(lastOpenedBattle))
                 await ReadPlayersListAndGetDataFromServer(lastOpenedBattle);
             else
-                BtnOpen_Click(sender, e);
+                NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NoBattleToRefresh") as string);
         }
 
         private async void BtnOpen_Click(object sender, RoutedEventArgs e)

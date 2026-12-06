@@ -467,6 +467,7 @@
     <system:String x:Key="Layout">切换左右／上下排列</system:String>
     <system:String x:Key="SearchMatches">搜索日期、地图或舰名</system:String>
     <system:String x:Key="NoMatches">暂无对战记录</system:String>
+    <system:String x:Key="NoBattleToRefresh">当前没有可以刷新的对局。</system:String>
     <system:String x:Key="LocalBattle">本机对战</system:String>
     <system:String x:Key="LayoutShort">切换排列</system:String>
     <system:String x:Key="NoSearchResults">没有匹配的对局</system:String>

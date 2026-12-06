@@ -467,6 +467,7 @@
     <system:String x:Key="Layout">Switch team arrangement</system:String>
     <system:String x:Key="SearchMatches">Search date, map or ship</system:String>
     <system:String x:Key="NoMatches">No matches</system:String>
+    <system:String x:Key="NoBattleToRefresh">There is no battle to refresh.</system:String>
     <system:String x:Key="LocalBattle">Local match</system:String>
     <system:String x:Key="LayoutShort">Layout</system:String>
     <system:String x:Key="NoSearchResults">No matching battles</system:String>
