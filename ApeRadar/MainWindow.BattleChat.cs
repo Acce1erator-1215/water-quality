@@ -111,13 +111,16 @@ namespace ApeRadar
                         var line = new Paragraph { Margin = new Thickness(0, 0, 0, 5) };
                         var prefix = new Run($"{(int)time.TotalMinutes:00}:{time.Seconds:00}   ");
                         prefix.SetResourceReference(TextElement.ForegroundProperty, "Muted");
-                        var channelTag = new Run($"[{channel}]   ") { FontWeight = FontWeights.SemiBold };
-                        channelTag.SetResourceReference(TextElement.ForegroundProperty, message.Channel switch
+                        var channelTag = new Run($"[{channel}]") { FontWeight = FontWeights.SemiBold };
+                        string channelInk = message.Channel switch
                         {
                             ReplayChat.Channel.All => "BattleChatAllInk",
                             ReplayChat.Channel.Team => "BattleChatTeamInk",
                             _ => "BattleChatDivisionInk"
-                        });
+                        };
+                        channelTag.SetResourceReference(TextElement.ForegroundProperty, channelInk);
+                        if (message.Channel == ReplayChat.Channel.All)
+                            channelTag.SetResourceReference(TextElement.BackgroundProperty, "BattleChatAllTagBackground");
                         string sideInk = side switch
                         {
                             ReplayChat.Side.Self or ReplayChat.Side.Ally => "AnalysisAllyInk",
@@ -126,6 +129,7 @@ namespace ApeRadar
                         };
                         line.Inlines.Add(prefix);
                         line.Inlines.Add(channelTag);
+                        line.Inlines.Add(new Run("   "));
                         var sideTag = new Run($"[{sideLabel}] ") { FontWeight = FontWeights.SemiBold };
                         sideTag.SetResourceReference(TextElement.ForegroundProperty, sideInk);
                         line.Inlines.Add(sideTag);
@@ -134,7 +138,9 @@ namespace ApeRadar
                             var glyph = new System.Windows.Shapes.Path { Style = glyphStyle, DataContext = ship,
                                 Width = 18, Height = 10, Stretch = System.Windows.Media.Stretch.Uniform, Margin = new Thickness(1, 0, 5, 0),
                                 ToolTip = T(ClassLabelKey(ship.ShipType)) };
-                            glyph.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "ShipMark");
+                            string glyphInk = side == ReplayChat.Side.Enemy ? "BattleChatEnemyInk" :
+                                message.Channel == ReplayChat.Channel.All ? "ShipMark" : channelInk;
+                            glyph.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, glyphInk);
                             System.Windows.Automation.AutomationProperties.SetName(glyph, (string)glyph.ToolTip);
                             line.Inlines.Add(new InlineUIContainer(glyph) { BaselineAlignment = BaselineAlignment.Center });
                         }

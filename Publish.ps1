@@ -1,7 +1,7 @@
-﻿param(
+param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.4.5',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.4.6',
     [switch]$GitHubAssets
 )
 

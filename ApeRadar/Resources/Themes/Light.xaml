@@ -28,7 +28,8 @@
     <SolidColorBrush x:Key="AnalysisAllyInk" Color="#087251"/>
     <SolidColorBrush x:Key="AnalysisEnemyInk" Color="#A6441B"/>
     <SolidColorBrush x:Key="BattleChatEnemyInk" Color="#A6202E"/>
-    <SolidColorBrush x:Key="BattleChatAllInk" Color="#23558C"/>
-    <SolidColorBrush x:Key="BattleChatTeamInk" Color="#745000"/>
-    <SolidColorBrush x:Key="BattleChatDivisionInk" Color="#704087"/>
+    <SolidColorBrush x:Key="BattleChatAllInk" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BattleChatAllTagBackground" Color="#37434B"/>
+    <SolidColorBrush x:Key="BattleChatTeamInk" Color="#087251"/>
+    <SolidColorBrush x:Key="BattleChatDivisionInk" Color="#745000"/>
 </ResourceDictionary>
