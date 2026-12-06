@@ -78,7 +78,7 @@ namespace ApeRadar
         }
 
         private (TabItem Recent, TabItem Overall, Action<List<MatchEntry>> SetMatches)
-            CreatePersonalHistory(Window window, TabControl tabs, ComboBox accountChoice)
+            CreatePersonalHistory(Window window, TabControl tabs, ComboBox accountChoice, WrapPanel accountBar)
         {
             List<MatchEntry> matches = [];
             var recentPanel = new DockPanel();
@@ -88,6 +88,60 @@ namespace ApeRadar
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
             var overall = new TabItem { Header = R("PersonalOverall"), Content = overallPanel,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+
+            var playerBar = new WrapPanel { Visibility = Visibility.Collapsed };
+            accountBar.Children.Add(playerBar);
+            playerBar.Children.Add(new Label { Content = R("PersonalOtherPlayer"), VerticalAlignment = VerticalAlignment.Center });
+            var playerName = new TextBox { Width = 155, MaxLength = 32, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(playerName, R("PersonalOtherPlayer"));
+            playerBar.Children.Add(playerName);
+            var otherRealm = Choice(playerBar, "PersonalServer", 84, english: true);
+            otherRealm.ItemsSource = new[] { Server.ASIA, Server.EU, Server.NA };
+            otherRealm.SelectedItem = Server.ASIA;
+            Button PlayerButton(string label)
+            {
+                var button = new Button { Content = R(label), Margin = new Thickness(0, 0, 8, 0),
+                    VerticalAlignment = VerticalAlignment.Center };
+                playerBar.Children.Add(button);
+                return button;
+            }
+            var findPlayer = PlayerButton("PersonalFindPlayer");
+            var useLocal = PlayerButton("PersonalUseLocal");
+            var favorites = Choice(playerBar, "PersonalFavorites", 150, english: true);
+            favorites.DisplayMemberPath = nameof(PlayerReports.Favorite.Label);
+            var favoriteButton = PlayerButton("PersonalSaveFavorite");
+            favoriteButton.IsEnabled = false;
+            var playerNote = new TextBlock { Foreground = ReportMuted, VerticalAlignment = VerticalAlignment.Center };
+            playerBar.Children.Add(playerNote);
+            HistoryAccount? other = null;
+            ReplayStatsClient.AccountTotals? onlineTotals = null;
+            string onlineStatus = "PersonalQueryHint";
+            bool updatingFavorites = false;
+            HistoryAccount? ReportAccount() => other ?? accountChoice.SelectedItem as HistoryAccount;
+            bool IsStoreError(Exception ex) => ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or
+                UnauthorizedAccessException or Newtonsoft.Json.JsonException;
+            void ReadFavorites()
+            {
+                updatingFavorites = true;
+                try { favorites.ItemsSource = PlayerReports.Favorites(); }
+                catch (Exception ex) when (IsStoreError(ex))
+                {
+                    LogUtils.WriteError("Read favorite players", ex);
+                    playerNote.Text = R("PersonalStorageFailed");
+                }
+                finally { updatingFavorites = false; }
+            }
+            void UpdateFavorite()
+            {
+                bool saved = other?.Name != null && favorites.ItemsSource is PlayerReports.Favorite[] list &&
+                    list.Any(p => p.Region == other.Region && string.Equals(p.Name, other.Name, StringComparison.OrdinalIgnoreCase));
+                favoriteButton.Content = R(saved ? "PersonalRemoveFavorite" : "PersonalSaveFavorite");
+                favoriteButton.Tag = saved;
+                favoriteButton.IsEnabled = saved || other != null && onlineTotals != null;
+                useLocal.IsEnabled = other != null;
+            }
+            ReadFavorites();
+            UpdateFavorite();
 
             var recentBar = Toolbar(recentPanel);
             recentBar.Margin = new Thickness(13, 12, 13, 6);
@@ -99,6 +153,9 @@ namespace ApeRadar
             periods.SelectedIndex = 6;
             var dateRange = new TextBlock { Foreground = ReportMuted, VerticalAlignment = VerticalAlignment.Center };
             recentBar.Children.Add(dateRange);
+            var webRecent = new Button { Content = R("PersonalOnlineRecent"), Margin = new Thickness(10, 0, 0, 0),
+                Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+            recentBar.Children.Add(webRecent);
             var recentReport = Report(recentPanel, minimumHeightScale: .82);
             JObject? expected = null;
             bool expectedLoaded = false;
@@ -117,6 +174,36 @@ namespace ApeRadar
                 if (tabs.SelectedItem != recent) return;
                 recentReport.Children.Clear();
                 dateRange.Text = "";
+                webRecent.Visibility = other != null && onlineTotals is { Hidden: false } ? Visibility.Visible : Visibility.Collapsed;
+                if (other is { Name: string otherName } && periods.SelectedItem is ComboBoxItem { Tag: int otherDays })
+                {
+                    if (onlineTotals is not { Hidden: false } current)
+                    {
+                        ReportText(recentReport, R(onlineStatus), 16);
+                        return;
+                    }
+                    var avatar = recentClans.GetValueOrDefault(other).Avatar;
+                    ReportIdentity(recentReport, otherName, other.Region, current.Clan, current.ClanColor, null, avatar, compact: true);
+                    ReportText(recentReport, otherDays == 0 ? R("PersonalAllRecordedTitle") :
+                        string.Format(R("PersonalRecentTitle"), otherDays), 34);
+                    try
+                    {
+                        var report = PlayerReports.Compare(other.Region, current, DateOnly.FromDateTime(DateTime.Today), otherDays);
+                        if (report == null) ReportText(recentReport, R("PersonalNoPlayerSnapshot"), 15);
+                        else
+                        {
+                            dateRange.Text = $"{report.From.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – " +
+                                report.To.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
+                            RenderPlayerRecent(recentReport, report.Totals, expected);
+                        }
+                    }
+                    catch (Exception ex) when (IsStoreError(ex))
+                    {
+                        LogUtils.WriteError("Read recent player snapshots", ex);
+                        ReportText(recentReport, R("PersonalStorageFailed"), 15);
+                    }
+                    return;
+                }
                 if (accountChoice.SelectedItem is not HistoryAccount { Name: string name } account ||
                     periods.SelectedItem is not ComboBoxItem { Tag: int days })
                 {
@@ -226,11 +313,6 @@ namespace ApeRadar
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 finally { if (clanRequest == request) clanRequest = null; }
             }
-            accountChoice.SelectionChanged += (_, _) =>
-            {
-                RenderRecent();
-                if (tabs.SelectedItem == recent) LoadRecentClan();
-            };
             periods.SelectionChanged += (_, _) => RenderRecent();
 
             var overallBar = Toolbar(overallPanel);
@@ -254,8 +336,8 @@ namespace ApeRadar
                 attempted = false;
                 profileId = null;
                 link.IsEnabled = false;
-                query.IsEnabled = accountChoice.SelectedItem is HistoryAccount { Name: not null } && realms.SelectedItem is Server;
-                Status(accountChoice.SelectedItem is not HistoryAccount { Name: not null } ? "PersonalNoAccount" :
+                query.IsEnabled = ReportAccount() is { Name: not null } && realms.SelectedItem is Server;
+                Status(ReportAccount() is not { Name: not null } ? "PersonalNoAccount" :
                     realms.SelectedItem == null ? "PersonalSelectServer" : "PersonalQueryHint");
             }
             void Status(string key)
@@ -265,7 +347,7 @@ namespace ApeRadar
             }
             async void QueryOverall()
             {
-                if (!query.IsEnabled || accountChoice.SelectedItem is not HistoryAccount { Name: string name } ||
+                if (!query.IsEnabled || ReportAccount() is not { Name: string name } ||
                     realms.SelectedItem is not Server server)
                     return;
 
@@ -274,6 +356,10 @@ namespace ApeRadar
                 pending = request;
                 attempted = true;
                 query.IsEnabled = false;
+                onlineTotals = null;
+                UpdateFavorite();
+                onlineStatus = "PersonalLoading";
+                RenderRecent();
                 Status("PersonalLoading");
                 try
                 {
@@ -281,8 +367,21 @@ namespace ApeRadar
                     var account = await replayLookupClient.QueryAccountTotals(server, name, request.Token);
                     if (request.IsCancellationRequested || !window.IsLoaded) return;
                     profileId = account?.Id;
+                    onlineTotals = account;
+                    onlineStatus = account?.Hidden == true ? "PersonalHidden" : "PersonalNotFound";
+                    UpdateFavorite();
                     link.IsEnabled = profileId != null;
-                    if (account == null || account.Hidden) { Status(account == null ? "PersonalNotFound" : "PersonalHidden"); return; }
+                    if (account == null || account.Hidden) { Status(onlineStatus); RenderRecent(); return; }
+                    if (other != null)
+                    {
+                        try { PlayerReports.Capture(server, account, DateOnly.FromDateTime(DateTime.Today)); }
+                        catch (Exception ex) when (IsStoreError(ex))
+                        {
+                            LogUtils.WriteError("Save recent player snapshot", ex);
+                            playerNote.Text = R("PersonalStorageFailed");
+                        }
+                        RenderRecent();
+                    }
                     RenderOverall(overallReport, name, server, account, expected, null);
                     var avatarTask = PlayerEmblem.Get(account.Emblem);
                     var reference = await expectedTask.WaitAsync(request.Token);
@@ -291,6 +390,11 @@ namespace ApeRadar
                     {
                         expected = reference ?? expected;
                         expectedLoaded = expected != null;
+                        if (other != null)
+                        {
+                            recentClans[other] = (account.Clan, account.ClanColor, avatar);
+                            RenderRecent();
+                        }
                         RenderOverall(overallReport, name, server, account, expected, avatar);
                     }
                 }
@@ -299,29 +403,93 @@ namespace ApeRadar
                     Newtonsoft.Json.JsonException or ArgumentException or InvalidCastException or OverflowException)
                 {
                     LogUtils.WriteError("Personal battle statistics", ex);
-                    if (!request.IsCancellationRequested) Status("PersonalQueryFailed");
+                    if (!request.IsCancellationRequested)
+                    {
+                        onlineStatus = "PersonalQueryFailed";
+                        Status(onlineStatus);
+                        RenderRecent();
+                    }
                 }
                 finally
                 {
                     if (pending == request)
                     {
                         pending = null;
-                        query.IsEnabled = accountChoice.SelectedItem is HistoryAccount { Name: not null } && realms.SelectedItem is Server;
+                        query.IsEnabled = ReportAccount() is { Name: not null } && realms.SelectedItem is Server;
                     }
                 }
             }
-            accountChoice.SelectionChanged += (_, _) =>
+            void SwitchAccount()
             {
                 choosingServer = true;
-                if (accountChoice.SelectedItem is HistoryAccount { Name: not null } account)
+                if (ReportAccount() is { Name: not null } account)
                 {
                     var server = AccountRealm(account);
                     realms.SelectedItem = WoWsNumbers.IsSupported(server) ? server : null;
                 }
                 else realms.SelectedIndex = -1;
+                realms.IsEnabled = other == null;
                 choosingServer = false;
+                onlineTotals = null;
+                onlineStatus = "PersonalQueryHint";
+                UpdateFavorite();
                 ResetOverall();
-                if (tabs.SelectedItem == overall) QueryOverall();
+                RenderRecent();
+                if (tabs.SelectedItem == overall || tabs.SelectedItem == recent && other != null) QueryOverall();
+                if (tabs.SelectedItem == recent && other == null) LoadRecentClan();
+            }
+            accountChoice.SelectionChanged += (_, _) =>
+            {
+                if (other == null) SwitchAccount();
+            };
+            void SearchPlayer()
+            {
+                string name = playerName.Text.Trim();
+                if (!WoWsNumbers.IsPlayer(name) || otherRealm.SelectedItem is not Server server)
+                {
+                    playerNote.Text = R("PersonalEnterPlayer");
+                    return;
+                }
+                playerNote.Text = "";
+                favorites.SelectedIndex = -1;
+                other = new HistoryAccount(name, server, $"{name} · {server}");
+                SwitchAccount();
+            }
+            findPlayer.Click += (_, _) => SearchPlayer();
+            playerName.KeyDown += (_, args) =>
+            {
+                if (args.Key != System.Windows.Input.Key.Enter) return;
+                args.Handled = true;
+                SearchPlayer();
+            };
+            useLocal.Click += (_, _) =>
+            {
+                other = null;
+                playerNote.Text = "";
+                SwitchAccount();
+            };
+            favorites.SelectionChanged += (_, _) =>
+            {
+                if (updatingFavorites || favorites.SelectedItem is not PlayerReports.Favorite saved) return;
+                playerName.Text = saved.Name;
+                otherRealm.SelectedItem = saved.Region;
+                SearchPlayer();
+            };
+            favoriteButton.Click += (_, _) =>
+            {
+                if (other is not { Name: string name }) return;
+                try
+                {
+                    PlayerReports.SetFavorite(new PlayerReports.Favorite(name, other.Region), favoriteButton.Tag is not true);
+                    playerNote.Text = "";
+                    ReadFavorites();
+                    UpdateFavorite();
+                }
+                catch (Exception ex) when (IsStoreError(ex))
+                {
+                    LogUtils.WriteError("Save favorite player", ex);
+                    playerNote.Text = R("PersonalStorageFailed");
+                }
             };
             realms.SelectionChanged += (_, _) =>
             {
@@ -332,16 +500,34 @@ namespace ApeRadar
             tabs.SelectionChanged += (_, args) =>
             {
                 if (args.Source != tabs) return;
+                playerBar.Visibility = tabs.SelectedItem == recent || tabs.SelectedItem == overall ? Visibility.Visible : Visibility.Collapsed;
                 if (tabs.SelectedItem == recent || tabs.SelectedItem == overall) tabs.Background = ReportCanvas;
                 else tabs.SetResourceReference(Control.BackgroundProperty, "Panel");
                 if (tabs.SelectedItem == overall && !attempted) QueryOverall();
-                if (tabs.SelectedItem == recent) { RenderRecent(); LoadRating(); LoadRecentClan(); }
+                if (tabs.SelectedItem == recent)
+                {
+                    RenderRecent();
+                    LoadRating();
+                    if (other == null) LoadRecentClan();
+                    else if (!attempted) QueryOverall();
+                }
             };
             query.Click += (_, _) => QueryOverall();
             link.Click += async (_, _) =>
             {
-                if (profileId != null && accountChoice.SelectedItem is HistoryAccount { Name: string name } && realms.SelectedItem is Server server)
+                if (profileId != null && ReportAccount() is { Name: string name } && realms.SelectedItem is Server server)
                     await OpenWoWsNumbers(window, name, profileId, server);
+            };
+            webRecent.Click += (_, _) =>
+            {
+                if (WoWsNumbers.AccountId(onlineTotals?.Id) is not string id) return;
+                try
+                {
+                    using var browser = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        $"https://api.battleintel.net/GlobalReports/Player/{id}?mode=pvp_solo&period=day") { UseShellExecute = true });
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                { playerNote.Text = R("PersonalQueryFailed"); }
             };
             window.Closed += (_, _) => { pending?.Cancel(); clanRequest?.Cancel(); };
 
@@ -372,6 +558,49 @@ namespace ApeRadar
             1 => "LabelWeightedWinratePieChartSolo", 2 => "LabelWeightedWinratePieChartDiv2",
             3 => "LabelWeightedWinratePieChartDiv3", _ => "PersonalDivisionUnknown"
         });
+
+        private void RenderPlayerRecent(StackPanel report, ReplayStatsClient.AccountTotals account, JObject? expected)
+        {
+            var total = account.Modes.First(mode => mode.Mode == "pvp");
+            var ships = account.Ships.Where(ship => ship.Stats.Mode == "pvp").ToArray();
+            PersonalRating.Rating? Rating(IEnumerable<ReplayStatsClient.ShipMode> rows, long battles) =>
+                PersonalRating.Calculate(rows.Select(ship => new PersonalRating.ShipResult(ship.ShipId, ship.Stats.Battles,
+                    ship.Stats.Wins, ship.Stats.Damage, ship.Stats.Frags)), expected, battles);
+            RatingStrip(report, Rating(ships, total.Battles));
+            ReportMetrics(report, total.Battles.ToString(), Average(total.Wins, total.Battles, "0.##%"),
+                Average(total.Damage, total.Battles, "0"), Average(total.Frags, total.Battles, "0.##"),
+                Average(total.Planes, total.Battles, "0.##"));
+            ReportSection(report, R("PersonalByDivision"), compact: true);
+            var divisions = ModeTable();
+            var divisionRows = account.Modes.Where(mode => mode.Mode != "pvp" && mode.Battles > 0).Select(mode =>
+                new PersonalMode(DivisionLabel(mode.Mode switch { "pvp_solo" => 1, "pvp_div2" => 2, "pvp_div3" => 3, _ => null }),
+                    mode.Battles.ToString(), Average(mode.Xp, mode.Battles, "0"),
+                    Rating(account.Ships.Where(ship => ship.Stats.Mode == mode.Mode), mode.Battles)?.Label ?? "—",
+                    Average(mode.Wins, mode.Battles, "0.##%"), Average(mode.Damage, mode.Battles, "0"),
+                    Average(mode.Frags, mode.Battles, "0.##"), Average(mode.Planes, mode.Battles, "0.##"))).ToArray();
+            divisions.ItemsSource = divisionRows;
+            if (divisionRows.Length > 0) report.Children.Add(ReportTable(divisions));
+            else ReportText(report, R("PersonalSnapshotUnavailable"), 13);
+            ReportSection(report, R("PersonalByShip"), compact: true);
+            if (ships.Length == 0) ReportText(report, R("PersonalSnapshotUnavailable"), 13);
+            else
+            {
+                var table = StatsTable(("PersonalTier", nameof(RecentShip.Tier), .65), ("ColShip", nameof(RecentShip.Ship), 2.1),
+                    ("ColBattles", nameof(RecentShip.Battles), 1), ("PersonalBaseXp", nameof(RecentShip.Xp), 1),
+                    ("PersonalRating", nameof(RecentShip.Rating), 1), ("ColWR", nameof(RecentShip.WinRate), 1),
+                    ("ColDmg", nameof(RecentShip.Damage), 1), ("PersonalFrags", nameof(RecentShip.Frags), 1),
+                    ("PersonalPlanes", nameof(RecentShip.Planes), 1));
+                table.ItemsSource = ships.OrderByDescending(ship => ship.Stats.Battles).Select(ship =>
+                    new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ship.ShipId)),
+                        ShipInfoUtils.GetShipNameByID(ship.ShipId, Models.Language.EN_US), (int)ship.Stats.Battles,
+                        Average(ship.Stats.Xp, ship.Stats.Battles, "0"), Rating([ship], ship.Stats.Battles)?.Label ?? "—",
+                        Average(ship.Stats.Wins, ship.Stats.Battles, "0.##%"), Average(ship.Stats.Damage, ship.Stats.Battles, "0"),
+                        Average(ship.Stats.Frags, ship.Stats.Battles, "0.##"), Average(ship.Stats.Planes, ship.Stats.Battles, "0.##"))).ToArray();
+                table.RowHeight = table.ColumnHeaderHeight = 34;
+                report.Children.Add(ReportTable(table));
+            }
+            ReportText(report, R("PersonalSnapshotCoverage"), 12, "Muted");
+        }
 
         private void RenderOverall(StackPanel report, string name, Server server, ReplayStatsClient.AccountTotals account,
             JObject? expected, ImageSource? avatar)

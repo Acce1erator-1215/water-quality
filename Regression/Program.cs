@@ -143,6 +143,29 @@ internal static class Program
         var anotherRealm = oldReport with { Key = oldReport.Key with { Region = "EU" }, Report = oldReport.Report with { Outcome = "loss" } };
         HistoryStore.SaveReports(reportDb, [anotherRealm]);
         Check(HistoryStore.ReadReports(reportDb).Count == 2, "Account regions retain separate saved battle reports");
+        string playersDb = Path.Combine(root, "players.db");
+        var favorite = new PlayerReports.Favorite("Example_Player", Server.ASIA);
+        PlayerReports.SetFavorite(favorite, true, playersDb);
+        PlayerReports.SetFavorite(favorite with { Name = "example_player" }, true, playersDb);
+        PlayerReports.SetFavorite(favorite with { Region = Server.EU }, true, playersDb);
+        Check(PlayerReports.Favorites(playersDb).Length == 2, "Favorites persist and deduplicate by name and realm");
+        PlayerReports.SetFavorite(favorite, false, playersDb);
+        Check(PlayerReports.Favorites(playersDb).Single().Region == Server.EU, "Removing a favorite preserves the other realm");
+        var start = new DateOnly(2026, 12, 1);
+        var before = new ReplayStatsClient.AccountMode("pvp", 4, 2, 100, 4, 40, null);
+        var after = before with { Battles = 6, Wins = 3, Damage = 240, Xp = 90 };
+        var savedPlayer = new ReplayStatsClient.AccountTotals("123", false, [before], [new("321", before)], null, null, null);
+        var currentPlayer = savedPlayer with { Modes = [after], Ships = [new("321", after)] };
+        PlayerReports.Capture(Server.ASIA, savedPlayer, start, playersDb);
+        PlayerReports.Capture(Server.ASIA, currentPlayer, start, playersDb);
+        PlayerReports.Capture(Server.ASIA, currentPlayer, start.AddDays(1), playersDb);
+        var recentPlayer = PlayerReports.Compare(Server.ASIA, currentPlayer, start.AddDays(1), 7, playersDb);
+        Check(recentPlayer?.Totals.Modes.Single() is { Battles: 2, Wins: 1, Damage: 140, Xp: 50, Planes: null } &&
+            recentPlayer.Totals.Ships.Single().Stats.Battles == 2,
+            "Recent computes differences from the first saved lookup and preserves missing metrics");
+        Check(PlayerReports.Compare(Server.EU, currentPlayer, start.AddDays(1), 7, playersDb) == null &&
+            PlayerReports.Compare(Server.ASIA, currentPlayer, start.AddDays(1), 1, playersDb) == null,
+            "Recent does not borrow a baseline from a different realm or date range");
         var newRows = new[] { new[] { HistoryRow.FromPlayer(a).Cells() }, Array.Empty<string[]>() };
         Check(HistoryStore.Decode(HistoryStore.Encode(newRows))[0][0][16] == "202", "Versioned history retains achievements");
         Check(HistoryStore.Decode("""[[["P","Ship","100","50","100","10","50","90","0"]],[]]""")[0][0][8] == "0",

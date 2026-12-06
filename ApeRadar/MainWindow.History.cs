@@ -776,7 +776,7 @@ namespace ApeRadar
             var encounterEntries = new List<MatchEntry>();
             var encountersTab = CreateEncounterHistory(win, tabs, accountChoice, () => encounterEntries);
             tabs.Items.Add(encountersTab);
-            var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice);
+            var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice, accountBar);
             tabs.Items.Add(recentTab);
             tabs.Items.Add(overallTab);
             tabs.SelectionChanged += (_, args) =>
