@@ -19,14 +19,14 @@ namespace ApeRadar.Utils
         internal sealed record Mode(string Name, Bucket[] Daily, Bucket[] Weekly,
             ShipRow[]? DailyShips = null, ShipRow[]? WeeklyShips = null, ShipTrend[]? Trends = null);
         internal sealed record Summary(DateOnly From, DateOnly To, ReplayStatsClient.AccountMode[] Modes,
-            bool Partial, ReplayStatsClient.ShipMode[] Ships);
+            bool Partial, ReplayStatsClient.ShipMode[] Ships, int CompleteDays);
         private static readonly string[] Modes = ["pvp_solo", "pvp_div2", "pvp_div3"];
         private static readonly HttpClient Client = new(new HttpClientHandler { MaxConnectionsPerServer = 6 })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_000_000 };
 
         static OnlineRecent() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("WaterQuality/" + ApplicationUpdate.Current);
 
-        internal static async Task<Mode[]> Load(string id, DateOnly today, CancellationToken token)
+        internal static async Task<Mode[]> Load(string id, DateOnly today, CancellationToken token, bool includeShips = true)
         {
             if (WoWsNumbers.AccountId(id) != id) return [];
 
@@ -39,16 +39,27 @@ namespace ApeRadar.Utils
                 var weekly = Parse(pages[1], today, true);
                 var dailyShips = ParseShips(pages[0]);
                 var weeklyShips = ParseShips(pages[1]);
-                var candidates = dailyShips.Concat(weeklyShips).DistinctBy(ship => ship.Id).Take(6);
-                var trends = await Task.WhenAll(candidates.Select(async ship =>
-                {
-                    var page = await ReadPage($"{root}/Ship/{ship.Id}?mode={mode}", token).ConfigureAwait(false);
-                    return new ShipTrend(ship.Id, Parse(page, today, false), Parse(page, today, true));
-                })).ConfigureAwait(false);
-                return new Mode(mode, daily, weekly, dailyShips, weeklyShips, trends);
+                return new Mode(mode, daily, weekly, dailyShips, weeklyShips);
             }
 
-            return await Task.WhenAll(Modes.Select(ReadMode)).ConfigureAwait(false);
+            var history = await Task.WhenAll(Modes.Select(ReadMode)).ConfigureAwait(false);
+            return includeShips ? await LoadShips(id, history, today, token).ConfigureAwait(false) : history;
+        }
+
+        internal static async Task<Mode[]> LoadShips(string id, Mode[] history, DateOnly today, CancellationToken token)
+        {
+            if (WoWsNumbers.AccountId(id) != id) return history;
+            return await Task.WhenAll(history.Select(async mode =>
+            {
+                var candidates = (mode.DailyShips ?? []).Concat(mode.WeeklyShips ?? []).DistinctBy(ship => ship.Id).Take(6);
+                var trends = await Task.WhenAll(candidates.Select(async ship =>
+                {
+                    var page = await ReadPage($"https://api.battleintel.net/GlobalReports/Player/{id}/Ship/{ship.Id}?mode={mode.Name}", token)
+                        .ConfigureAwait(false);
+                    return new ShipTrend(ship.Id, Parse(page, today, false), Parse(page, today, true));
+                })).ConfigureAwait(false);
+                return mode with { Trends = trends };
+            })).ConfigureAwait(false);
         }
 
         private static async Task<string> ReadPage(string url, CancellationToken token)
@@ -169,8 +180,9 @@ namespace ApeRadar.Utils
                 var matched = new List<ReplayStatsClient.ShipMode>();
                 foreach (var trend in mode.Trends ?? [])
                 {
-                    var shipBuckets = trend.Daily.Concat(trend.Weekly).Where(bucket =>
-                        selected.Any(interval => interval.From == bucket.From && interval.To == bucket.To)).ToArray();
+                    var shipBuckets = selected.Select(interval =>
+                        (weekly.Contains(interval) ? trend.Weekly : trend.Daily).FirstOrDefault(bucket =>
+                            interval.From == bucket.From && interval.To == bucket.To)).OfType<Bucket>().ToArray();
                     var stats = Aggregate(mode.Name, shipBuckets);
                     if (stats.Battles <= 0) continue;
                     // A period-wide frags average is usable only when all its battles are in the selected buckets.
@@ -191,8 +203,23 @@ namespace ApeRadar.Utils
             if (used.Count == 0) return null;
             var from = used.Min(bucket => bucket.From);
             var to = used.Max(bucket => bucket.To);
+            int completeDays = coverage.Count == Modes.Length ? coverage[0].Count(day => coverage.All(dates => dates.Contains(day))) : 0;
             return new Summary(from, to, counts.ToArray(), coverage.Count != Modes.Length ||
-                coverage.Any(dates => dates.Count != today.DayNumber - (days == 0 ? from : start).DayNumber + 1), ships.ToArray());
+                completeDays != today.DayNumber - (days == 0 ? from : start).DayNumber + 1, ships.ToArray(), completeDays);
+        }
+
+        internal static bool PreferOnline(PlayerReports.Recent? snapshots, Summary? online)
+        {
+            if (online == null) return false;
+            if (snapshots == null) return true;
+            long snapshotBattles = snapshots.Totals.Modes.First(row => row.Mode == "pvp").Battles;
+            long onlineBattles = online.Modes.Sum(row => row.Battles);
+            if (onlineBattles == 0 && snapshotBattles > 0) return false;
+            if (!snapshots.PartialWindow) return false;
+            if (onlineBattles > 0 && snapshotBattles == 0) return true;
+            var localDays = snapshots.To - snapshots.From;
+            return TimeSpan.FromDays(online.CompleteDays) > localDays ||
+                onlineBattles > snapshotBattles && online.From < DateOnly.FromDateTime(snapshots.From.LocalDateTime);
         }
 
         private static ReplayStatsClient.AccountMode Aggregate(string mode, Bucket[] buckets)

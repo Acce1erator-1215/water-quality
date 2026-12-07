@@ -566,9 +566,11 @@
     <system:String x:Key="PersonalRemoveFavorite">Remove favorite</system:String>
     <system:String x:Key="PersonalEnterPlayer">Enter a player name and choose a server.</system:String>
     <system:String x:Key="PersonalStorageFailed">Could not read or save player data on this computer.</system:String>
-    <system:String x:Key="PersonalNoPlayerSnapshot">No Vortex comparison for this period yet. Import an ISAC snapshot, or add this player to Favorites to collect snapshots while the app is open.</system:String>
+    <system:String x:Key="PersonalNoPlayerSnapshot">No recent data was found for the selected period. Import an ISAC snapshot, or add this player to Favorites to collect Vortex history while the app is open.</system:String>
+    <system:String x:Key="PersonalLoadingOnlineHistory">Checking online history for earlier battles…</system:String>
     <system:String x:Key="PersonalOnlineCoverage">Battle Intel nightly history · Random Battles only. Unavailable metrics are shown as —.</system:String>
     <system:String x:Key="PersonalOnlinePartial">Battle Intel nightly history · Partial coverage. Dates and totals reflect the available Random Battles data.</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">Battle Intel nightly history · Partial coverage. All three Random Battle divisions are covered on {0}/{1} requested calendar days.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">Available dates: {0}</system:String>
     <system:String x:Key="PersonalOnlineShipCoverage">Ship details cover {0}/{1} battles.</system:String>
     <system:String x:Key="PersonalOnlineMissingFields">Online history has no base XP or aircraft totals. PR and frags show their battle coverage when incomplete.</system:String>
@@ -583,7 +585,8 @@
     <system:String x:Key="PersonalSnapshotIncompatible">The selected snapshot cannot be compared with the latest counters. Select another snapshot or a recent period.</system:String>
     <system:String x:Key="PersonalLifetimeBattles">Lifetime battles</system:String>
     <system:String x:Key="PersonalSnapshotDivisionCoverage">Division details cover {0}/{1} battles.</system:String>
-    <system:String x:Key="PersonalOnlineRecent">Try Battle Intel instead</system:String>
+    <system:String x:Key="PersonalOnlineRecent">Show online history</system:String>
+    <system:String x:Key="PersonalShowSnapshots">Show Vortex snapshots</system:String>
     <system:String x:Key="PersonalImportIsac">Import ISAC snapshot</system:String>
     <system:String x:Key="PersonalImportCount">Imported {0} new snapshots.</system:String>
     <system:String x:Key="PersonalImportFailed">Import failed. Select the original &lt;account ID&gt;.json file from the player’s ISAC server folder (asia, eu or na).</system:String>

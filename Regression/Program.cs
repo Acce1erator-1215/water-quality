@@ -28,7 +28,8 @@ internal static class Program
             var report = OnlineRecent.Select(history, today, range) ?? throw new InvalidOperationException("No online data returned.");
             Check(report.Modes.Sum(mode => mode.Battles) > 0, "Online history contains recent Random Battles");
             Console.WriteLine($"{player}: {report.From:yyyy.MM.dd} – {report.To:yyyy.MM.dd}, " +
-                string.Join(", ", report.Modes.Select(mode => $"{mode.Mode}: {mode.Battles}")));
+                string.Join(", ", report.Modes.Select(mode => $"{mode.Mode}: {mode.Battles}")) +
+                $"; {report.CompleteDays}/{range} complete calendar days");
             Console.WriteLine(string.Join(", ", report.Ships.Select(ship =>
                 $"{ship.ShipId} {ship.Stats.Mode}: {ship.Stats.Battles} battles, {ship.Stats.Frags?.ToString() ?? "—"} frags")));
             return;
@@ -90,6 +91,10 @@ internal static class Program
         var broader = scoped with { DailyShips = [new("123", 3, 4)], Trends = [new("123", [earlier, .. chartData], [])] };
         Check(OnlineRecent.Select([broader], onlineDay, 7)?.Ships.Single().Stats is { Battles: 2, Frags: null },
             "Recent keeps the ship and suppresses frags belonging to a broader period");
+        var shortWeek = new OnlineRecent.Mode("pvp_solo", chartData, chartData, shipTable, shipTable,
+            [new("123", chartData, chartData)]);
+        Check(OnlineRecent.Select([shortWeek], onlineDay, 27)?.Ships.Single().Stats.Battles == 2,
+            "A one-day weekly bucket and its daily counterpart cannot count the same ship twice");
         Check(new[] { "pvp", "ranked", "brawl", "event", "training", "" }
                 .All(mode => ReplayCatalog.RosterSecondaryServer(mode, Server.ASIA, Server.EU) == null) &&
             ReplayCatalog.RosterSecondaryServer("clan", Server.ASIA, Server.EU) == Server.EU &&
@@ -275,6 +280,9 @@ internal static class Program
         var partial = PlayerReports.Compare(Server.ASIA, currentPlayer, secondLookup.AddHours(23.5), 1, sameDayDb);
         Check(partial is { PartialWindow: true } && partial.From == secondLookup &&
             partial.Totals.Modes.Single().Battles == 0, "A later baseline marks the uncovered beginning of the period");
+        Check(OnlineRecent.PreferOnline(partial, recentOnline) && !OnlineRecent.PreferOnline(zero, recentOnline) &&
+            !OnlineRecent.PreferOnline(partial, null),
+            "A recent online history supersedes a partial zero, while a complete zero remains authoritative");
         var resetDb = Path.Combine(root, "counter-reset.db");
         PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before with { Battles = 20 }] }, firstLookup, resetDb);
         PlayerReports.Capture(Server.ASIA, savedPlayer, secondLookup, resetDb);

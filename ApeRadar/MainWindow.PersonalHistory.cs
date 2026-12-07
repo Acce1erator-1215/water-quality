@@ -164,6 +164,9 @@ namespace ApeRadar
             string onlineStatus = "PersonalQueryHint";
             OnlineRecent.Mode[]? onlineHistory = null;
             CancellationTokenSource? historyRequest = null;
+            bool? onlineOverride = null;
+            bool showingOnline = false;
+            bool canSwitchSource = false;
             bool updatingFavorites = false;
             HistoryAccount? ReportAccount() => other ?? accountChoice.SelectedItem as HistoryAccount;
             bool IsStoreError(Exception ex) => ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or
@@ -234,6 +237,7 @@ namespace ApeRadar
                 importIsac.Visibility = browseSnapshots.Visibility =
                     other != null && onlineTotals is { Hidden: false } ? Visibility.Visible : Visibility.Collapsed;
                 webRecent.Visibility = selectedSnapshot == null ? browseSnapshots.Visibility : Visibility.Collapsed;
+                showingOnline = canSwitchSource = false;
                 if (other is { Name: string otherName } && periods.SelectedItem is ComboBoxItem { Tag: int otherDays })
                 {
                     if (onlineTotals is not { Hidden: false } current)
@@ -245,32 +249,41 @@ namespace ApeRadar
                     ReportIdentity(recentReport, otherName, other.Region, current.Clan, current.ClanColor, null, avatar, compact: true);
                     ReportText(recentReport, otherDays < 0 ? R("PersonalSnapshotComparison") : otherDays == 0 ? R("PersonalAllRecordedTitle") :
                         string.Format(R("PersonalRecentTitle"), otherDays), 34);
+                    PlayerReports.Recent? report = null;
                     try
                     {
-                        var report = selectedSnapshot == null ? PlayerReports.Compare(other.Region, current, onlineObservedAt, otherDays) :
+                        report = selectedSnapshot == null ? PlayerReports.Compare(other.Region, current, onlineObservedAt, otherDays) :
                             PlayerReports.CompareFrom(other.Region, current, onlineObservedAt, selectedSnapshot);
-                        var remote = onlineHistory == null || selectedSnapshot != null ? null :
-                            OnlineRecent.Select(onlineHistory, DateOnly.FromDateTime(onlineObservedAt.LocalDateTime), otherDays);
-                        if (report != null)
-                        {
-                            string fromFormat = report.HasTime ? HistoryResults.TimestampFormat : HistoryResults.DateFormat;
-                            dateRange.Text = $"{report.From.ToString(fromFormat, CultureInfo.InvariantCulture)} – " +
-                                report.To.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture);
-                            RenderPlayerRecent(recentReport, report, expected);
-                        }
-                        else if (remote != null)
-                        {
-                            dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
-                            RenderOnlineRecent(recentReport, remote, expected);
-                        }
-                        else ReportText(recentReport, R(selectedSnapshot != null ? "PersonalSnapshotIncompatible" :
-                            historyRequest != null ? "PersonalLoading" : "PersonalNoPlayerSnapshot"), 15);
                     }
                     catch (Exception ex) when (IsStoreError(ex))
                     {
                         LogUtils.WriteError("Read recent player snapshots", ex);
-                        ReportText(recentReport, R("PersonalStorageFailed"), 15);
+                        playerNote.Text = R("PersonalStorageFailed");
                     }
+                    if (selectedSnapshot == null && (report is null or { PartialWindow: true }) && onlineOverride != false)
+                        LoadOnlineRecent();
+
+                    var remote = onlineHistory == null || selectedSnapshot != null ? null :
+                        OnlineRecent.Select(onlineHistory, DateOnly.FromDateTime(onlineObservedAt.LocalDateTime), otherDays);
+                    canSwitchSource = report != null && remote != null;
+                    showingOnline = remote != null && (report == null || (onlineOverride ?? OnlineRecent.PreferOnline(report, remote)));
+                    webRecent.Content = canSwitchSource && showingOnline ? R("PersonalShowSnapshots") : R("PersonalOnlineRecent");
+                    webRecent.IsEnabled = historyRequest == null || canSwitchSource;
+                    if (showingOnline && remote != null)
+                    {
+                        dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
+                        RenderOnlineRecent(recentReport, remote, expected, otherDays);
+                    }
+                    else if (report != null && !(historyRequest != null && remote == null && report.PartialWindow &&
+                        onlineOverride != false && report.Totals.Modes.First(mode => mode.Mode == "pvp").Battles == 0))
+                    {
+                        string fromFormat = report.HasTime ? HistoryResults.TimestampFormat : HistoryResults.DateFormat;
+                        dateRange.Text = $"{report.From.ToString(fromFormat, CultureInfo.InvariantCulture)} – " +
+                            report.To.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture);
+                        RenderPlayerRecent(recentReport, report, expected);
+                    }
+                    else ReportText(recentReport, R(selectedSnapshot != null ? "PersonalSnapshotIncompatible" :
+                        historyRequest != null ? "PersonalLoadingOnlineHistory" : "PersonalNoPlayerSnapshot"), 15);
                     return;
                 }
                 if (accountChoice.SelectedItem is not HistoryAccount { Name: string name } account ||
@@ -356,24 +369,31 @@ namespace ApeRadar
                     historyRequest != null || onlineHistory != null) return;
                 using var request = new CancellationTokenSource();
                 historyRequest = request;
-                RenderRecent();
+                var today = DateOnly.FromDateTime(onlineObservedAt.LocalDateTime);
                 try
                 {
-                    var reports = await OnlineRecent.Load(current.Id, DateOnly.FromDateTime(DateTime.Today), request.Token);
+                    await Task.Yield();
+                    var reports = await OnlineRecent.Load(current.Id, today, request.Token, includeShips: false);
                     if (request.IsCancellationRequested || !window.IsLoaded) return;
                     onlineHistory = reports;
-                    historyRequest = null;
                     RenderRecent();
+                    var detailed = await OnlineRecent.LoadShips(current.Id, reports, today, request.Token);
+                    if (!request.IsCancellationRequested && window.IsLoaded) onlineHistory = detailed;
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 catch (System.Text.RegularExpressions.RegexMatchTimeoutException ex)
                 {
                     LogUtils.WriteError("Read online recent chart", ex);
-                    onlineHistory = [];
-                    if (historyRequest == request) historyRequest = null;
-                    if (!request.IsCancellationRequested && window.IsLoaded) RenderRecent();
+                    if (!request.IsCancellationRequested) onlineHistory ??= [];
                 }
-                finally { if (historyRequest == request) historyRequest = null; }
+                finally
+                {
+                    if (historyRequest == request)
+                    {
+                        historyRequest = null;
+                        if (!request.IsCancellationRequested && window.IsLoaded) RenderRecent();
+                    }
+                }
             }
 
             void ResetOnlineRecent()
@@ -381,6 +401,7 @@ namespace ApeRadar
                 historyRequest?.Cancel();
                 historyRequest = null;
                 onlineHistory = null;
+                onlineOverride = null;
             }
 
             Server AccountRealm(HistoryAccount account) => account.Region != Server.AUTO ? account.Region :
@@ -417,6 +438,7 @@ namespace ApeRadar
             }
             periods.SelectionChanged += (_, _) =>
             {
+                onlineOverride = null;
                 if (periods.SelectedItem != customPeriod)
                 {
                     selectedSnapshot = null;
@@ -636,7 +658,17 @@ namespace ApeRadar
                 if (profileId != null && ReportAccount() is { Name: string name } && realms.SelectedItem is Server server)
                     await OpenWoWsNumbers(window, name, profileId, server);
             };
-            webRecent.Click += (_, _) => LoadOnlineRecent();
+            webRecent.Click += (_, _) =>
+            {
+                if (canSwitchSource) onlineOverride = !showingOnline;
+                else
+                {
+                    onlineOverride = true;
+                    if (historyRequest == null) onlineHistory = null;
+                    LoadOnlineRecent();
+                }
+                RenderRecent();
+            };
             browseSnapshots.Click += async (_, _) =>
             {
                 if (other is not { } player || onlineTotals is not { Hidden: false } account) return;
@@ -751,7 +783,7 @@ namespace ApeRadar
             return popup.ShowDialog() == true ? table.SelectedItem as PlayerReports.SavedSnapshot : null;
         }
 
-        private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected)
+        private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected, int requestedDays)
         {
             var rows = recent.Modes.Where(mode => mode.Battles > 0).ToArray();
             long battles = rows.Sum(mode => mode.Battles);
@@ -809,7 +841,9 @@ namespace ApeRadar
                 long covered = recent.Ships.Sum(ship => ship.Stats.Battles);
                 if (covered < battles) ReportText(report, string.Format(R("PersonalOnlineShipCoverage"), covered, battles), 12, "Muted");
             }
-            ReportText(report, R(recent.Partial ? "PersonalOnlinePartial" : "PersonalOnlineCoverage"), 12, "Muted");
+            ReportText(report, recent.Partial && requestedDays > 0
+                ? string.Format(R("PersonalOnlineDayCoverage"), recent.CompleteDays, requestedDays) :
+                R(recent.Partial ? "PersonalOnlinePartial" : "PersonalOnlineCoverage"), 12, "Muted");
             ReportText(report, R("PersonalOnlineMissingFields"), 12, "Muted");
         }
 
