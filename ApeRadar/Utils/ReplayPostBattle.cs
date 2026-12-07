@@ -12,6 +12,7 @@ namespace ApeRadar.Utils
     internal static class ReplayPostBattle
     {
         internal sealed record Result(string Outcome, int? Damage, int? Frags, int? Experience, int? Planes, int? Division);
+        internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience);
         private sealed record Cached(string Revision, string Player, string Ship, Result? Value);
         private static readonly ConcurrentDictionary<string, Cached> Cache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -33,15 +34,71 @@ namespace ApeRadar.Utils
         }
 
         private static Result? ReadFile(string path, string player, string ship, CancellationToken token)
+            => FindResult(path, (document, _) => Decode(document, player, ship), token);
+
+        internal static ParticipantExperience? ReadParticipantExperience(string path, string account, string player, string ship,
+            CancellationToken token)
+        {
+            try
+            {
+                return FindResult(path, (document, arena) =>
+                    DecodeParticipantExperience(document, arena, account, player, ship), token);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or
+                ArgumentException or InvalidOperationException or InvalidCastException or InvalidDataException or OverflowException)
+            { return null; }
+        }
+
+        internal static ParticipantExperience[] ReadRecentExperience(string[] paths, string account, string player, CancellationToken token)
+        {
+            var scores = new System.Collections.Generic.Dictionary<long, ParticipantExperience>();
+            foreach (string path in paths)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    var arena = FileUtils.ReadReplayArenaInfo(path);
+                    if (!HistoryResults.IsRandom(ReplayCatalog.MatchGroup(arena)) || arena["vehicles"] is not JArray vehicles) continue;
+                    var entry = vehicles.OfType<JObject>().FirstOrDefault(vehicle =>
+                        string.Equals((string?)vehicle["name"], player, StringComparison.OrdinalIgnoreCase));
+                    if ((string?)entry?["shipId"] is string ship &&
+                        ReadParticipantExperience(path, account, player, ship, token) is { } score)
+                        scores.TryAdd(score.ArenaId, score);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileFormatException or
+                    ArgumentException or InvalidCastException)
+                { /* A moved or invalid replay can be skipped. */ }
+            }
+            return scores.Values.ToArray();
+        }
+
+        private static T? FindResult<T>(string path, Func<JObject, long, T?> decode, CancellationToken token) where T : class
         {
             using var packets = ReplayPackets.Open(path, out int expanded, out long? arenaId, token);
             if (arenaId == null) return null;
             foreach (var packet in ReplayPackets.Scan(packets, expanded, (kind, length) => kind == 0x22 && length is > 4 and <= 5_000_000, token))
             {
-                if (ReadDocument(packet.Payload, arenaId.Value) is { } document && Decode(document, player, ship) is { } result)
+                if (ReadDocument(packet.Payload, arenaId.Value) is { } document && decode(document, arenaId.Value) is { } result)
                     return result;
             }
             return null;
+        }
+
+        internal static ParticipantExperience? DecodeParticipantExperience(JObject document, long arena, string account,
+            string player, string ship)
+        {
+            var row = PlayerRow(document, account, player, ship);
+            return row != null && Counter(row[row.Count == 550 ? 416 : 404]) is > 0 and var experience
+                ? new ParticipantExperience(arena, ship, experience) : null;
+        }
+
+        private static JArray? PlayerRow(JObject document, string account, string player, string ship)
+        {
+            if (document["playersPublicInfo"] is not JObject roster || roster[account] is not JArray row ||
+                row.Count is not (538 or 550) || (string?)row[0] != account || (string?)row[7] != ship ||
+                !string.Equals((string?)row[1], player, StringComparison.OrdinalIgnoreCase) || (int?)row[6] is not (0 or 1))
+                return null;
+            return row;
         }
 
         internal static JObject? ReadDocument(byte[] payload, long arenaId)
@@ -57,10 +114,8 @@ namespace ApeRadar.Utils
         internal static Result? Decode(JObject document, string player, string ship)
         {
             if (WoWsNumbers.AccountId((string?)document["accountDBID"]) is not string account ||
-                document["playersPublicInfo"] is not JObject roster || roster[account] is not JArray own ||
-                own.Count is not (538 or 550) || (string?)own[0] != account ||
-                !string.Equals((string?)own[1], player, StringComparison.OrdinalIgnoreCase) || (string?)own[7] != ship ||
-                (int?)own[6] is not (0 or 1) || document["commonList"] is not JArray { Count: >= 4 } common)
+                PlayerRow(document, account, player, ship) is not { } own ||
+                document["playersPublicInfo"] is not JObject roster || document["commonList"] is not JArray { Count: >= 4 } common)
                 return null;
 
             // Public post-battle row schemas measured for 15.3–15.9 and 15.10–15.11.

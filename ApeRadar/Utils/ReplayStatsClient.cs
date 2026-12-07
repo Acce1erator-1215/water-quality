@@ -113,7 +113,7 @@ namespace ApeRadar.Utils
             var ships = details.SelectMany(detail => ReadShipModes((detail as JObject)?[id]?["statistics"] as JObject))
                 .DistinctBy(ship => (ship.ShipId, ship.Stats.Mode)).ToArray();
             var clan = (await clanTask.ConfigureAwait(false) as JObject)?["clan"] as JObject;
-            return new AccountTotals(id, false, modes, ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
+            return new AccountTotals(id, false, FillBaseExperience(modes, ships), ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
                 stats["basic"] is JObject basic ? Counter(basic, "karma") : null, ReadEmblem(account));
         }
 
@@ -130,6 +130,14 @@ namespace ApeRadar.Utils
             return new AccountMode(mode, rows.Sum(row => row.Battles), rows.Sum(row => row.Wins),
                 Sum(row => row.Damage), Sum(row => row.Frags), Sum(row => row.Xp), Sum(row => row.Planes));
         }).ToArray();
+
+        internal static AccountMode[] FillBaseExperience(AccountMode[] modes, ShipMode[] ships)
+        {
+            if (modes.All(mode => mode.Xp.HasValue || mode.Battles == 0)) return modes;
+            var totals = SumShipModes(ships).ToDictionary(mode => mode.Mode);
+            return modes.Select(mode => mode.Xp == null && totals.TryGetValue(mode.Mode, out var sum) &&
+                sum.Battles == mode.Battles && sum.Wins == mode.Wins && sum.Xp.HasValue ? mode with { Xp = sum.Xp } : mode).ToArray();
+        }
 
         private static string? ReadEmblem(JToken? account) =>
             WoWsNumbers.AccountId((string?)account?["dog_tag"]?["symbol_id"]);

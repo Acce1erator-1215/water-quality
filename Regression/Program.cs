@@ -18,6 +18,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--replay-bxp", string gamePath, string name, string account])
+        {
+            var paths = ReplayCatalog.Scan(gamePath).Where(replay => HistoryResults.IsRandom(replay.MatchGroup) &&
+                HistoryResults.Day(replay.Stamp) >= DateOnly.FromDateTime(DateTime.Today.AddDays(-27)))
+                .Select(replay => replay.Path).ToArray();
+            var scores = ReplayPostBattle.ReadRecentExperience(paths, account, name, CancellationToken.None);
+            Console.WriteLine($"{name}: {scores.Length} replay scores; " +
+                (scores.Length == 0 ? "no recorded BXP" : $"{scores.Average(score => score.Experience):0} average BXP"));
+            return;
+        }
         if (args is ["--online-recent", string player, string days] && int.TryParse(days, out int range) && range is >= 1 and <= 30)
         {
             var lookup = new ReplayStatsClient();
@@ -115,6 +125,10 @@ internal static class Program
             { Outcome: "win", Experience: 1490, Planes: 4, Frags: 2, Division: 2, Damage: 87000 },
             "Post-battle fields are decoded from the exact player's row and team");
         Check(ReplayPostBattle.Decode(replayResults, "OtherPlayer", "3298768880") == null, "Reject another player's results");
+        Check(ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "41", "Mate", "3298768880") is
+            { ArenaId: 55, Experience: 1490 } &&
+            ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Mate", "3298768880") == null,
+            "Read an exact participant's BXP from a replay while rejecting a mismatched account");
         Check(ReplayChat.DivisionMembers(replayResults, new("PlayerOne", "3298768880", ReplayChat.Side.Self))
             .ToHashSet().SetEquals(["PlayerOne", "Mate"]), "Use the recording player's division across channels and exclude the enemy team");
         mine.Add(0);
@@ -247,6 +261,10 @@ internal static class Program
         var fromIsac = PlayerReports.Compare(Server.ASIA, livePlayer, observed, 1, importedDb);
         Check(fromIsac?.From == baseline && fromIsac.Totals.Ships.Single().Stats is
             { Battles: 2, Xp: 50, Planes: 3, Frags: 3 }, "Vortex Recent compares the preceding 24 hours with imported ship counters");
+        var missingXp = livePlayer with { Modes = [livePlayer.Modes[0] with { Xp = null }] };
+        Check(PlayerReports.Compare(Server.ASIA, missingXp, observed, 1, importedDb)?.Totals.Modes.Single().Xp == 50 &&
+            ReplayStatsClient.FillBaseExperience(missingXp.Modes, []).Single().Xp == null,
+            "Recent restores missing account XP from matching ship counters only");
         bool wrongRegion = false;
         try { PlayerReports.ImportIsac(exportPath, Server.EU, livePlayer, observed, importedDb); }
         catch (InvalidDataException) { wrongRegion = true; }

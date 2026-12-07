@@ -261,8 +261,8 @@ namespace ApeRadar.Utils
         private static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
             ReplayStatsClient.AccountTotals previous)
         {
-            var oldModes = previous.Modes.ToDictionary(row => row.Mode);
-            var modes = account.Modes.Select(row => Difference(row, oldModes.GetValueOrDefault(row.Mode)))
+            var oldModes = ReplayStatsClient.FillBaseExperience(previous.Modes, previous.Ships).ToDictionary(row => row.Mode);
+            var modes = ReplayStatsClient.FillBaseExperience(account.Modes, account.Ships).Select(row => Difference(row, oldModes.GetValueOrDefault(row.Mode)))
                 .OfType<ReplayStatsClient.AccountMode>().ToArray();
             if (modes.FirstOrDefault(row => row.Mode == "pvp") is not { } total) return null;
             if (modes.Where(row => row.Mode != "pvp").Sum(row => row.Battles) > total.Battles)
@@ -280,7 +280,8 @@ namespace ApeRadar.Utils
             var consistentModes = modes.Where(mode =>
                 ships.Where(ship => ship.Stats.Mode == mode.Mode).Sum(ship => ship.Stats.Battles) <= mode.Battles)
                 .Select(mode => mode.Mode).ToHashSet();
-            return account with { Modes = modes, Ships = ships.Where(ship => consistentModes.Contains(ship.Stats.Mode)).ToArray() };
+            var consistentShips = ships.Where(ship => consistentModes.Contains(ship.Stats.Mode)).ToArray();
+            return account with { Modes = ReplayStatsClient.FillBaseExperience(modes, consistentShips), Ships = consistentShips };
         }
 
         private static string EncodeCounters(ReplayStatsClient.AccountTotals account) => JsonConvert.SerializeObject(account with

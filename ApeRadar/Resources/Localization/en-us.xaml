@@ -573,7 +573,13 @@
     <system:String x:Key="PersonalOnlineDayCoverage">Battle Intel nightly history · Partial coverage. All three Random Battle divisions are covered on {0}/{1} requested calendar days.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">Available dates: {0}</system:String>
     <system:String x:Key="PersonalOnlineShipCoverage">Ship details cover {0}/{1} battles.</system:String>
-    <system:String x:Key="PersonalOnlineMissingFields">Online history has no base XP or aircraft totals. PR and frags show their battle coverage when incomplete.</system:String>
+    <system:String x:Key="PersonalOnlineMissingFields">Battle Intel does not report BXP or aircraft totals for this history. Verified BXP samples appear separately when available.</system:String>
+    <system:String x:Key="PersonalVerifiedBaseXp">Verified base XP</system:String>
+    <system:String x:Key="PersonalAverageBxp">Average BXP {0}</system:String>
+    <system:String x:Key="PersonalSnapshotBxp">Vortex snapshots · avg. {0} BXP across {1} battles · {2} – {3}</system:String>
+    <system:String x:Key="PersonalReplayBxp">Local replay scoreboards · avg. {0} BXP across {1} recorded battles</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">Replay BXP by ship</system:String>
+    <system:String x:Key="PersonalCheckingReplayBxp">Checking local replay scoreboards…</system:String>
     <system:String x:Key="PersonalSnapshotUnavailable">No complete breakdown for this period.</system:String>
     <system:String x:Key="PersonalSnapshotCoverage">Vortex · Random Battles between the two displayed snapshots.</system:String>
     <system:String x:Key="PersonalSnapshotPartialWindow">Vortex · Partial date coverage. The first saved snapshot is newer than the start of the selected period.</system:String>
