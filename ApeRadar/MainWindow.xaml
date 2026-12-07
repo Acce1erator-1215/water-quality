@@ -618,6 +618,17 @@
                             <TextBlock x:Name="AnalysisMatch" TextWrapping="Wrap" Margin="0,6,0,4"/>
                             <TextBlock x:Name="AnalysisAllies" TextWrapping="Wrap" Foreground="{DynamicResource AnalysisAllyInk}" Margin="0,2,0,0"/>
                             <TextBlock x:Name="AnalysisEnemies" TextWrapping="Wrap" Foreground="{DynamicResource AnalysisEnemyInk}" Margin="0,2,0,0"/>
+                            <Expander x:Name="AnalysisShipComparison" Header="{DynamicResource AnalysisShipComparison}"
+                                      Margin="0,8,0,0" Visibility="Collapsed">
+                                <DataGrid x:Name="AnalysisShipClasses" AutoGenerateColumns="False" IsReadOnly="True"
+                                          CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" HeadersVisibility="Column">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="{DynamicResource AnalysisShipClass}" Binding="{Binding ShipClass}" Width="*"/>
+                                        <DataGridTextColumn Header="{DynamicResource LabelAllies}" Binding="{Binding Allies}" Width="2*"/>
+                                        <DataGridTextColumn Header="{DynamicResource LabelEnemies}" Binding="{Binding Enemies}" Width="2*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Expander>
                         </StackPanel>
                         <TextBox Grid.Row="1" x:Name="TxtOutputText" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextUnlock}" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=OutputTextFontSize}"/>
                         <TextBlock Grid.Row="2" Text="{DynamicResource LogTitle}" FontSize="16" Margin="0,12,0,8"/>

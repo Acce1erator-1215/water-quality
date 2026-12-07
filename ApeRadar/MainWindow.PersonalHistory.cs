@@ -36,8 +36,17 @@ namespace ApeRadar
             {
                 do
                 {
-                    var day = DateOnly.FromDateTime(DateTime.Today);
-                    var favorites = await Task.Run(() => PlayerReports.Favorites(uncheckedOn: day), stop.Token);
+                    PlayerReports.Favorite[] favorites;
+                    try
+                    {
+                        var day = DateOnly.FromDateTime(DateTime.Today);
+                        favorites = await Task.Run(() => PlayerReports.Favorites(uncheckedOn: day), stop.Token);
+                    }
+                    catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+                    {
+                        LogUtils.WriteError("Read tracked favorite players", ex);
+                        continue;
+                    }
                     foreach (var favorite in favorites)
                     {
                         stop.Token.ThrowIfCancellationRequested();
@@ -45,9 +54,10 @@ namespace ApeRadar
                         {
                             var account = await replayLookupClient.QueryAccountTotals(favorite.Region, favorite.Name, stop.Token,
                                 includeIdentity: false);
+                            var observed = DateTimeOffset.Now;
                             if (account is { Hidden: false })
-                                await Task.Run(() => PlayerReports.Capture(favorite.Region, account, DateTimeOffset.Now), stop.Token);
-                            await Task.Run(() => PlayerReports.MarkChecked(favorite, day), stop.Token);
+                                await Task.Run(() => PlayerReports.Capture(favorite.Region, account, observed), stop.Token);
+                            await Task.Run(() => PlayerReports.MarkChecked(favorite, DateOnly.FromDateTime(observed.LocalDateTime)), stop.Token);
                         }
                         catch (Exception ex) when (!stop.IsCancellationRequested &&
                             ex is System.Net.Http.HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException or
@@ -57,8 +67,6 @@ namespace ApeRadar
                 } while (await timer.WaitForNextTickAsync(stop.Token));
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-            catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
-            { LogUtils.WriteError("Read tracked favorite players", ex); }
             finally { Closed -= Stop; }
         }
 
@@ -152,6 +160,7 @@ namespace ApeRadar
             playerBar.Children.Add(playerNote);
             HistoryAccount? other = null;
             ReplayStatsClient.AccountTotals? onlineTotals = null;
+            DateTimeOffset onlineObservedAt = default;
             string onlineStatus = "PersonalQueryHint";
             OnlineRecent.Mode[]? onlineHistory = null;
             CancellationTokenSource? historyRequest = null;
@@ -185,9 +194,11 @@ namespace ApeRadar
             var recentBar = Toolbar(recentPanel);
             recentBar.Margin = new Thickness(13, 12, 13, 6);
             var periods = Choice(recentBar, "PersonalPeriod", 126, english: true);
+            var customPeriod = new ComboBoxItem { Content = R("PersonalSnapshotComparison"), Tag = -1,
+                Visibility = Visibility.Collapsed };
             periods.ItemsSource = Enumerable.Range(1, 30).Select(days =>
                 new ComboBoxItem { Content = string.Format(R("PersonalDays"), days), Tag = days })
-                .Append(new ComboBoxItem { Content = R("PersonalAllRecorded"), Tag = 0 }).ToArray();
+                .Append(new ComboBoxItem { Content = R("PersonalAllRecorded"), Tag = 0 }).Append(customPeriod).ToArray();
             periods.MaxDropDownHeight = 360;
             periods.SelectedIndex = 6;
             var dateRange = new TextBlock { Foreground = ReportMuted, VerticalAlignment = VerticalAlignment.Center };
@@ -198,6 +209,10 @@ namespace ApeRadar
             var importIsac = new Button { Content = R("PersonalImportIsac"), Margin = new Thickness(10, 0, 0, 0),
                 Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             recentBar.Children.Add(importIsac);
+            var browseSnapshots = new Button { Content = R("PersonalSavedSnapshots"), Margin = new Thickness(10, 0, 0, 0),
+                Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+            recentBar.Children.Add(browseSnapshots);
+            PlayerReports.SavedSnapshot? selectedSnapshot = null;
             var recentReport = Report(recentPanel, minimumHeightScale: .82);
             JObject? expected = null;
             bool expectedLoaded = false;
@@ -216,8 +231,9 @@ namespace ApeRadar
                 if (tabs.SelectedItem != recent) return;
                 recentReport.Children.Clear();
                 dateRange.Text = "";
-                webRecent.Visibility = other != null && onlineTotals is { Hidden: false } ? Visibility.Visible : Visibility.Collapsed;
-                importIsac.Visibility = webRecent.Visibility;
+                importIsac.Visibility = browseSnapshots.Visibility =
+                    other != null && onlineTotals is { Hidden: false } ? Visibility.Visible : Visibility.Collapsed;
+                webRecent.Visibility = selectedSnapshot == null ? browseSnapshots.Visibility : Visibility.Collapsed;
                 if (other is { Name: string otherName } && periods.SelectedItem is ComboBoxItem { Tag: int otherDays })
                 {
                     if (onlineTotals is not { Hidden: false } current)
@@ -227,26 +243,28 @@ namespace ApeRadar
                     }
                     var avatar = recentClans.GetValueOrDefault(other).Avatar;
                     ReportIdentity(recentReport, otherName, other.Region, current.Clan, current.ClanColor, null, avatar, compact: true);
-                    ReportText(recentReport, otherDays == 0 ? R("PersonalAllRecordedTitle") :
+                    ReportText(recentReport, otherDays < 0 ? R("PersonalSnapshotComparison") : otherDays == 0 ? R("PersonalAllRecordedTitle") :
                         string.Format(R("PersonalRecentTitle"), otherDays), 34);
                     try
                     {
-                        var report = PlayerReports.Compare(other.Region, current, DateTimeOffset.Now, otherDays);
-                        var remote = onlineHistory == null ? null :
-                            OnlineRecent.Select(onlineHistory, DateOnly.FromDateTime(DateTime.Today), otherDays);
+                        var report = selectedSnapshot == null ? PlayerReports.Compare(other.Region, current, onlineObservedAt, otherDays) :
+                            PlayerReports.CompareFrom(other.Region, current, onlineObservedAt, selectedSnapshot);
+                        var remote = onlineHistory == null || selectedSnapshot != null ? null :
+                            OnlineRecent.Select(onlineHistory, DateOnly.FromDateTime(onlineObservedAt.LocalDateTime), otherDays);
                         if (report != null)
                         {
                             string fromFormat = report.HasTime ? HistoryResults.TimestampFormat : HistoryResults.DateFormat;
                             dateRange.Text = $"{report.From.ToString(fromFormat, CultureInfo.InvariantCulture)} – " +
                                 report.To.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture);
-                            RenderPlayerRecent(recentReport, report.Totals, expected);
+                            RenderPlayerRecent(recentReport, report, expected);
                         }
                         else if (remote != null)
                         {
                             dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
                             RenderOnlineRecent(recentReport, remote, expected);
                         }
-                        else ReportText(recentReport, R(historyRequest != null ? "PersonalLoading" : "PersonalNoPlayerSnapshot"), 15);
+                        else ReportText(recentReport, R(selectedSnapshot != null ? "PersonalSnapshotIncompatible" :
+                            historyRequest != null ? "PersonalLoading" : "PersonalNoPlayerSnapshot"), 15);
                     }
                     catch (Exception ex) when (IsStoreError(ex))
                     {
@@ -397,7 +415,15 @@ namespace ApeRadar
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 finally { if (clanRequest == request) clanRequest = null; }
             }
-            periods.SelectionChanged += (_, _) => RenderRecent();
+            periods.SelectionChanged += (_, _) =>
+            {
+                if (periods.SelectedItem != customPeriod)
+                {
+                    selectedSnapshot = null;
+                    customPeriod.Visibility = Visibility.Collapsed;
+                }
+                RenderRecent();
+            };
 
             var overallBar = Toolbar(overallPanel);
             overallBar.Margin = recentBar.Margin;
@@ -451,20 +477,23 @@ namespace ApeRadar
                     var expectedTask = PersonalRating.Expected();
                     var account = await replayLookupClient.QueryAccountTotals(server, name, request.Token);
                     if (request.IsCancellationRequested || !window.IsLoaded) return;
+                    var observed = DateTimeOffset.Now;
                     profileId = account?.Id;
                     onlineTotals = account;
+                    onlineObservedAt = observed;
                     onlineStatus = account?.Hidden == true ? "PersonalHidden" : "PersonalNotFound";
                     UpdateFavorite();
                     link.IsEnabled = profileId != null;
                     if (account == null || account.Hidden) { Status(onlineStatus); RenderRecent(); return; }
                     if (other != null)
                     {
-                        try { PlayerReports.Capture(server, account, DateTimeOffset.Now); }
+                        try { await Task.Run(() => PlayerReports.Capture(server, account, observed), request.Token); }
                         catch (Exception ex) when (IsStoreError(ex))
                         {
                             LogUtils.WriteError("Save recent player snapshot", ex);
                             playerNote.Text = R("PersonalStorageFailed");
                         }
+                        if (request.IsCancellationRequested || !window.IsLoaded) return;
                         RenderRecent();
                     }
                     RenderOverall(overallReport, name, server, account, expected, null);
@@ -517,6 +546,9 @@ namespace ApeRadar
                 choosingServer = false;
                 ResetOnlineRecent();
                 onlineTotals = null;
+                selectedSnapshot = null;
+                if (periods.SelectedItem == customPeriod) periods.SelectedIndex = 6;
+                customPeriod.Visibility = Visibility.Collapsed;
                 onlineStatus = "PersonalQueryHint";
                 UpdateFavorite();
                 ResetOverall();
@@ -605,6 +637,34 @@ namespace ApeRadar
                     await OpenWoWsNumbers(window, name, profileId, server);
             };
             webRecent.Click += (_, _) => LoadOnlineRecent();
+            browseSnapshots.Click += async (_, _) =>
+            {
+                if (other is not { } player || onlineTotals is not { Hidden: false } account) return;
+                var observed = onlineObservedAt;
+                browseSnapshots.IsEnabled = false;
+                try
+                {
+                    var saved = await Task.Run(() => PlayerReports.SavedSnapshots(player.Region, account.Id, observed));
+                    if (!window.IsLoaded || other != player || onlineObservedAt != observed) return;
+                    if (saved.Length == 0)
+                    {
+                        playerNote.Text = R("PersonalNoSavedSnapshots");
+                        return;
+                    }
+                    if (SelectSnapshot(window, saved) is not { } baseline) return;
+                    selectedSnapshot = baseline;
+                    customPeriod.Visibility = Visibility.Visible;
+                    periods.SelectedItem = customPeriod;
+                    playerNote.Text = "";
+                    RenderRecent();
+                }
+                catch (Exception ex) when (IsStoreError(ex))
+                {
+                    LogUtils.WriteError("List recent player snapshots", ex);
+                    if (window.IsLoaded && other == player) playerNote.Text = R("PersonalStorageFailed");
+                }
+                finally { browseSnapshots.IsEnabled = true; }
+            };
             importIsac.Click += async (_, _) =>
             {
                 if (other is not { } player || onlineTotals is not { Hidden: false } account) return;
@@ -662,6 +722,34 @@ namespace ApeRadar
 
         private static string ReportDates(DateOnly from, DateOnly to) =>
             $"{from.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {to.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)}";
+
+        private PlayerReports.SavedSnapshot? SelectSnapshot(Window owner, PlayerReports.SavedSnapshot[] saved)
+        {
+            var popup = new Window
+            {
+                Owner = owner, Title = R("PersonalSavedSnapshots"), WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = 570, Height = 430, MinWidth = 405, MinHeight = 290,
+                FontFamily = owner.FontFamily, Background = ReportCanvas, Foreground = Brushes.White
+            };
+            popup.SourceInitialized += (_, _) => App.ThemeCaption(popup);
+            var panel = new DockPanel { Margin = new Thickness(16) };
+            popup.Content = panel;
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 12, 0, 0) };
+            DockPanel.SetDock(actions, Dock.Bottom);
+            panel.Children.Add(actions);
+            actions.Children.Add(new Button { Content = R("BtnCancel"), IsCancel = true, Margin = new Thickness(0, 0, 8, 0) });
+            var use = new Button { Content = R("PersonalUseSnapshot"), IsDefault = true, IsEnabled = false };
+            actions.Children.Add(use);
+            var table = StatsTable(("DataGridHeaderTime", nameof(PlayerReports.SavedSnapshot.Label), 2),
+                ("PersonalLifetimeBattles", nameof(PlayerReports.SavedSnapshot.Battles), 1));
+            table.ItemsSource = saved;
+            table.SelectionMode = DataGridSelectionMode.Single;
+            table.SelectionChanged += (_, _) => use.IsEnabled = table.SelectedItem is PlayerReports.SavedSnapshot;
+            use.Click += (_, _) => popup.DialogResult = true;
+            panel.Children.Add(table);
+            return popup.ShowDialog() == true ? table.SelectedItem as PlayerReports.SavedSnapshot : null;
+        }
 
         private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected)
         {
@@ -725,9 +813,17 @@ namespace ApeRadar
             ReportText(report, R("PersonalOnlineMissingFields"), 12, "Muted");
         }
 
-        private void RenderPlayerRecent(StackPanel report, ReplayStatsClient.AccountTotals account, JObject? expected)
+        private void RenderPlayerRecent(StackPanel report, PlayerReports.Recent recent, JObject? expected)
         {
+            var account = recent.Totals;
             var total = account.Modes.First(mode => mode.Mode == "pvp");
+            string coverage = R(recent.PartialWindow ? "PersonalSnapshotPartialWindow" : "PersonalSnapshotCoverage");
+            if (total.Battles == 0)
+            {
+                ReportText(report, R("PersonalSnapshotZeroBattles"), 15);
+                ReportText(report, coverage, 12, "Muted");
+                return;
+            }
             var ships = account.Ships.Where(ship => ship.Stats.Mode == "pvp").ToArray();
             PersonalRating.Rating? Rating(IEnumerable<ReplayStatsClient.ShipMode> rows, long battles) =>
                 PersonalRating.Calculate(rows.Select(ship => new PersonalRating.ShipResult(ship.ShipId, ship.Stats.Battles,
@@ -747,6 +843,9 @@ namespace ApeRadar
             divisions.ItemsSource = divisionRows;
             if (divisionRows.Length > 0) report.Children.Add(ReportTable(divisions));
             else ReportText(report, R("PersonalSnapshotUnavailable"), 13);
+            long coveredByDivision = account.Modes.Where(mode => mode.Mode != "pvp").Sum(mode => mode.Battles);
+            if (coveredByDivision > 0 && coveredByDivision < total.Battles)
+                ReportText(report, string.Format(R("PersonalSnapshotDivisionCoverage"), coveredByDivision, total.Battles), 12, "Muted");
             ReportSection(report, R("PersonalByShip"), compact: true);
             if (ships.Length == 0) ReportText(report, R("PersonalSnapshotUnavailable"), 13);
             else
@@ -764,8 +863,11 @@ namespace ApeRadar
                         Average(ship.Stats.Frags, ship.Stats.Battles, "0.##"), Average(ship.Stats.Planes, ship.Stats.Battles, "0.##"))).ToArray();
                 table.RowHeight = table.ColumnHeaderHeight = 34;
                 report.Children.Add(ReportTable(table));
+                long covered = ships.Sum(ship => ship.Stats.Battles);
+                if (covered < total.Battles)
+                    ReportText(report, string.Format(R("PersonalOnlineShipCoverage"), covered, total.Battles), 12, "Muted");
             }
-            ReportText(report, R("PersonalSnapshotCoverage"), 12, "Muted");
+            ReportText(report, coverage, 12, "Muted");
         }
 
         private void RenderOverall(StackPanel report, string name, Server server, ReplayStatsClient.AccountTotals account,

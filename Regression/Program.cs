@@ -40,6 +40,14 @@ internal static class Program
             "Daily history includes unknown records in its total and excludes them from win rate");
         Check(HistoryResults.Count(["win", "loss", "draw"]).Known == 3 &&
             HistoryResults.Count(["unknown"]).WinRate == null, "Draws count and missing results never become losses");
+        Check(HistoryResults.MatchesFilters("pvp", "win", "pvp", "win") &&
+            !HistoryResults.MatchesFilters("ranked", "win", "pvp", null) &&
+            !HistoryResults.MatchesFilters("", "win", "other", null) &&
+            HistoryResults.MatchesFilters("", "", "unknown", "unknown"),
+            "History filters distinguish Random, other modes and unknown outcomes");
+        Check(HistoryResults.MatchesSearch(["2026.12.07", "48 Trap", "Shiratsuyu", "白露"], ["12.07", "trap", "shiratsuyu"]) &&
+            !HistoryResults.MatchesSearch(["48 Trap", "白露"], ["trap", "Jinan"]),
+            "History search can match multiple words across date, map and ship aliases");
         Check(HistoryResults.Day("04.12.2026 21:00:00") == HistoryResults.Day("2026-12-04 21:00:00") &&
             HistoryResults.Day("") == null, "Different history date formats group by the same calendar day");
         Check(HistoryResults.DisplayStamp("04.12.2026 21:00:00") == "2026.12.04 21:00:00" &&
@@ -167,6 +175,12 @@ internal static class Program
             .Select(row => row.Item1).SequenceEqual(new[] { "a", "c", "b" }), "Identical ships stay adjacent");
         var a = new Player("Alpha", Server.ASIA, "0", "3539940816") { AccountWinrate = 0.5, DevastatingStrikeCount = 202, Karma = -1, CurrentKarma = 44 };
         var b = new Player("Bravo", Server.ASIA, "1", "3539940816") { AccountWinrate = 0.5 };
+        var analysisRoster = new[] { 0.2, 0.5, 0.6 }.Select(rate => new Player("Captain", Server.ASIA, "1", "3539940816")
+            { Battles = 10, AccountWinrate = rate, WeightedWinrate = rate }).Append(b).ToArray();
+        var analyzed = Battlefield.AnalyzeTeam(analysisRoster);
+        Check(analyzed is { Players: 4, Rated: 3, Median: 0.5, MeanDamage: null } &&
+            Math.Abs(analyzed.Mean!.Value - 1.3 / 3) < 1e-8,
+            "Battle analysis distinguishes median from mean and excludes unavailable ratings");
         Check(RosterOrdering.CompareWinrate(a, b, false) == 0, "Equal statistics compare equal");
         Check(new Battlefield("history", DateTimeOffset.UtcNow, new() { a, b }, archived: true).EnemyAvgAccountWinrate == -1,
             "Empty team has a missing value");
@@ -232,6 +246,53 @@ internal static class Program
         try { PlayerReports.ImportIsac(exportPath, Server.EU, livePlayer, observed, importedDb); }
         catch (InvalidDataException) { wrongRegion = true; }
         Check(wrongRegion, "A raw ISAC file cannot be imported under another realm");
+        var sameDayDb = Path.Combine(root, "same-day-snapshots.db");
+        var firstLookup = new DateTimeOffset(start.ToDateTime(new TimeOnly(8, 0)));
+        var secondLookup = firstLookup.AddHours(1);
+        PlayerReports.Capture(Server.ASIA, savedPlayer, firstLookup, sameDayDb);
+        Check(PlayerReports.Compare(Server.ASIA, savedPlayer, firstLookup, 1, sameDayDb) == null,
+            "A first lookup cannot act as its own starting point");
+        PlayerReports.Capture(Server.ASIA, currentPlayer, secondLookup, sameDayDb);
+        PlayerReports.Capture(Server.ASIA, currentPlayer with { Clan = "[NEW]", Karma = 7 }, secondLookup.AddMinutes(1), sameDayDb);
+        using (var stored = HistoryStore.Open(sameDayDb, true))
+        using (var query = stored.CreateCommand())
+        {
+            query.CommandText = "SELECT COUNT(*) FROM player_snapshots";
+            Check((long)query.ExecuteScalar()! == 2, "Capture retains changed same-day counters and deduplicates identity-only changes");
+        }
+        var zero = PlayerReports.Compare(Server.ASIA, currentPlayer, secondLookup.AddDays(1), 1, sameDayDb);
+        Check(zero is { PartialWindow: false } && zero.From == secondLookup &&
+            zero.Totals.Modes.Single().Battles == 0, "A rolling comparison can verify zero new battles within an exact 24-hour window");
+        var selectable = PlayerReports.SavedSnapshots(Server.ASIA, currentPlayer.Id, secondLookup.AddMinutes(5), sameDayDb);
+        Check(selectable.Length == 2 && selectable[0].Timestamp == secondLookup && selectable[1].Timestamp == firstLookup &&
+            selectable[1].Battles == before.Battles &&
+            PlayerReports.CompareFrom(Server.ASIA, currentPlayer, secondLookup.AddMinutes(5), selectable[1], sameDayDb)
+                ?.Totals.Modes.Single().Battles == 2 &&
+            PlayerReports.CompareFrom(Server.ASIA, currentPlayer, secondLookup.AddMinutes(5), selectable[0], sameDayDb)
+                ?.Totals.Modes.Single().Battles == 0 &&
+            PlayerReports.SavedSnapshots(Server.EU, currentPlayer.Id, secondLookup.AddMinutes(5), sameDayDb).Length == 0,
+            "Snapshot selection compares the exact point and isolates account regions");
+        var partial = PlayerReports.Compare(Server.ASIA, currentPlayer, secondLookup.AddHours(23.5), 1, sameDayDb);
+        Check(partial is { PartialWindow: true } && partial.From == secondLookup &&
+            partial.Totals.Modes.Single().Battles == 0, "A later baseline marks the uncovered beginning of the period");
+        var resetDb = Path.Combine(root, "counter-reset.db");
+        PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before with { Battles = 20 }] }, firstLookup, resetDb);
+        PlayerReports.Capture(Server.ASIA, savedPlayer, secondLookup, resetDb);
+        var recovered = PlayerReports.Compare(Server.ASIA, currentPlayer, secondLookup.AddMinutes(20), 1, resetDb);
+        Check(recovered?.From == secondLookup && recovered.Totals.Modes.Single().Battles == 2,
+            "An incompatible baseline does not hide a later usable snapshot");
+        var incompleteDb = Path.Combine(root, "incomplete-ship-snapshot.db");
+        var incomplete = savedPlayer with { Modes = [before with { Battles = 7 }] };
+        PlayerReports.Capture(Server.ASIA, incomplete, firstLookup, incompleteDb);
+        var mixed = currentPlayer with
+        {
+            Modes = [after with { Battles = 11 }],
+            Ships = [new("321", after), new("322", after with { Battles = 5 })]
+        };
+        var subset = PlayerReports.Compare(Server.ASIA, mixed, secondLookup, 1, incompleteDb);
+        Check(subset?.Totals is { } partialTotals && partialTotals.Modes.Single().Battles == 4 &&
+            partialTotals.Ships.Single() is { ShipId: "321", Stats.Battles: 2 },
+            "A missing historical ship row is not treated as a new ship while a confirmed ship delta stays available");
         var newRows = new[] { new[] { HistoryRow.FromPlayer(a).Cells() }, Array.Empty<string[]>() };
         Check(HistoryStore.Decode(HistoryStore.Encode(newRows))[0][0][16] == "202", "Versioned history retains achievements");
         Check(HistoryStore.Decode("""[[["P","Ship","100","50","100","10","50","90","0"]],[]]""")[0][0][8] == "0",

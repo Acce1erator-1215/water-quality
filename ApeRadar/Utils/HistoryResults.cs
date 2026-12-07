@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace ApeRadar.Utils
 {
@@ -12,6 +13,16 @@ namespace ApeRadar.Utils
 
         public static bool IsKnown(string outcome) => outcome is "win" or "loss" or "draw";
         public static bool IsRandom(string? mode) => string.Equals(mode, "pvp", StringComparison.OrdinalIgnoreCase);
+
+        internal static string ModeBucket(string? mode) =>
+            string.IsNullOrWhiteSpace(mode) ? "unknown" : IsRandom(mode) ? "pvp" : "other";
+
+        internal static bool MatchesFilters(string? mode, string outcome, string? modeFilter, string? outcomeFilter) =>
+            (modeFilter == null || ModeBucket(mode) == modeFilter) &&
+            (outcomeFilter == null || (IsKnown(outcome) ? outcome : "unknown") == outcomeFilter);
+
+        internal static bool MatchesSearch(string[] fields, string[] terms) =>
+            terms.All(term => fields.Any(field => field.Contains(term, StringComparison.CurrentCultureIgnoreCase)));
 
         public string Rate(string format) => WinRate?.ToString(format, CultureInfo.CurrentCulture) ?? "—";
 

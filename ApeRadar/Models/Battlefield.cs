@@ -147,6 +147,20 @@ namespace ApeRadar.Models
             return WoWsNumbers.IsPlayer(player.Name) && player.Battles > 0 && rate is >= 0 and <= 1 ? rate : -1;
         }
 
+        internal sealed record AnalysisTeam(int Players, int Rated, double? Mean, double? Median, double? MeanDamage);
+
+        internal static AnalysisTeam AnalyzeTeam(IEnumerable<Player> team)
+        {
+            var players = team.Where(player => WoWsNumbers.IsPlayer(player.Name)).ToArray();
+            var rates = players.Select(ChartWinrate).Where(rate => rate >= 0).OrderBy(rate => rate).ToArray();
+            var damage = players.Where(player => player.Battles > 0 && player.AccountAvgDamage >= 0 && double.IsFinite(player.AccountAvgDamage))
+                .Select(player => player.AccountAvgDamage).ToArray();
+            int count = rates.Length;
+            double? median = count == 0 ? null : (rates[(count - 1) / 2] + rates[count / 2]) / 2;
+            return new AnalysisTeam(players.Length, count, count > 0 ? rates.Average() : null, median,
+                damage.Length > 0 ? damage.Average() : null);
+        }
+
         public List<List<Player?>> GetPlayersForPlot(int sortBy)
         {
             int steps = Math.Max(Allies.Count, Enemies.Count) - 1;

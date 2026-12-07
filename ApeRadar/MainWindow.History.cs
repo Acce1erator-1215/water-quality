@@ -359,6 +359,38 @@ namespace ApeRadar
             ExportRows(Rows(battle), this, activeArchive is MatchEntry entry ? FindReplaySnapshot(entry)?.QueriedAt : null);
         }
 
+        private void ExportHistory(IReadOnlyList<MatchEntry> entries, Window owner)
+        {
+            if (entries.Count == 0) return;
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "CSV (*.csv)|*.csv",
+                FileName = "水質檢測器-history-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".csv"
+            };
+            if (dialog.ShowDialog(owner) != true) return;
+            try
+            {
+                using var writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true));
+                void Row(IEnumerable<string> values) => writer.WriteLine(string.Join(",", values.Select(HistoryStore.CsvCell)));
+                string Number(IFormattable? value) => value?.ToString(null, CultureInfo.InvariantCulture) ?? "";
+                Row(new[] { "DataGridHeaderTime", "PersonalAccount", "PersonalServer", "ColShip", "HistoryMap",
+                    "HistoryModeFilter", "HistoryOutcomeFilter", "HistoryBattleDamage", "PersonalBaseXp", "HistoryBattleFrags", "HistoryBattlePlanes" }.Select(T));
+                foreach (var entry in entries)
+                    Row([entry.DisplayStamp, entry.PlayerName, entry.Region,
+                        ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId), entry.Map,
+                        HistoryResults.ModeBucket(entry.MatchGroup) switch
+                        {
+                            "pvp" => T("HistoryModeRandom"), "unknown" => T("HistoryUnknown"), _ => entry.MatchGroup
+                        },
+                        entry.OutcomeLabel, Number(entry.Damage), Number(entry.Experience), Number(entry.Frags), Number(entry.Planes)]);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogUtils.WriteError("Export match history", ex);
+                MessageBox.Show(owner, T("HistoryExportFailed"), T("Export"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private sealed class HistoryPlayer : System.ComponentModel.INotifyPropertyChanged
         {
             public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
@@ -796,6 +828,22 @@ namespace ApeRadar
             System.Windows.Automation.AutomationProperties.SetName(clear,T("ClearSearch"));
             DockPanel.SetDock(clear,Dock.Right);toolbar.Children.Add(clear);
             toolbar.Children.Add(new Label {Content=T("SearchMatches")});var search=new TextBox();toolbar.Children.Add(search);
+            var filters = Toolbar(body);
+            filters.Margin = new Thickness(0, 0, 0, 8);
+            ComboBox HistoryChoice(string label, params (string? Value, string Caption)[] options)
+            {
+                var choice = Choice(filters, label, 150);
+                choice.ItemsSource = options.Select(option => new ComboBoxItem
+                    { Content = T(option.Caption), Tag = option.Value }).ToArray();
+                choice.SelectedIndex = 0;
+                return choice;
+            }
+            var modeChoice = HistoryChoice("HistoryModeFilter", (null, "HistoryFilterAll"), ("pvp", "HistoryModeRandom"),
+                ("other", "HistoryModeOther"), ("unknown", "HistoryUnknown"));
+            var outcomeChoice = HistoryChoice("HistoryOutcomeFilter", (null, "HistoryFilterAll"), ("win", "HistoryWin"),
+                ("loss", "HistoryLoss"), ("draw", "HistoryDraw"), ("unknown", "HistoryUnknown"));
+            var exportList = new Button { Content = T("HistoryExportList"), IsEnabled = false, VerticalAlignment = VerticalAlignment.Center };
+            filters.Children.Add(exportList);
             var panes = new Grid();
             panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(.26, GridUnitType.Star), MinWidth=190 });
             panes.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(6) });
@@ -972,19 +1020,43 @@ namespace ApeRadar
                 ExportRows(current, win, snapshot?.QueriedAt, entry.ReplayOnly && ReferenceEquals(current, snapshot?.Rows));
             };
             var days = new Dictionary<string, HistoryDay>();
+            var filteredExpansion = new Dictionary<string, bool>();
+            var searchIndex = new Dictionary<(string File, long Id), string[]>();
             List<MatchEntry> accountEntries = [];
+            List<MatchEntry> visible = [];
+            exportList.Click += (_, _) => ExportHistory(visible, win);
+            string[] SearchFields(MatchEntry entry)
+            {
+                var key = (entry.File, entry.Id);
+                if (!searchIndex.TryGetValue(key, out var fields))
+                {
+                    fields = [
+                        entry.DisplayStamp, entry.Stamp, entry.Map, entry.Map.Replace('_', ' '), entry.RecordedShip,
+                        ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId),
+                        ShipInfoUtils.GetShipNameByID(WoWsNumbers.AccountId(entry.ShipId) ??
+                            ShipInfoUtils.FindArchivedShipId(entry.RecordedShip) ?? entry.ShipId, Models.Language.EN_US, entry.RecordedShip),
+                        entry.Day?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? ""
+                    ];
+                    searchIndex.Add(key, fields);
+                }
+                return fields;
+            }
             void Filter(HistoryDay? toggle = null)
             {
                 var selected = list.SelectedItem as MatchEntry;
-                string query = search.Text.Trim();
-                var visible = accountEntries.Where(entry => entry.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase) || entry.Stamp.Contains(query) ||
-                    (entry.Day is DateOnly day && day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture).Contains(query))).ToList();
+                var terms = search.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                string? mode = (modeChoice.SelectedItem as ComboBoxItem)?.Tag as string;
+                string? outcome = (outcomeChoice.SelectedItem as ComboBoxItem)?.Tag as string;
+                bool isFiltered = terms.Length > 0 || mode != null || outcome != null;
+                if (isFiltered && toggle != null) filteredExpansion[toggle.Date] = toggle.IsExpanded;
+                visible = accountEntries.Where(entry => HistoryResults.MatchesFilters(entry.MatchGroup, entry.Outcome, mode, outcome) &&
+                    (terms.Length == 0 || HistoryResults.MatchesSearch(SearchFields(entry), terms))).ToList();
                 var items = new List<object>();
                 foreach (var group in visible.GroupBy(entry => DailyKey(entry.Day)))
                 {
                     var summary = days[group.Key];
-                    var header = query.Length == 0 ? summary :
-                        new HistoryDay(summary.Date, summary.Results, toggle?.Date != summary.Date || toggle.IsExpanded, day => Filter(day));
+                    var header = !isFiltered ? summary :
+                        new HistoryDay(summary.Date, summary.Results, filteredExpansion.GetValueOrDefault(summary.Date, true), day => Filter(day));
                     items.Add(header);
                     if (header.IsExpanded) items.AddRange(group);
                 }
@@ -1004,9 +1076,11 @@ namespace ApeRadar
                     }
                 }
                 finally { filtering = false; }
-                count.Text = visible.Count == 0 ? T(query.Length == 0 ? "NoMatches" : "NoSearchResults") :
-                    $"{string.Format(T("MatchCount"), visible.Count)}  ·  {T("HistoryRandomRate")}";
+                count.Text = visible.Count == 0 ? T(isFiltered ? "NoSearchResults" : "NoMatches") :
+                    $"{string.Format(T(isFiltered ? "HistoryFilteredCount" : "MatchCount"), visible.Count, accountEntries.Count)}  ·  " +
+                    T(isFiltered ? "HistoryDailyAllRandom" : "HistoryRandomRate");
                 clear.IsEnabled = search.Text.Length > 0;
+                exportList.IsEnabled = visible.Count > 0;
             }
             string DailyKey(DateOnly? day) => day?.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture) ?? T("HistoryUnknownDate");
             void SelectHistoryAccount(bool keepExpanded = false)
@@ -1020,8 +1094,11 @@ namespace ApeRadar
                         expanded?.GetValueOrDefault(day.Key) ?? (days.Count == 0), selectedDay => Filter(selectedDay)));
                 Filter();
             }
-            accountChoice.SelectionChanged += (_, _) => SelectHistoryAccount();
-            search.TextChanged+=(_,_)=>Filter();
+            accountChoice.SelectionChanged += (_, _) => { filteredExpansion.Clear(); SelectHistoryAccount(); };
+            void ResetFilters() { filteredExpansion.Clear(); Filter(); }
+            search.TextChanged += (_, _) => ResetFilters();
+            modeChoice.SelectionChanged += (_, _) => ResetFilters();
+            outcomeChoice.SelectionChanged += (_, _) => ResetFilters();
             void RefreshReportViews()
             {
                 setPersonalMatches(entries);

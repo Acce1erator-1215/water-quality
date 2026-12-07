@@ -173,6 +173,8 @@ namespace ApeRadar
             SetPage(false);
         }
 
+        private sealed record AnalysisShipRow(string ShipClass, string Allies, string Enemies);
+
         private void RefreshBattleAnalysis(Battlefield? battle, int chartType)
         {
             string metric = T(Properties.Settings.Default.WinrateTypeUsed == 0 ? "ListItemAccountWinrate" : "ListItemWeightedWinrate");
@@ -181,16 +183,29 @@ namespace ApeRadar
                 $"{battle.BattleStartTime.LocalDateTime.ToString(HistoryResults.DateFormat + " HH:mm", System.Globalization.CultureInfo.InvariantCulture)} · {T("AnalysisLiveRoster")}";
             string Summary(IEnumerable<Player> team, string label)
             {
-                var players = team.Where(player => WoWsNumbers.IsPlayer(player.Name)).ToArray();
-                var rates = players.Select(Battlefield.ChartWinrate).Where(rate => rate >= 0).ToArray();
-                var damage = players.Where(player => player.Battles > 0 && player.AccountAvgDamage >= 0 && double.IsFinite(player.AccountAvgDamage))
-                    .Select(player => player.AccountAvgDamage).ToArray();
-                return string.Format(T("AnalysisTeamSummary"), label, rates.Length, players.Length,
-                    rates.Length > 0 ? rates.Average().ToString("0.0%") : "—",
-                    damage.Length > 0 ? damage.Average().ToString("N0") : "—");
+                var stats = Battlefield.AnalyzeTeam(team);
+                return string.Format(T("AnalysisTeamDistribution"), label, stats.Rated, stats.Players,
+                    stats.Mean?.ToString("0.0%") ?? "—", stats.Median?.ToString("0.0%") ?? "—",
+                    stats.MeanDamage?.ToString("N0") ?? "—");
             }
             AnalysisAllies.Text = battle == null ? "" : Summary(battle.Allies, T("LabelAllies"));
             AnalysisEnemies.Text = battle == null ? "" : Summary(battle.Enemies, T("LabelEnemies"));
+            AnalysisShipComparison.Visibility = battle == null ? Visibility.Collapsed : Visibility.Visible;
+            AnalysisShipClasses.ItemsSource = battle == null ? null : new[] { "Destroyer", "Cruiser", "Battleship", "AirCarrier", "Submarine", "" }
+                .Select(type =>
+                {
+                    string key = type.Length == 0 ? "AnalysisUnknownShipClass" : ClassLabelKey(type);
+                    bool Matches(Player player) => type.Length == 0
+                        ? ClassLabelKey(player.ShipType) == "HistoryUnknown" : player.ShipType == type;
+                    var allies = battle.Allies.Where(Matches).ToArray();
+                    var enemies = battle.Enemies.Where(Matches).ToArray();
+                    return (Count: allies.Length + enemies.Length, Row: new AnalysisShipRow(T(key), PerClass(allies), PerClass(enemies)));
+                }).Where(row => row.Count > 0).Select(row => row.Row).ToArray();
+            string PerClass(Player[] team)
+            {
+                var stats = Battlefield.AnalyzeTeam(team);
+                return string.Format(T("AnalysisClassSummary"), team.Length, stats.Mean?.ToString("0.0%") ?? "—", stats.Rated);
+            }
             var valid = battle?.Allies.Concat(battle.Enemies).Select(Battlefield.ChartWinrate).Where(rate => rate >= 0).ToArray() ?? [];
             AnalysisPlots.Visibility = valid.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             AnalysisEmpty.Visibility = valid.Length == 0 ? Visibility.Visible : Visibility.Collapsed;

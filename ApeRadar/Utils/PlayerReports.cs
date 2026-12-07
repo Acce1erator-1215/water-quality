@@ -16,7 +16,13 @@ namespace ApeRadar.Utils
         {
             public string Label => $"{Name} · {Region}";
         }
-        internal sealed record Recent(DateTimeOffset From, DateTimeOffset To, ReplayStatsClient.AccountTotals Totals, bool HasTime);
+        internal sealed record Recent(DateTimeOffset From, DateTimeOffset To, ReplayStatsClient.AccountTotals Totals,
+            bool HasTime, bool PartialWindow);
+        internal sealed record SavedSnapshot(DateTimeOffset Timestamp, bool HasTime, long Battles)
+        {
+            public string Label => Timestamp.ToString(HasTime ? HistoryResults.TimestampFormat : HistoryResults.DateFormat,
+                CultureInfo.InvariantCulture);
+        }
 
         private static Microsoft.Data.Sqlite.SqliteConnection Open(string path)
         {
@@ -83,13 +89,17 @@ namespace ApeRadar.Utils
             command.CommandText = """
                 INSERT OR IGNORE INTO player_snapshots(region,id,captured,day,totals)
                 SELECT $region,$id,$captured,$day,$totals
-                WHERE NOT EXISTS (SELECT 1 FROM player_snapshots WHERE region=$region AND id=$id AND day=$day)
+                WHERE $totals IS NOT (
+                    SELECT totals FROM player_snapshots
+                    WHERE region=$region AND id=$id AND day=$day AND captured <= $captured
+                    ORDER BY captured DESC LIMIT 1
+                )
                 """;
             command.Parameters.AddWithValue("$region", region.ToString());
             command.Parameters.AddWithValue("$id", account.Id);
             command.Parameters.AddWithValue("$captured", when.ToUnixTimeSeconds());
             command.Parameters.AddWithValue("$day", DateKey(DateOnly.FromDateTime(when.LocalDateTime)));
-            command.Parameters.AddWithValue("$totals", JsonConvert.SerializeObject(account));
+            command.Parameters.AddWithValue("$totals", EncodeCounters(account));
             command.ExecuteNonQuery();
         }
 
@@ -99,7 +109,7 @@ namespace ApeRadar.Utils
             using var command = db.CreateCommand();
             command.CommandText = """
                 INSERT INTO favorite_checks(region,name,day) VALUES ($region,$name,$day)
-                ON CONFLICT(region,name) DO UPDATE SET day=excluded.day
+                ON CONFLICT(region,name) DO UPDATE SET day=MAX(favorite_checks.day,excluded.day)
                 """;
             command.Parameters.AddWithValue("$region", favorite.Region.ToString());
             command.Parameters.AddWithValue("$name", favorite.Name);
@@ -144,7 +154,7 @@ namespace ApeRadar.Utils
                     throw new InvalidDataException("ISAC snapshot counters do not match the selected player.");
                 captured.Value = seconds;
                 day.Value = DateKey(DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime));
-                totals.Value = JsonConvert.SerializeObject(account with { Modes = modes, Ships = ships });
+                totals.Value = EncodeCounters(account with { Modes = modes, Ships = ships });
                 added += command.ExecuteNonQuery();
             }
             transaction.Commit();
@@ -159,18 +169,57 @@ namespace ApeRadar.Utils
             => Compare(region, account, now, days > 0 ? DateOnly.FromDateTime(now.AddDays(-days).LocalDateTime) : DateOnly.MinValue, path,
                 days > 0 ? now.AddDays(-days).ToUnixTimeSeconds() : 0);
 
+        internal static Recent? CompareFrom(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
+            SavedSnapshot selected, string? path = null) => Compare(region, account, now, DateOnly.MinValue, path, selected: selected);
+
+        internal static SavedSnapshot[] SavedSnapshots(Server region, string accountId, DateTimeOffset now, string? path = null)
+        {
+            using var db = Open(path ?? PathName);
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                SELECT day,captured,totals FROM (
+                    SELECT day,captured,totals FROM player_snapshots WHERE region=$region AND id=$id AND captured < $latest
+                    UNION ALL
+                    SELECT day,NULL,totals FROM reports WHERE region=$region AND id=$id AND day <= $to
+                ) ORDER BY day DESC,captured DESC
+                """;
+            command.Parameters.AddWithValue("$region", region.ToString());
+            command.Parameters.AddWithValue("$id", accountId);
+            command.Parameters.AddWithValue("$latest", now.ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("$to", DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
+            var snapshots = new List<SavedSnapshot>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var timestamp = SnapshotTime(reader);
+                if (timestamp.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
+                try
+                {
+                    var account = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
+                    if (account is { Hidden: false, Modes: not null } && account.Id == accountId &&
+                        account.Modes.FirstOrDefault(mode => mode.Mode == "pvp") is { Battles: >= 0 } total)
+                        snapshots.Add(new SavedSnapshot(timestamp, !reader.IsDBNull(1), total.Battles));
+                }
+                catch (JsonException ex)
+                { LogUtils.WriteError("Read saved player snapshot", ex); }
+            }
+            return snapshots.ToArray();
+        }
+
         private static Recent? Compare(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
-            DateOnly from, string? path, long earliest = 0)
+            DateOnly from, string? path, long earliest = 0, SavedSnapshot? selected = null)
         {
             using var db = Open(path ?? PathName);
             using var command = db.CreateCommand();
             command.CommandText = """
                 SELECT day,captured,totals FROM (
                     SELECT day,captured,totals FROM player_snapshots
-                    WHERE region=$region AND id=$id AND day >= $from AND captured BETWEEN $earliest AND $latest
+                    WHERE region=$region AND id=$id AND day >= $from AND captured >= $earliest AND captured < $latest
                     UNION ALL
                     SELECT day,NULL,totals FROM reports WHERE region=$region AND id=$id AND day BETWEEN $legacyFrom AND $to
-                ) ORDER BY day,captured LIMIT 1
+                ) WHERE ($selectedCaptured IS NULL AND $selectedDay IS NULL) OR captured=$selectedCaptured
+                    OR (captured IS NULL AND day=$selectedDay)
+                ORDER BY day,captured
                 """;
             command.Parameters.AddWithValue("$region", region.ToString());
             command.Parameters.AddWithValue("$id", account.Id);
@@ -179,32 +228,68 @@ namespace ApeRadar.Utils
             command.Parameters.AddWithValue("$to", DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
             command.Parameters.AddWithValue("$earliest", earliest);
             command.Parameters.AddWithValue("$latest", now.ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("$selectedCaptured", selected is { HasTime: true }
+                ? selected.Timestamp.ToUnixTimeSeconds() : DBNull.Value);
+            command.Parameters.AddWithValue("$selectedDay", selected is { HasTime: false }
+                ? DateKey(DateOnly.FromDateTime(selected.Timestamp.LocalDateTime)) : DBNull.Value);
             using var reader = command.ExecuteReader();
-            if (!reader.Read() || JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2)) is not { } previous)
-                return null;
+            while (reader.Read())
+            {
+                bool hasTime = !reader.IsDBNull(1);
+                var baseline = SnapshotTime(reader);
+                if (baseline.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
+                try
+                {
+                    var previous = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
+                    if (previous is not { Hidden: false, Modes: not null, Ships: not null } || previous.Id != account.Id) continue;
+                    var totals = CompareCounters(account, previous);
+                    if (totals == null) continue;
+                    bool partialWindow = earliest > 0 && (!hasTime || baseline.ToUnixTimeSeconds() > earliest);
+                    return new Recent(baseline, now, totals, hasTime, partialWindow);
+                }
+                catch (JsonException ex)
+                { LogUtils.WriteError("Read saved player snapshot", ex); }
+            }
+            return null;
+        }
+
+        private static DateTimeOffset SnapshotTime(Microsoft.Data.Sqlite.SqliteDataReader reader) =>
+            reader.IsDBNull(1)
+                ? new DateTimeOffset(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue))
+                : DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(1)).ToLocalTime();
+
+        private static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
+            ReplayStatsClient.AccountTotals previous)
+        {
             var oldModes = previous.Modes.ToDictionary(row => row.Mode);
             var modes = account.Modes.Select(row => Difference(row, oldModes.GetValueOrDefault(row.Mode)))
                 .OfType<ReplayStatsClient.AccountMode>().ToArray();
-            if (modes.FirstOrDefault(row => row.Mode == "pvp") is not { Battles: > 0 } total) return null;
+            if (modes.FirstOrDefault(row => row.Mode == "pvp") is not { } total) return null;
+            if (modes.Where(row => row.Mode != "pvp").Sum(row => row.Battles) > total.Battles)
+                modes = [total];
             var oldShips = previous.Ships.ToDictionary(row => (row.ShipId, row.Stats.Mode), row => row.Stats);
+            var completeBaselines = oldModes.Values.Where(prior =>
+                previous.Ships.Where(ship => ship.Stats.Mode == prior.Mode).Sum(ship => ship.Stats.Battles) == prior.Battles)
+                .Select(prior => prior.Mode).ToHashSet();
             var ships = account.Ships.Select(ship =>
             {
                 var old = oldShips.GetValueOrDefault((ship.ShipId, ship.Stats.Mode));
-                var difference = Difference(ship.Stats, old, wasAbsent: true);
+                var difference = Difference(ship.Stats, old, wasAbsent: completeBaselines.Contains(ship.Stats.Mode));
                 return difference is { Battles: > 0 } ? ship with { Stats = difference } : null;
             }).OfType<ReplayStatsClient.ShipMode>().ToArray();
-            var completeModes = modes.Where(mode =>
-                oldModes.TryGetValue(mode.Mode, out var prior) &&
-                previous.Ships.Where(ship => ship.Stats.Mode == mode.Mode).Sum(ship => ship.Stats.Battles) == prior.Battles &&
-                ships.Where(ship => ship.Stats.Mode == mode.Mode).Sum(ship => ship.Stats.Battles) == mode.Battles)
+            var consistentModes = modes.Where(mode =>
+                ships.Where(ship => ship.Stats.Mode == mode.Mode).Sum(ship => ship.Stats.Battles) <= mode.Battles)
                 .Select(mode => mode.Mode).ToHashSet();
-            ships = ships.Where(ship => completeModes.Contains(ship.Stats.Mode)).ToArray();
-            bool hasTime = !reader.IsDBNull(1);
-            var baseline = !hasTime
-                ? new DateTimeOffset(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue))
-                : DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(1)).ToLocalTime();
-            return new Recent(baseline, now, account with { Modes = modes, Ships = ships }, hasTime);
+            return account with { Modes = modes, Ships = ships.Where(ship => consistentModes.Contains(ship.Stats.Mode)).ToArray() };
         }
+
+        private static string EncodeCounters(ReplayStatsClient.AccountTotals account) => JsonConvert.SerializeObject(account with
+        {
+            Clan = null, ClanColor = null, Karma = null, Emblem = null,
+            Modes = account.Modes.OrderBy(row => row.Mode, StringComparer.Ordinal).ToArray(),
+            Ships = account.Ships.OrderBy(row => row.ShipId, StringComparer.Ordinal)
+                .ThenBy(row => row.Stats.Mode, StringComparer.Ordinal).ToArray()
+        });
 
         private static string DateKey(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
