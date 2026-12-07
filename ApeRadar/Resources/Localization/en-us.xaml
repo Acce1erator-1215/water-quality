@@ -579,6 +579,8 @@
     <system:String x:Key="PersonalSnapshotBxp">Vortex snapshots · avg. {0} BXP across {1} battles · {2} – {3}</system:String>
     <system:String x:Key="PersonalReplayBxp">Local replay scoreboards · avg. {0} BXP across {1} recorded battles</system:String>
     <system:String x:Key="PersonalReplayBxpShips">Replay BXP by ship</system:String>
+    <system:String x:Key="PersonalTableBxpCoverage">BXP with a fraction is the average from local replay scoreboards. The fraction shows replay scores / battles in the row.</system:String>
+    <system:String x:Key="PersonalOnlineBxpUnavailable">Online history does not include BXP. This player has no readable local replay scores for the selected period.</system:String>
     <system:String x:Key="PersonalCheckingReplayBxp">Checking local replay scoreboards…</system:String>
     <system:String x:Key="PersonalSnapshotUnavailable">No complete breakdown for this period.</system:String>
     <system:String x:Key="PersonalSnapshotCoverage">Vortex · Random Battles between the two displayed snapshots.</system:String>

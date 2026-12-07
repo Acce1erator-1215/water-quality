@@ -272,17 +272,21 @@ namespace ApeRadar
                     showingOnline = remote != null && (report == null || (onlineOverride ?? OnlineRecent.PreferOnline(report, remote)));
                     webRecent.Content = canSwitchSource && showingOnline ? R("PersonalShowSnapshots") : R("PersonalOnlineRecent");
                     webRecent.IsEnabled = historyRequest == null || canSwitchSource;
-                    var experiencePanel = new StackPanel();
-                    if (selectedSnapshot == null && (showingOnline || report?.Totals.Modes.First(mode => mode.Mode == "pvp").Xp == null))
+                    if (selectedSnapshot == null && (showingOnline || report?.Totals.Modes.Any(mode => mode.Battles > 0 && mode.Xp == null) == true ||
+                        report?.Totals.Ships.Any(ship => ship.Stats.Battles > 0 && ship.Stats.Xp == null) == true))
                     {
                         LoadReplayExperience(other, current.Id, otherDays);
-                        ShowSupplementalExperience(experiencePanel, showingOnline ? report : null, replayExperience,
-                            replayExperienceRequest != null);
                     }
                     if (showingOnline && remote != null)
                     {
                         dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
-                        RenderOnlineRecent(recentReport, remote, expected, otherDays, experiencePanel);
+                        RenderOnlineRecent(recentReport, remote, expected, otherDays, replayExperience);
+                        var firstDay = otherDays > 0 ? onlineObservedAt.LocalDateTime.Date.AddDays(1 - otherDays) : DateTime.MinValue;
+                        var localSamples = replayExperience.Where(sample => sample.PlayedAt?.LocalDateTime >= firstDay).ToArray();
+                        ShowSupplementalExperience(recentReport, report, localSamples, replayExperienceRequest != null);
+                        if (localSamples.Length == 0 && replayExperienceRequest == null && report?.Totals.Modes
+                            .First(mode => mode.Mode == "pvp").Xp == null)
+                            ReportText(recentReport, R("PersonalOnlineBxpUnavailable"), 12, "Muted");
                     }
                     else if (report != null && !(historyRequest != null && remote == null && report.PartialWindow &&
                         onlineOverride != false && report.Totals.Modes.First(mode => mode.Mode == "pvp").Battles == 0))
@@ -290,11 +294,14 @@ namespace ApeRadar
                         string fromFormat = report.HasTime ? HistoryResults.TimestampFormat : HistoryResults.DateFormat;
                         dateRange.Text = $"{report.From.ToString(fromFormat, CultureInfo.InvariantCulture)} – " +
                             report.To.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture);
-                        RenderPlayerRecent(recentReport, report, expected);
+                        var samples = report.HasTime && selectedSnapshot == null ? replayExperience.Where(sample =>
+                            sample.PlayedAt > report.From && sample.PlayedAt <= report.To).ToArray() : [];
+                        RenderPlayerRecent(recentReport, report, expected, samples);
+                        if (selectedSnapshot == null && report.Totals.Modes.First(mode => mode.Mode == "pvp").Xp == null)
+                            ShowSupplementalExperience(recentReport, null, samples, replayExperienceRequest != null);
                     }
                     else ReportText(recentReport, R(selectedSnapshot != null ? "PersonalSnapshotIncompatible" :
                         historyRequest != null ? "PersonalLoadingOnlineHistory" : "PersonalNoPlayerSnapshot"), 15);
-                    if (!showingOnline && experiencePanel.Children.Count > 0) recentReport.Children.Add(experiencePanel);
                     return;
                 }
                 if (accountChoice.SelectedItem is not HistoryAccount { Name: string name } account ||
@@ -866,9 +873,10 @@ namespace ApeRadar
             return popup.ShowDialog() == true ? table.SelectedItem as PlayerReports.SavedSnapshot : null;
         }
 
-        private void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected, int requestedDays,
-            StackPanel experiencePanel)
+        internal static void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected, int requestedDays,
+            ReplayPostBattle.ParticipantExperience[] replays)
         {
+            var experience = OnlineRecent.ReplayExperience(recent, replays);
             var rows = recent.Modes.Where(mode => mode.Battles > 0).ToArray();
             long battles = rows.Sum(mode => mode.Battles);
             long? wins = rows.All(mode => mode.Wins >= 0) ? rows.Sum(mode => mode.Wins) : null;
@@ -887,7 +895,6 @@ namespace ApeRadar
             RatingStrip(report, Rating(recent.Ships, battles));
             ReportMetrics(report, battles.ToString(), Average(wins, battles, "0.##%"),
                 Average(damage, battles, "0"), Frags(recent.Ships, battles), "—");
-            if (experiencePanel.Children.Count > 0) report.Children.Add(experiencePanel);
             if (rows.Length > 0)
             {
                 ReportSection(report, R("PersonalByDivision"), compact: true);
@@ -897,7 +904,7 @@ namespace ApeRadar
                     var ships = recent.Ships.Where(ship => ship.Stats.Mode == mode.Mode).ToArray();
                     return new PersonalMode(
                         DivisionLabel(mode.Mode switch { "pvp_solo" => 1, "pvp_div2" => 2, "pvp_div3" => 3, _ => null }),
-                        mode.Battles.ToString(), "—", Rating(ships, mode.Battles)?.Label ?? "—",
+                        mode.Battles.ToString(), experience.ByMode.GetValueOrDefault(mode.Mode, "—"), Rating(ships, mode.Battles)?.Label ?? "—",
                         Average(mode.Wins < 0 ? null : mode.Wins, mode.Battles, "0.##%"),
                         Average(mode.Damage, mode.Battles, "0"), Frags(ships, mode.Battles), "—");
                 }).ToArray();
@@ -915,7 +922,8 @@ namespace ApeRadar
                 {
                     long count = ship.Sum(row => row.Stats.Battles);
                     return new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ship.Key)),
-                        ShipInfoUtils.GetShipNameByID(ship.Key, Models.Language.EN_US), (int)count, "—",
+                        ShipInfoUtils.GetShipNameByID(ship.Key, Models.Language.EN_US), (int)count,
+                        experience.ByShip.GetValueOrDefault(ship.Key, "—"),
                         Rating(ship, count)?.Label ?? "—",
                         Average(ship.All(row => row.Stats.Wins >= 0) ? ship.Sum(row => row.Stats.Wins) : null, count, "0.##%"),
                         Average(ship.All(row => row.Stats.Damage.HasValue) ? ship.Sum(row => row.Stats.Damage!.Value) : null, count, "0"),
@@ -929,10 +937,13 @@ namespace ApeRadar
             ReportText(report, recent.Partial && requestedDays > 0
                 ? string.Format(R("PersonalOnlineDayCoverage"), recent.CompleteDays, requestedDays) :
                 R(recent.Partial ? "PersonalOnlinePartial" : "PersonalOnlineCoverage"), 12, "Muted");
+            if (experience.ByMode.Count + experience.ByShip.Count > 0)
+                ReportText(report, R("PersonalTableBxpCoverage"), 12, "Muted");
             ReportText(report, R("PersonalOnlineMissingFields"), 12, "Muted");
         }
 
-        private void RenderPlayerRecent(StackPanel report, PlayerReports.Recent recent, JObject? expected)
+        private void RenderPlayerRecent(StackPanel report, PlayerReports.Recent recent, JObject? expected,
+            ReplayPostBattle.ParticipantExperience[] replays)
         {
             var account = recent.Totals;
             var total = account.Modes.First(mode => mode.Mode == "pvp");
@@ -944,6 +955,16 @@ namespace ApeRadar
                 return;
             }
             var ships = account.Ships.Where(ship => ship.Stats.Mode == "pvp").ToArray();
+            var byMode = replays.ToLookup(replay => replay.Mode);
+            var byShip = replays.ToLookup(replay => replay.ShipId);
+            bool hasReplayXp = false;
+            string Experience(ReplayStatsClient.AccountMode row, IEnumerable<ReplayPostBattle.ParticipantExperience> samples)
+            {
+                if (row.Xp.HasValue) return Average(row.Xp, row.Battles, "0");
+                string value = ReplayPostBattle.SampleLabel(samples.ToArray(), row.Battles);
+                hasReplayXp |= value != "—";
+                return value;
+            }
             PersonalRating.Rating? Rating(IEnumerable<ReplayStatsClient.ShipMode> rows, long battles) =>
                 PersonalRating.Calculate(rows.Select(ship => new PersonalRating.ShipResult(ship.ShipId, ship.Stats.Battles,
                     ship.Stats.Wins, ship.Stats.Damage, ship.Stats.Frags)), expected, battles);
@@ -957,7 +978,7 @@ namespace ApeRadar
             var divisions = ModeTable();
             var divisionRows = account.Modes.Where(mode => mode.Mode != "pvp" && mode.Battles > 0).Select(mode =>
                 new PersonalMode(DivisionLabel(mode.Mode switch { "pvp_solo" => 1, "pvp_div2" => 2, "pvp_div3" => 3, _ => null }),
-                    mode.Battles.ToString(), Average(mode.Xp, mode.Battles, "0"),
+                    mode.Battles.ToString(), Experience(mode, byMode[mode.Mode]),
                     Rating(account.Ships.Where(ship => ship.Stats.Mode == mode.Mode), mode.Battles)?.Label ?? "—",
                     Average(mode.Wins, mode.Battles, "0.##%"), Average(mode.Damage, mode.Battles, "0"),
                     Average(mode.Frags, mode.Battles, "0.##"), Average(mode.Planes, mode.Battles, "0.##"))).ToArray();
@@ -979,7 +1000,7 @@ namespace ApeRadar
                 table.ItemsSource = ships.OrderByDescending(ship => ship.Stats.Battles).Select(ship =>
                     new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ship.ShipId)),
                         ShipInfoUtils.GetShipNameByID(ship.ShipId, Models.Language.EN_US), (int)ship.Stats.Battles,
-                        Average(ship.Stats.Xp, ship.Stats.Battles, "0"), Rating([ship], ship.Stats.Battles)?.Label ?? "—",
+                        Experience(ship.Stats, byShip[ship.ShipId]), Rating([ship], ship.Stats.Battles)?.Label ?? "—",
                         Average(ship.Stats.Wins, ship.Stats.Battles, "0.##%"), Average(ship.Stats.Damage, ship.Stats.Battles, "0"),
                         Average(ship.Stats.Frags, ship.Stats.Battles, "0.##"), Average(ship.Stats.Planes, ship.Stats.Battles, "0.##"))).ToArray();
                 table.RowHeight = table.ColumnHeaderHeight = 34;
@@ -989,6 +1010,7 @@ namespace ApeRadar
                     ReportText(report, string.Format(R("PersonalOnlineShipCoverage"), covered, total.Battles), 12, "Muted");
             }
             ReportText(report, coverage, 12, "Muted");
+            if (hasReplayXp) ReportText(report, R("PersonalTableBxpCoverage"), 12, "Muted");
         }
 
         private void RenderOverall(StackPanel report, string name, Server server, ReplayStatsClient.AccountTotals account,
@@ -1045,7 +1067,8 @@ namespace ApeRadar
                         Fill = new SolidColorPaint(SKColor.Parse(ClassColor(type)))
                     }).ToArray() };
                 groups.Children.Add(ring);
-                var byClass = StatsTable(("PersonalShipClass", nameof(PersonalMode.Mode), .85),
+                var byClass = StatsTable((DataTemplate)FindResource("ReportShipClass"),
+                    ("PersonalShipClass", nameof(PersonalMode.Mode), .85),
                     ("ColBattles", nameof(PersonalMode.Battles), 1), ("PersonalBaseXp", nameof(PersonalMode.Xp), 1),
                     ("ColWR", nameof(PersonalMode.WinRate), 1), ("ColDmg", nameof(PersonalMode.Damage), 1),
                     ("PersonalFrags", nameof(PersonalMode.Frags), 1));
@@ -1099,7 +1122,7 @@ namespace ApeRadar
             "AirCarrier" => "#FFBE35", "Submarine" => "#858585", _ => "#B9B9B9"
         };
 
-        private DataGrid ModeTable() => StatsTable(("PersonalMode", nameof(PersonalMode.Mode), 1.15),
+        private static DataGrid ModeTable() => StatsTable(("PersonalMode", nameof(PersonalMode.Mode), 1.15),
             ("ColBattles", nameof(PersonalMode.Battles), 1), ("PersonalBaseXp", nameof(PersonalMode.Xp), 1),
             ("PersonalRating", nameof(PersonalMode.Rating), 1), ("ColWR", nameof(PersonalMode.WinRate), 1),
             ("ColDmg", nameof(PersonalMode.Damage), 1), ("PersonalFrags", nameof(PersonalMode.Frags), 1),
@@ -1188,7 +1211,7 @@ namespace ApeRadar
             report.Children.Add(identity);
         }
 
-        private void RatingStrip(StackPanel report, PersonalRating.Rating? rating)
+        private static void RatingStrip(StackPanel report, PersonalRating.Rating? rating)
         {
             var label = new TextBlock { FontSize = 29, Foreground = Brushes.White, TextAlignment = TextAlignment.Center };
             label.Inlines.Add($"PR {rating?.Value.ToString("0") ?? "—"}");
@@ -1201,7 +1224,7 @@ namespace ApeRadar
             report.Children.Add(strip);
         }
 
-        private void ReportMetrics(StackPanel report, string battles, string winRate, string damage, string frags, string planes)
+        private static void ReportMetrics(StackPanel report, string battles, string winRate, string damage, string frags, string planes)
         {
             var cards = new UniformGrid { Columns = 5, Margin = new Thickness(-4, 0, -4, 0) };
             foreach (var (key, value) in new[]
@@ -1286,7 +1309,10 @@ namespace ApeRadar
             return choice;
         }
 
-        private DataGrid StatsTable(params (string Label, string Property, double Width)[] columns)
+        private static DataGrid StatsTable(params (string Label, string Property, double Width)[] columns) =>
+            StatsTable(null, columns);
+
+        private static DataGrid StatsTable(DataTemplate? shipClassTemplate, params (string Label, string Property, double Width)[] columns)
         {
             var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, HeadersVisibility = DataGridHeadersVisibility.Column,
                 CanUserAddRows = false, CanUserDeleteRows = false, CanUserReorderColumns = false, CanUserResizeColumns = false,
@@ -1308,7 +1334,7 @@ namespace ApeRadar
                 if (column.Label == "PersonalShipClass")
                 {
                     grid.Columns.Add(new DataGridTemplateColumn { Header = header,
-                        CellTemplate = (DataTemplate)FindResource("ReportShipClass"),
+                        CellTemplate = shipClassTemplate,
                         Width = new DataGridLength(column.Width, DataGridLengthUnitType.Star), MinWidth = 56 });
                     continue;
                 }
@@ -1329,11 +1355,11 @@ namespace ApeRadar
                     }));
                 else style.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.White));
                 var display = new Binding(column.Property);
-                if (column.Label is "PersonalRating" or "PersonalBaseXp" or "ColDmg" or "PersonalFrags" or "PersonalPlanes")
+                if (column.Label is "PersonalRating" or "ColDmg" or "PersonalFrags" or "PersonalPlanes")
                     display.Converter = new ReportValueConverter(null, false);
                 grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = display, ElementStyle = style,
                     Width = new DataGridLength(column.Width, DataGridLengthUnitType.Star),
-                    MinWidth = column.Label == "ColShip" ? 105 : column.Label == "PersonalMode" ? 94 : 40 });
+                    MinWidth = column.Label is "ColShip" or "PersonalBaseXp" ? 105 : column.Label == "PersonalMode" ? 94 : 40 });
             }
             return grid;
         }

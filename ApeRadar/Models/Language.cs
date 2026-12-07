@@ -49,7 +49,8 @@ namespace ApeRadar.Models
         public static ResourceDictionary GetResourceDictionaryByLanguage(Language language)
         {
             string locale = GetNameByLanguage(Resolve(language)).ToLowerInvariant().Replace('_', '-');
-            return new ResourceDictionary { Source = new Uri($"/Resources/Localization/{locale}.xaml", UriKind.Relative) };
+            string assemblyName = typeof(LanguageExt).Assembly.GetName().Name!;
+            return new ResourceDictionary { Source = new Uri($"/{assemblyName};component/Resources/Localization/{locale}.xaml", UriKind.Relative) };
         }
     }
 }

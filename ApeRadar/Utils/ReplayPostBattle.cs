@@ -12,7 +12,10 @@ namespace ApeRadar.Utils
     internal static class ReplayPostBattle
     {
         internal sealed record Result(string Outcome, int? Damage, int? Frags, int? Experience, int? Planes, int? Division);
-        internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience);
+        internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience, int? Division, DateTimeOffset? PlayedAt = null)
+        {
+            public string? Mode => Division switch { 1 => "pvp_solo", 2 => "pvp_div2", 3 => "pvp_div3", _ => null };
+        }
         private sealed record Cached(string Revision, string Player, string Ship, Result? Value);
         private static readonly ConcurrentDictionary<string, Cached> Cache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -58,12 +61,13 @@ namespace ApeRadar.Utils
                 try
                 {
                     var arena = FileUtils.ReadReplayArenaInfo(path);
-                    if (!HistoryResults.IsRandom(ReplayCatalog.MatchGroup(arena)) || arena["vehicles"] is not JArray vehicles) continue;
+                    if (!HistoryResults.IsRandom(ReplayCatalog.MatchGroup(arena)) || arena["vehicles"] is not JArray vehicles ||
+                        HistoryResults.Timestamp((string?)arena["dateTime"] ?? "") is not DateTime playedAt) continue;
                     var entry = vehicles.OfType<JObject>().FirstOrDefault(vehicle =>
                         string.Equals((string?)vehicle["name"], player, StringComparison.OrdinalIgnoreCase));
                     if ((string?)entry?["shipId"] is string ship &&
                         ReadParticipantExperience(path, account, player, ship, token) is { } score)
-                        scores.TryAdd(score.ArenaId, score);
+                        scores.TryAdd(score.ArenaId, score with { PlayedAt = new DateTimeOffset(playedAt) });
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileFormatException or
                     ArgumentException or InvalidCastException)
@@ -89,7 +93,14 @@ namespace ApeRadar.Utils
         {
             var row = PlayerRow(document, account, player, ship);
             return row != null && Counter(row[row.Count == 550 ? 416 : 404]) is > 0 and var experience
-                ? new ParticipantExperience(arena, ship, experience) : null;
+                ? new ParticipantExperience(arena, ship, experience, DivisionSize(row, (JObject)document["playersPublicInfo"]!))
+                : null;
+        }
+
+        internal static string SampleLabel(ParticipantExperience[] samples, long battles)
+        {
+            if (samples.Length == 0 || samples.Length > battles) return "—";
+            return $"{samples.Average(sample => sample.Experience):0} ({samples.Length}/{battles})";
         }
 
         private static JArray? PlayerRow(JObject document, string account, string player, string ship)
@@ -111,6 +122,15 @@ namespace ApeRadar.Utils
         internal static long? DivisionId(JArray row) =>
             (long?)row[14] is >= 0 and var initial ? initial : (long?)row[8] is >= 0 and var group ? group : null;
 
+        private static int? DivisionSize(JArray player, JObject roster)
+        {
+            if (DivisionId(player) is not long group) return null;
+            if (group == 0) return 1;
+            int members = roster.Values().OfType<JArray>().Count(row => row.Count == player.Count &&
+                JToken.DeepEquals(row[6], player[6]) && DivisionId(row) == group);
+            return members is 2 or 3 ? members : null;
+        }
+
         internal static Result? Decode(JObject document, string player, string ship)
         {
             if (WoWsNumbers.AccountId((string?)document["accountDBID"]) is not string account ||
@@ -124,24 +144,13 @@ namespace ApeRadar.Utils
             int? Number(int index) => Counter(own[index]);
             int? aircraft = Number(280 + shift) is int fromShip && Number(281 + shift) is int fromAircraft &&
                 (long)fromShip + fromAircraft <= int.MaxValue ? fromShip + fromAircraft : null;
-            int? division = null;
-            if (DivisionId(own) is long group)
-            {
-                if (group == 0) division = 1;
-                else
-                {
-                    int members = roster.Values().OfType<JArray>().Count(row => row.Count == own.Count &&
-                        JToken.DeepEquals(row[6], own[6]) && DivisionId(row) == group);
-                    if (members is 2 or 3) division = members;
-                }
-            }
             string outcome = (int?)common[3] switch
             {
                 0 or 1 => JToken.DeepEquals(common[3], own[6]) ? "win" : "loss",
                 -1 => "draw", _ => "unknown"
             };
             return new Result(outcome, Number(426 + shift), Number(32),
-                Number(404 + shift) is > 0 and var xp ? xp : null, aircraft, division);
+                Number(404 + shift) is > 0 and var xp ? xp : null, aircraft, DivisionSize(own, roster));
 
         }
 

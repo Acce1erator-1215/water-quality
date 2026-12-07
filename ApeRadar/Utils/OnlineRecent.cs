@@ -19,8 +19,12 @@ namespace ApeRadar.Utils
         internal sealed record Mode(string Name, Bucket[] Daily, Bucket[] Weekly,
             ShipRow[]? DailyShips = null, ShipRow[]? WeeklyShips = null, ShipTrend[]? Trends = null);
         internal sealed record Summary(DateOnly From, DateOnly To, ReplayStatsClient.AccountMode[] Modes,
-            bool Partial, ReplayStatsClient.ShipMode[] Ships, int CompleteDays);
+            bool Partial, ReplayStatsClient.ShipMode[] Ships, int CompleteDays,
+            IReadOnlyDictionary<string, Bucket[]> ModeIntervals,
+            IReadOnlyDictionary<(string Mode, string ShipId), Bucket[]> ShipIntervals);
+        internal sealed record ExperienceLabels(IReadOnlyDictionary<string, string> ByMode, IReadOnlyDictionary<string, string> ByShip);
         private static readonly string[] Modes = ["pvp_solo", "pvp_div2", "pvp_div3"];
+        private static readonly TimeZoneInfo NightlyUpdateZone = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
         private static readonly HttpClient Client = new(new HttpClientHandler { MaxConnectionsPerServer = 6 })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_000_000 };
 
@@ -165,6 +169,8 @@ namespace ApeRadar.Utils
             var counts = new List<ReplayStatsClient.AccountMode>();
             var ships = new List<ReplayStatsClient.ShipMode>();
             var coverage = new List<HashSet<DateOnly>>();
+            var modeIntervals = new Dictionary<string, Bucket[]>();
+            var shipIntervals = new Dictionary<(string, string), Bucket[]>();
             foreach (var mode in source)
             {
                 var daily = mode.Daily.Where(bucket => bucket.From >= start && bucket.To <= today).ToArray();
@@ -176,8 +182,9 @@ namespace ApeRadar.Utils
                 coverage.Add(selected.SelectMany(bucket => Enumerable.Range(0, bucket.To.DayNumber - bucket.From.DayNumber + 1)
                     .Select(offset => bucket.From.AddDays(offset))).ToHashSet());
                 used.AddRange(selected);
+                modeIntervals[mode.Name] = selected;
                 var total = Aggregate(mode.Name, selected);
-                var matched = new List<ReplayStatsClient.ShipMode>();
+                var matched = new List<(ReplayStatsClient.ShipMode Ship, Bucket[] Intervals)>();
                 foreach (var trend in mode.Trends ?? [])
                 {
                     var shipBuckets = selected.Select(interval =>
@@ -195,9 +202,16 @@ namespace ApeRadar.Utils
                             shipBuckets.Any(used => used.From == bucket.From && used.To == bucket.To)) ? summary.Frags : null;
                     }
                     var frags = Frags(mode.DailyShips, trend.Daily) ?? Frags(mode.WeeklyShips, trend.Weekly);
-                    matched.Add(new ReplayStatsClient.ShipMode(trend.Id, stats with { Frags = frags }));
+                    matched.Add((new ReplayStatsClient.ShipMode(trend.Id, stats with { Frags = frags }), shipBuckets));
                 }
-                if (matched.Sum(ship => ship.Stats.Battles) <= total.Battles) ships.AddRange(matched);
+                if (matched.Sum(item => item.Ship.Stats.Battles) <= total.Battles)
+                {
+                    foreach (var (ship, intervals) in matched)
+                    {
+                        ships.Add(ship);
+                        shipIntervals[(mode.Name, ship.ShipId)] = intervals;
+                    }
+                }
                 counts.Add(total);
             }
             if (used.Count == 0) return null;
@@ -205,7 +219,47 @@ namespace ApeRadar.Utils
             var to = used.Max(bucket => bucket.To);
             int completeDays = coverage.Count == Modes.Length ? coverage[0].Count(day => coverage.All(dates => dates.Contains(day))) : 0;
             return new Summary(from, to, counts.ToArray(), coverage.Count != Modes.Length ||
-                completeDays != today.DayNumber - (days == 0 ? from : start).DayNumber + 1, ships.ToArray(), completeDays);
+                completeDays != today.DayNumber - (days == 0 ? from : start).DayNumber + 1, ships.ToArray(), completeDays,
+                modeIntervals, shipIntervals);
+        }
+
+        internal static ExperienceLabels ReplayExperience(Summary summary, ReplayPostBattle.ParticipantExperience[] replays)
+        {
+            // Battle Intel's daily charts use the preceding play date for the 03:00 Berlin snapshot.
+            var dated = replays.Where(replay => replay.PlayedAt.HasValue && replay.Mode != null).DistinctBy(replay => replay.ArenaId)
+                .Select(replay => (Replay: replay, Day: DateOnly.FromDateTime(
+                    TimeZoneInfo.ConvertTime(replay.PlayedAt!.Value, NightlyUpdateZone).DateTime.AddHours(-3))))
+                .ToLookup(item => item.Replay.Mode!);
+            var byMode = new Dictionary<string, string>();
+            var byShip = new Dictionary<string, string>();
+            var modeSamples = new Dictionary<string, (ReplayPostBattle.ParticipantExperience Replay, DateOnly Day)[]>();
+            foreach (var row in summary.Modes.Where(row => row.Battles > 0))
+            {
+                var samples = InIntervals(dated[row.Mode], summary.ModeIntervals[row.Mode]).ToArray();
+                modeSamples[row.Mode] = samples;
+                if (samples.Length > 0)
+                    byMode[row.Mode] = ReplayPostBattle.SampleLabel(samples.Select(item => item.Replay).ToArray(), row.Battles);
+            }
+            foreach (var group in summary.Ships.GroupBy(ship => ship.ShipId))
+            {
+                var samples = group.SelectMany(row => InIntervals(
+                    modeSamples[row.Stats.Mode].Where(item => item.Replay.ShipId == row.ShipId),
+                    summary.ShipIntervals[(row.Stats.Mode, row.ShipId)])).Select(item => item.Replay).ToArray();
+                if (samples.Length > 0) byShip[group.Key] = ReplayPostBattle.SampleLabel(samples, group.Sum(row => row.Stats.Battles));
+            }
+            return new(byMode, byShip);
+
+            static IEnumerable<(ReplayPostBattle.ParticipantExperience Replay, DateOnly Day)> InIntervals(
+                IEnumerable<(ReplayPostBattle.ParticipantExperience Replay, DateOnly Day)> data, Bucket[] intervals)
+            {
+                var samples = data.ToArray();
+                foreach (var interval in intervals.Where(interval => interval.Battles > 0))
+                {
+                    var matched = samples.Where(item => item.Day >= interval.From && item.Day <= interval.To).ToArray();
+                    if (matched.Length <= interval.Battles)
+                        foreach (var item in matched) yield return item;
+                }
+            }
         }
 
         internal static bool PreferOnline(PlayerReports.Recent? snapshots, Summary? online)

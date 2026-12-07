@@ -9,6 +9,9 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using ApeRadar.Models;
 using ApeRadar.Utils;
 using Newtonsoft.Json.Linq;
@@ -28,8 +31,10 @@ internal static class Program
                 (scores.Length == 0 ? "no recorded BXP" : $"{scores.Average(score => score.Experience):0} average BXP"));
             return;
         }
-        if (args is ["--online-recent", string player, string days] && int.TryParse(days, out int range) && range is >= 1 and <= 30)
+        if (args.Length is 3 or 4 && args[0] == "--online-recent" &&
+            int.TryParse(args[2], out int range) && range is >= 1 and <= 30)
         {
+            string player = args[1];
             var lookup = new ReplayStatsClient();
             string id = lookup.LookupAccountId(Server.ASIA, player, CancellationToken.None).GetAwaiter().GetResult() ??
                 throw new InvalidOperationException("Public player not found.");
@@ -42,6 +47,29 @@ internal static class Program
                 $"; {report.CompleteDays}/{range} complete calendar days");
             Console.WriteLine(string.Join(", ", report.Ships.Select(ship =>
                 $"{ship.ShipId} {ship.Stats.Mode}: {ship.Stats.Battles} battles, {ship.Stats.Frags?.ToString() ?? "—"} frags")));
+            if (args.Length == 4)
+            {
+                var paths = ReplayCatalog.Scan(args[3]).Where(replay => HistoryResults.IsRandom(replay.MatchGroup) &&
+                    HistoryResults.Day(replay.Stamp) >= today.AddDays(1 - range)).Select(replay => replay.Path).ToArray();
+                var scores = ReplayPostBattle.ReadRecentExperience(paths, id, player, CancellationToken.None);
+                foreach (var score in scores)
+                    Console.WriteLine($"Replay {score.PlayedAt:yyyy.MM.dd HH:mm:ss} {score.Mode}: ship {score.ShipId}, {score.Experience} BXP");
+                var labels = OnlineRecent.ReplayExperience(report, scores);
+                Console.WriteLine($"Division BXP: {string.Join(", ", labels.ByMode.Select(row => $"{row.Key}: {row.Value}"))}");
+                Console.WriteLine($"Ship BXP: {string.Join(", ", labels.ByShip.Select(row => $"{row.Key}: {row.Value}"))}");
+                Check(labels.ByMode.Count > 0 && labels.ByShip.Count > 0, "Replay scores populate both online report tables");
+                ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+                var panel = new StackPanel();
+                ApeRadar.MainWindow.RenderOnlineRecent(panel, report, null, range, scores);
+                panel.Measure(new Size(970, double.PositiveInfinity));
+                panel.Arrange(new Rect(0, 0, 970, panel.DesiredSize.Height));
+                panel.UpdateLayout();
+                var tables = panel.Children.OfType<Border>().Select(border => border.Child).OfType<DataGrid>().ToArray();
+                Check(tables.Length == 2 && labels.ByMode.Values.All(value => HasVisibleCell(tables[0], value)) &&
+                    labels.ByShip.Values.All(value => HasVisibleCell(tables[1], value)), "Both WPF Recent tables render BXP with coverage");
+                foreach (var item in tables[1].Items)
+                    Console.WriteLine($"WPF ship row: {item}");
+            }
             return;
         }
         string root = Path.Combine(Path.GetTempPath(), "water-quality-regression-" + Guid.NewGuid().ToString("N"));
@@ -105,6 +133,19 @@ internal static class Program
             [new("123", chartData, chartData)]);
         Check(OnlineRecent.Select([shortWeek], onlineDay, 27)?.Ships.Single().Stats.Battles == 2,
             "A one-day weekly bucket and its daily counterpart cannot count the same ship twice");
+        var withBxp = OnlineRecent.Select([scoped, scoped with { Name = "pvp_div3" }], onlineDay, 7)!;
+        var playedAt = new DateTimeOffset(2026, 1, 1, 1, 30, 0, TimeSpan.Zero);
+        var labelsWithBxp = OnlineRecent.ReplayExperience(withBxp,
+            [new(1, "123", 1400, 1, playedAt), new(1, "123", 1400, 1, playedAt),
+             new(2, "123", 1600, 3, playedAt), new(3, "123", 2000, 1, playedAt.AddHours(1)),
+             new(4, "123", 2500, 2, playedAt)]);
+        Check(labelsWithBxp.ByMode.Count == 2 && labelsWithBxp.ByMode["pvp_solo"] == "1400 (1/2)" &&
+            labelsWithBxp.ByMode["pvp_div3"] == "1600 (1/2)" && labelsWithBxp.ByShip["123"] == "1500 (2/4)",
+            "Match BXP by division and ship, deduplicate replays and respect the nightly source cutoff");
+        var unmatched = OnlineRecent.ReplayExperience(withBxp,
+            [new(1, "123", 1400, 1, playedAt), new(2, "123", 1300, 1, playedAt), new(3, "123", 1200, 1, playedAt)]);
+        Check(unmatched.ByMode.Count == 0 && unmatched.ByShip.Count == 0,
+            "Leave BXP missing when the replay sample exceeds the corresponding online battle count");
         Check(new[] { "pvp", "ranked", "brawl", "event", "training", "" }
                 .All(mode => ReplayCatalog.RosterSecondaryServer(mode, Server.ASIA, Server.EU) == null) &&
             ReplayCatalog.RosterSecondaryServer("clan", Server.ASIA, Server.EU) == Server.EU &&
@@ -126,7 +167,7 @@ internal static class Program
             "Post-battle fields are decoded from the exact player's row and team");
         Check(ReplayPostBattle.Decode(replayResults, "OtherPlayer", "3298768880") == null, "Reject another player's results");
         Check(ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "41", "Mate", "3298768880") is
-            { ArenaId: 55, Experience: 1490 } &&
+            { ArenaId: 55, Experience: 1490, Division: 2 } &&
             ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Mate", "3298768880") == null,
             "Read an exact participant's BXP from a replay while rejecting a mismatched account");
         Check(ReplayChat.DivisionMembers(replayResults, new("PlayerOne", "3298768880", ReplayChat.Side.Self))
@@ -412,6 +453,14 @@ internal static class Program
                 $"planes: {results.Count(row => row.Planes != null)}, division: {results.Count(row => row.Division != null)}");
         }
         Console.WriteLine("Regression checks passed.");
+    }
+
+    private static bool HasVisibleCell(DependencyObject parent, string value)
+    {
+        if (parent is TextBlock cell && cell.Text == value && cell.Visibility == Visibility.Visible) return true;
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            if (HasVisibleCell(VisualTreeHelper.GetChild(parent, index), value)) return true;
+        return false;
     }
 
     private static void VerifyReleaseManifest(JObject release)
