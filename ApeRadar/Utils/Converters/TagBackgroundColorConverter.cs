@@ -70,6 +70,22 @@ namespace ApeRadar.Utils.Converters
 
         public object Convert(object[] value, Type targetType, object parameter, CultureInfo culture)
         {
+            if (parameter as string == "Row")
+            {
+                var panel = (SolidColorBrush)Application.Current.FindResource("Panel");
+                if (Properties.Settings.Default.ColorStyle == 0 || value[0] is not PersonalRating.Rating rating ||
+                    Application.Current.TryFindResource(rating.Color) is not SolidColorBrush ratingBrush)
+                    return panel;
+                var tint = ratingBrush.Color;
+                var surface = panel.Color;
+                double weight = Properties.Settings.Default.DarkMode ? .27 : .19;
+                byte Blend(byte from, byte to) => (byte)Math.Round(from + (to - from) * weight);
+                byte alpha = Application.Current.TryFindResource("RosterRowOpacityFloor") is int floor
+                    ? (byte)Math.Max(surface.A, floor) : surface.A;
+                return new SolidColorBrush(Color.FromArgb(alpha, Blend(surface.R, tint.R),
+                    Blend(surface.G, tint.G), Blend(surface.B, tint.B)));
+            }
+
             if (value[0] == DependencyProperty.UnsetValue || value[1] == DependencyProperty.UnsetValue)
             {
                 return DependencyProperty.UnsetValue;
@@ -108,35 +124,6 @@ namespace ApeRadar.Utils.Converters
                 },
                 _ => (Color)ColorConverter.ConvertFromString("#FFFFFF"),
             };
-            if (parameter as string == "Row")
-            {
-                bool dark = Properties.Settings.Default.DarkMode;
-                var surface = ((SolidColorBrush)Application.Current.FindResource("Panel")).Color;
-                int opacityFloor = Application.Current.TryFindResource("RosterRowOpacityFloor") is int valueFloor ? valueFloor : 188;
-                if (Properties.Settings.Default.ColorStyle == 0 || winrate < 0)
-                    return new SolidColorBrush(surface);
-                if (dark && Properties.Settings.Default.ColorStyle != 3)
-                {
-                    string fill = bgcolor.ToString() switch
-                    {
-                        "#FFFE0E00" => "#724340",
-                        "#FFFE7903" => "#725841",
-                        "#FFFFC71F" => "#726746",
-                        "#FF44B300" => "#45694A",
-                        "#FF318000" => "#405944",
-                        "#FF02C9B3" => "#39736D",
-                        "#FFD042F3" => "#694C70",
-                        _ => "#604365"
-                    };
-                    var rowColor = (Color)ColorConverter.ConvertFromString(fill);
-                    rowColor.A = (byte)Math.Max(opacityFloor, (int)surface.A);
-                    return new SolidColorBrush(rowColor);
-                }
-                double weight = dark ? 0.196 : 0.14;
-                byte Blend(byte a, byte b) => (byte)Math.Round(a * (1 - weight) + b * weight);
-                bgcolor = Color.FromArgb((byte)Math.Max(opacityFloor, (int)surface.A),
-                    Blend(surface.R, bgcolor.R), Blend(surface.G, bgcolor.G), Blend(surface.B, bgcolor.B));
-            }
             return new SolidColorBrush(bgcolor);
         }
 

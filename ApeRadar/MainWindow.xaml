@@ -321,15 +321,26 @@
             </MenuItem>
         </ContextMenu>
 
-        <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow">
+        <Style x:Key="CareerRatingRowStyle" TargetType="DataGridRow">
             <Setter Property="Background">
                 <Setter.Value><MultiBinding Converter="{StaticResource CvtBackgroundColor}" ConverterParameter="Row">
-                    <Binding Path="AccountWinrate"/><Binding Path="WeightedWinrate"/>
+                    <Binding Path="CareerRating"/>
                     <Binding Source="{x:Static p:Settings.Default}" Path="DarkMode"/>
                     <Binding Source="{x:Static p:Settings.Default}" Path="ColorStyle"/>
-                    <Binding Source="{x:Static p:Settings.Default}" Path="WinrateTypeUsed"/>
                 </MultiBinding></Setter.Value>
             </Setter>
+            <Setter Property="ToolTip">
+                <Setter.Value>
+                    <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource RosterCareerPR}"/>
+                            <TextBlock Text="{Binding CareerRating.Label, FallbackValue=—}"/>
+                        </StackPanel>
+                    </ToolTip>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DataGridPlayerListRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource CareerRatingRowStyle}">
             <Setter Property="ContextMenu" Value="{StaticResource RowMenu}"/>
         </Style>
 

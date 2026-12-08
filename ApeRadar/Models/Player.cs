@@ -97,6 +97,16 @@ namespace ApeRadar.Models
         public double ShipWinrate_Div2 { get; set; }
         public double ShipWinrate_Div3 { get; set; }
         public double WeightedWinrate { get; set; }
+        private Utils.PersonalRating.Rating? careerRating;
+        public Utils.PersonalRating.Rating? CareerRating
+        {
+            get => careerRating;
+            set
+            {
+                careerRating = value;
+                NotifyPropertyChanged();
+            }
+        }
         public double Karma { get; set; }
         private double currentKarma = -1;
         public double CurrentKarma

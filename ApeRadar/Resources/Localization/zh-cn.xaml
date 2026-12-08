@@ -688,4 +688,5 @@
     <system:String x:Key="BattleReportNoLinkedReplay">找不到当前对局的本机回放。可从「对战历史」选择一场对局，或用「导入其他回放」打开独立文件。</system:String>
     <system:String x:Key="BattleReportPlayFailed">无法启动游戏播放。请确认游戏路径和回放版本，仍可查看战报或显示回放文件。</system:String>
     <system:String x:Key="BattleReportReplayVersionMissing">这场回放需要游戏版本 {0}。当前游戏目录缺少该版本，可继续查看战报或显示回放文件。</system:String>
+    <system:String x:Key="RosterCareerPR">随机战斗生涯 PR（WoWS Numbers）</system:String>
 </ResourceDictionary>

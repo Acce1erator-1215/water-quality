@@ -688,4 +688,5 @@
     <system:String x:Key="BattleReportNoLinkedReplay">找不到目前對局的本機重播。可從「對戰歷史」選取一場對局，或用「匯入其他重播」開啟獨立檔案。</system:String>
     <system:String x:Key="BattleReportPlayFailed">無法啟動遊戲播放。請確認遊戲路徑與重播版本，仍可查看戰報或顯示重播檔。</system:String>
     <system:String x:Key="BattleReportReplayVersionMissing">這場重播需要遊戲版本 {0}。目前遊戲資料夾找不到該版本，可繼續查看戰報或顯示重播檔。</system:String>
+    <system:String x:Key="RosterCareerPR">隨機戰鬥生涯 PR（WoWS Numbers）</system:String>
 </ResourceDictionary>

@@ -277,7 +277,11 @@ namespace ApeRadar
             RefreshPresentation();
             ExportButton.IsEnabled = false;
             SetPage(true);
-            DataContextChanged += (_, _) => RefreshCurrentReplaySummary(reset: true);
+            DataContextChanged += (_, args) =>
+            {
+                RefreshCurrentReplaySummary(reset: true);
+                _ = LoadCareerRatings(args.NewValue as Battlefield);
+            };
             var args = Environment.GetCommandLineArgs();
             if (args.Length == 2 && File.Exists(args[1]) &&
                 (Path.GetExtension(args[1]).Equals(".wowsreplay", StringComparison.OrdinalIgnoreCase) ||
@@ -303,7 +307,7 @@ namespace ApeRadar
                 Interval = TimeSpan.FromSeconds(1)
             };
             timer.Tick += new EventHandler(Timer_Tick);
-            Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); liveRequest?.Cancel(); };
+            Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); liveRequest?.Cancel(); careerRatingRequest?.Cancel(); };
             timer.Start();
             LogUtils.WriteInfo("Timer Start");
         }
@@ -447,6 +451,32 @@ namespace ApeRadar
             return settings.SecondaryServerEnabled
                 ? ReplayCatalog.RosterSecondaryServer(matchGroup, primary, WoWsNumbers.ReadServer(settings.SecondaryServer))
                 : null;
+        }
+
+        private CancellationTokenSource? careerRatingRequest;
+
+        private async Task LoadCareerRatings(Battlefield? battle)
+        {
+            careerRatingRequest?.Cancel();
+            if (battle == null) return;
+            using var request = new CancellationTokenSource();
+            careerRatingRequest = request;
+            try
+            {
+                var players = battle.Allies.Concat(battle.Enemies).Where(player => player.CareerRating == null &&
+                    !player.IsHidden && player.Server != Server.AUTO && player.Battles != 0 &&
+                    WoWsNumbers.IsPlayer(player.Name)).ToArray();
+                if (players.Length == 0) return;
+                var expected = await PersonalRating.Expected().WaitAsync(request.Token);
+                await Task.WhenAll(players.Select(async player =>
+                {
+                    var rating = await replayLookupClient.QueryCareerRating(player.Server, player.Name, player.ID,
+                        player.Battles > 0 ? (long)player.Battles : null, expected, request.Token);
+                    if (!request.IsCancellationRequested) player.CareerRating = rating;
+                }));
+            }
+            catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+            finally { if (ReferenceEquals(careerRatingRequest, request)) careerRatingRequest = null; }
         }
 
         private async Task LoadDevastatingStrikes(Battlefield battle, CancellationToken token = default)

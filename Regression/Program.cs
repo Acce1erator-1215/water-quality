@@ -26,6 +26,11 @@ internal static class Program
             VerifyReplayWindow(uiReplay);
             return;
         }
+        if (args is ["--career-pr", string accountId, string nickname])
+        {
+            VerifyCareerPrRoster(accountId, nickname);
+            return;
+        }
         if (args is ["--battle-report", string replay])
         {
             var arena = FileUtils.ReadReplayArenaInfo(replay);
@@ -514,6 +519,48 @@ internal static class Program
         for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
             if (HasVisibleCell(VisualTreeHelper.GetChild(parent, index), value, color)) return true;
         return false;
+    }
+
+    private static void VerifyCareerPrRoster(string accountId, string nickname)
+    {
+        var app = new ApeRadar.App();
+        app.InitializeComponent();
+        var player = new Player(nickname, Server.ASIA, "0", "-1") { ID = accountId, AccountWinrate = .95 };
+        var unknown = new Player(":Unrated:", Server.ASIA, "1", "-1") { AccountWinrate = .95 };
+        var settings = ApeRadar.Properties.Settings.Default;
+        int oldColorStyle = settings.ColorStyle;
+        try
+        {
+            settings.ColorStyle = 2;
+            app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
+            {
+                var window = (ApeRadar.MainWindow)app.MainWindow;
+                window.DataContext = new Battlefield("pvp", DateTimeOffset.Now, [player, unknown], archived: true);
+                var grid = (DataGrid)window.FindName("DataGridAlliesList");
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                var deadline = DateTime.UtcNow.AddSeconds(40);
+                timer.Tick += (_, _) =>
+                {
+                    if (player.CareerRating is { } rating &&
+                        grid.ItemContainerGenerator.ContainerFromItem(player) is DataGridRow { Background: SolidColorBrush ratedRow } &&
+                        grid.ItemContainerGenerator.ContainerFromItem(unknown) is DataGridRow { Background: SolidColorBrush unratedRow })
+                    {
+                        var neutral = (SolidColorBrush)app.FindResource("Panel");
+                        Console.WriteLine($"{nickname}: career PR {rating.Label}, {rating.Color}; rendered row {ratedRow.Color}");
+                        timer.Stop();
+                        app.Shutdown(ratedRow.Color != neutral.Color && unratedRow.Color == neutral.Color ? 0 : 1);
+                    }
+                    else if (DateTime.UtcNow >= deadline)
+                    {
+                        timer.Stop();
+                        app.Shutdown(1);
+                    }
+                };
+                timer.Start();
+            }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Check(app.Run() == 0, "Career PR tints the real roster row while an unrated row with the same win rate stays neutral");
+        }
+        finally { settings.ColorStyle = oldColorStyle; }
     }
 
     private static void VerifyReplayWindow(string path)

@@ -89,6 +89,29 @@ namespace ApeRadar.Utils
         internal sealed record ShipMode(string ShipId, AccountMode Stats);
         private static readonly string[] RandomModes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
 
+        internal async Task<PersonalRating.Rating?> QueryCareerRating(Server server, string name, string? accountId,
+            long? battles, JObject? expected, CancellationToken token)
+        {
+            if (expected == null || server == Server.AUTO || !WoWsNumbers.IsPlayer(name) || battles == 0)
+                return null;
+            try
+            {
+                string root = Root(server);
+                string? id = WoWsNumbers.AccountId(accountId) ??
+                    await FindAccount(root, name, token, background: true).ConfigureAwait(false);
+                if (id == null) return null;
+                var data = await Fetch($"{root}{id}/ships/pvp/", token, background: true).ConfigureAwait(false);
+                if (data?[id] is not JObject account || (bool?)account["hidden_profile"] == true) return null;
+                return CalculateCareerRating(ReadShipModes(account["statistics"] as JObject), expected, battles);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
+        }
+
+        internal static PersonalRating.Rating? CalculateCareerRating(IEnumerable<ShipMode> ships, JObject? expected, long? battles) =>
+            PersonalRating.Calculate(ships.Where(ship => ship.Stats.Mode == "pvp")
+                .Select(ship => new PersonalRating.ShipResult(ship.ShipId, ship.Stats.Battles,
+                    ship.Stats.Wins, ship.Stats.Damage, ship.Stats.Frags)), expected, battles);
+
         internal async Task<AccountTotals?> QueryAccountTotals(Server server, string name, CancellationToken token, bool includeIdentity = true)
         {
             string root = Root(server);

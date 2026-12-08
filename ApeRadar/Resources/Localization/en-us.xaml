@@ -736,4 +736,5 @@
     <system:String x:Key="PersonalSharedReplayImported">{0} Random Battle replay files accepted. Scores are counted only for the selected account and period.</system:String>
     <system:String x:Key="PersonalSharedReplayFailed">The replay archive could not be opened or imported.</system:String>
     <system:String x:Key="BattleReportReplayVersionMissing">This replay requires game build {0}. That build is unavailable in the current installation. You can still view the report or reveal the file.</system:String>
+    <system:String x:Key="RosterCareerPR">Career Random Battles PR (WoWS Numbers)</system:String>
 </ResourceDictionary>

@@ -1105,7 +1105,7 @@ namespace ApeRadar
             PersonalRating.Rating? Rating(IEnumerable<ReplayStatsClient.ShipMode> ships, long battles) =>
                 PersonalRating.Calculate(ships.Select(ship => new PersonalRating.ShipResult(ship.ShipId, ship.Stats.Battles,
                     ship.Stats.Wins, ship.Stats.Damage, ship.Stats.Frags)), expected, battles);
-            RatingStrip(report, Rating(randomShips, all.Battles));
+            RatingStrip(report, ReplayStatsClient.CalculateCareerRating(randomShips, expected, all.Battles));
             ReportMetrics(report, all.Battles.ToString(), Average(all.Wins, all.Battles, "0.##%"),
                 Average(all.Damage, all.Battles, "0"), Average(all.Frags, all.Battles, "0.##"),
                 Average(all.Planes, all.Battles, "0.##"));

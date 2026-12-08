@@ -417,7 +417,16 @@ namespace ApeRadar
             }
             public bool UsesCurrentKarma { get; }
             public string DisplayedKarma { get; }
-            public Brush RowBrush { get; }
+            private PersonalRating.Rating? careerRating;
+            public PersonalRating.Rating? CareerRating
+            {
+                get => careerRating;
+                set
+                {
+                    careerRating = value;
+                    PropertyChanged?.Invoke(this, new(nameof(CareerRating)));
+                }
+            }
             public Brush[] MetricBrushes { get; }
 
             public HistoryPlayer(string[] cells, bool currentSnapshot, Server fallbackServer)
@@ -432,11 +441,6 @@ namespace ApeRadar
                 ClanTag = clanEnd > 0 ? cells[0][..(clanEnd + 1)] + " " : "";
                 PlayerName = cells[0][(clanEnd + 1)..].TrimStart();
                 ClanBrush = ClanColors.Brush(string.IsNullOrEmpty(cells.ElementAtOrDefault(15)) ? cells[9] : cells[15]);
-                double accountWinrate = ReadMetric(cells[3], true);
-                string? weighted = cells.ElementAtOrDefault(Headers.Length + 1);
-                double weightedWinrate = weighted == null ? accountWinrate : ReadMetric(weighted, true);
-                RowBrush = (Brush)new TagBackgroundColorConverter().Convert(
-                    new object[] { accountWinrate, weightedWinrate }, typeof(Brush), "Row", CultureInfo.InvariantCulture);
                 var converter = new RosterMetricConverter();
                 var metrics = new[] { "", "", "Battles", "AccountWinrate", "AccountAvgDamage",
                     "ShipBattles", "ShipWinrate", "ShipAvgDmgPerBattle", "Karma" };
@@ -452,9 +456,7 @@ namespace ApeRadar
 
         private DataGrid CreateHistoryGrid()
         {
-            var rowStyle = new Style(typeof(DataGridRow));
-            rowStyle.Setters.Add(new Setter(DataGridRow.BackgroundProperty, new Binding(nameof(HistoryPlayer.RowBrush))));
-            var grid = new DataGrid { RowStyle = rowStyle, RowHeight = 30, ColumnHeaderHeight = 30 };
+            var grid = new DataGrid { RowStyle = (Style)FindResource("CareerRatingRowStyle"), RowHeight = 30, ColumnHeaderHeight = 30 };
             grid.PreviewMouseLeftButtonDown += Roster_DoubleClick;
             grid.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             grid.Columns.Add(new DataGridTemplateColumn {
@@ -931,6 +933,27 @@ namespace ApeRadar
             bool filtering = false;
             var loadingReplays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var restoredReports = new Dictionary<HistoryStore.ReportKey, ReplayPostBattle.Result>();
+            CancellationTokenSource? historyCareerRequest = null;
+
+            async Task LoadHistoryCareerRatings(HistoryPlayer[] players)
+            {
+                historyCareerRequest?.Cancel();
+                using var request = CancellationTokenSource.CreateLinkedTokenSource(reportToken);
+                historyCareerRequest = request;
+                try
+                {
+                    var expected = await PersonalRating.Expected().WaitAsync(request.Token);
+                    await Task.WhenAll(players.Select(async player =>
+                    {
+                        var battles = HistoryPlayer.ReadMetric(player.Cells[2], false);
+                        var rating = await replayLookupClient.QueryCareerRating(player.AccountServer, player.PlayerName,
+                            player.AccountId, battles >= 0 ? (long)battles : null, expected, request.Token);
+                        if (!request.IsCancellationRequested) player.CareerRating = rating;
+                    }));
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                finally { if (ReferenceEquals(historyCareerRequest, request)) historyCareerRequest = null; }
+            }
 
             void RenderMatch(MatchEntry entry)
             {
@@ -946,6 +969,7 @@ namespace ApeRadar
                     grids[i].SelectedIndex = -1;
                     _ = System.Threading.Tasks.Task.WhenAll(players.Select(player => player.LoadClanColor(historyServer)));
                 }
+                _ = LoadHistoryCareerRatings(grids.SelectMany(grid => grid.Items.OfType<HistoryPlayer>()).ToArray());
 
                 matchTitle.Text = entry.Label;
                 export.IsEnabled = open.IsEnabled = true;
@@ -962,6 +986,7 @@ namespace ApeRadar
 
             list.SelectionChanged += (_, _) =>
             {
+                historyCareerRequest?.Cancel();
                 current = null;
                 export.IsEnabled = open.IsEnabled = false;
                 battleReport.IsEnabled = false;
