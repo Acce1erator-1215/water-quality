@@ -782,9 +782,13 @@ namespace ApeRadar
             HistoryMatchBanner.Visibility = Visibility.Visible;
         }
 
-        private void History_Click(object sender,RoutedEventArgs e)
+        private void History_Click(object sender, RoutedEventArgs e) => ShowHistory(false);
+
+        private void PlayerTracker_Click(object sender, RoutedEventArgs e) => ShowHistory(true);
+
+        private void ShowHistory(bool tracker)
         {
-            var win=new Window {Title=T("History")+" · 水質檢測器", Owner=this, Width=Math.Min(1360,ActualWidth),Height=Math.Min(800,ActualHeight),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+            var win=new Window {Title=T(tracker ? "PlayerTracker" : "History")+" · 水質檢測器", Owner=this, Width=Math.Min(1360,ActualWidth),Height=Math.Min(800,ActualHeight),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
             win.SetResourceReference(FontFamilyProperty, "InterfaceFont");
             win.FontSize = FontSize;
             System.Windows.Media.TextOptions.SetTextFormattingMode(win, System.Windows.Media.TextFormattingMode.Display);
@@ -811,6 +815,7 @@ namespace ApeRadar
             var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice, accountBar);
             tabs.Items.Add(recentTab);
             tabs.Items.Add(overallTab);
+            if (tracker) tabs.SelectedItem = encountersTab;
             tabs.SelectionChanged += (_, args) =>
             {
                 if (args.Source != tabs || accountBar.Children[0] is not Label label) return;
@@ -824,6 +829,9 @@ namespace ApeRadar
             var open = new Button { Content = T("OpenHistoryMatch"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(open, Dock.Right);
             toolbar.Children.Add(open);
+            var battleReport = new Button { Content = T("BattleReport"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+            DockPanel.SetDock(battleReport, Dock.Right);
+            toolbar.Children.Add(battleReport);
             var clear = new Button { Content="×", Width=30, Padding=new Thickness(0), ToolTip=T("ClearSearch"), Margin=new Thickness(4,0,10,0) };
             System.Windows.Automation.AutomationProperties.SetName(clear,T("ClearSearch"));
             DockPanel.SetDock(clear,Dock.Right);toolbar.Children.Add(clear);
@@ -941,6 +949,7 @@ namespace ApeRadar
 
                 matchTitle.Text = entry.Label;
                 export.IsEnabled = open.IsEnabled = true;
+                battleReport.IsEnabled = true;
                 resultNotice.Visibility = HistoryResults.IsKnown(entry.Outcome) ? Visibility.Collapsed : Visibility.Visible;
                 resultDescription.Text = T(entry.LookupPath == null ? "HistoryResultNeedsReplay" : "HistoryResultNotRecorded");
                 replayNotice.Visibility = entry.LookupPath != null ? Visibility.Visible : Visibility.Collapsed;
@@ -955,6 +964,7 @@ namespace ApeRadar
             {
                 current = null;
                 export.IsEnabled = open.IsEnabled = false;
+                battleReport.IsEnabled = false;
                 matchTitle.Text = "";
                 replayNotice.Visibility = Visibility.Collapsed;
                 resultNotice.Visibility = Visibility.Collapsed;
@@ -966,6 +976,10 @@ namespace ApeRadar
                     if (!filtering && current != null) ShowArchivedBattle(entry, current);
                 }
                 catch (Exception ex) { MessageBox.Show(win, ex.Message, T("History")); }
+            };
+            battleReport.Click += (_, _) =>
+            {
+                if (list.SelectedItem is MatchEntry selected) ShowBattleReport(win, selected);
             };
 
             lookup.Click += async (_, _) =>
@@ -1192,7 +1206,12 @@ namespace ApeRadar
                     if (entries.Any(entry => !WoWsNumbers.IsPlayer(entry.PlayerName)))
                         names.Add(new HistoryAccount(null, Server.AUTO, T("HistoryUnknownAccount")));
                     accountChoice.ItemsSource = names;
-                    accountChoice.SelectedIndex = names.Count > 0 ? 0 : -1;
+                    var activePlayer = (DataContext as Battlefield)?.Allies.FirstOrDefault(player => player.Relation == "0");
+                    var activeAccount = tracker && activePlayer != null
+                        ? names.FirstOrDefault(account => string.Equals(account.Name, activePlayer.Name, StringComparison.OrdinalIgnoreCase) &&
+                            (account.Region == activePlayer.Server || account.Region == Server.AUTO)) : null;
+                    if (activeAccount != null) accountChoice.SelectedItem = activeAccount;
+                    else accountChoice.SelectedIndex = names.Count > 0 ? 0 : -1;
                     if (pending.Length == 0) return;
                     reportStatus.Text = string.Format(T("HistoryReadingReports"), 0, pending.Length);
                     reportStatus.Visibility = Visibility.Visible;

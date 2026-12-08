@@ -18,6 +18,20 @@ namespace ApeRadar.Utils
 
         public static string Revision(FileInfo file) => $"{file.Length:X}:{file.LastWriteTimeUtc.Ticks:X}";
 
+        internal static string? ResolveCurrent(string gamePath, string? linked, DateTime? stamp, string? player, string? ship)
+        {
+            bool Matches(Item item) => HistoryResults.Timestamp(item.Stamp) == stamp &&
+                string.Equals(item.Player, player, StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrEmpty(ship) || ship == "-1" || item.Ship == ship);
+
+            if (linked != null && Path.IsPathFullyQualified(linked) && File.Exists(linked) &&
+                string.Equals(Path.GetExtension(linked), ".wowsreplay", StringComparison.OrdinalIgnoreCase) &&
+                FromKnownFiles([linked]).Any(Matches)) return linked;
+            if (stamp == null || string.IsNullOrWhiteSpace(player)) return null;
+            return Scan(gamePath).Where(Matches).OrderByDescending(item => File.GetLastWriteTimeUtc(item.Path))
+                .FirstOrDefault()?.Path;
+        }
+
         public static List<Item> Scan(string gamePath)
         {
             if (string.IsNullOrWhiteSpace(gamePath)) return [];

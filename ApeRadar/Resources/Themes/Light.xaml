@@ -8,6 +8,7 @@
     <SolidColorBrush x:Key="Ink" Color="#16232C"/>
     <SolidColorBrush x:Key="Muted" Color="#48606E"/>
     <SolidColorBrush x:Key="Accent" Color="#006A61"/>
+    <SolidColorBrush x:Key="TrackerInk" Color="#70500C"/>
     <SolidColorBrush x:Key="Enemy" Color="#A43E34"/>
     <SolidColorBrush x:Key="Focus" Color="#D6EBE9"/>
     <SolidColorBrush x:Key="Red" Color="#812F2B"/>

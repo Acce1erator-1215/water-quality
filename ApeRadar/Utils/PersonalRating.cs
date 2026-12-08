@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -12,6 +13,20 @@ namespace ApeRadar.Utils
         private static readonly object Gate = new();
         private static DateTimeOffset expires;
         private static Task<JObject?>? current;
+        private static readonly Lazy<JObject?> Bundled = new(() => ReadBundled());
+        private static JObject? latest;
+
+        internal static JObject? LocalExpected() => Volatile.Read(ref latest) ?? Bundled.Value;
+
+        private static JObject? ReadBundled()
+        {
+            try { return JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "pr-expected.json")))["data"] as JObject; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+            {
+                LogUtils.WriteError("Read bundled WoWS Numbers benchmarks", ex);
+                return null;
+            }
+        }
 
         internal sealed record ShipResult(string? ShipId, long Battles, long Wins, double? Damage, double? Frags);
         internal sealed record Rating(double Value, long Battles, long Total)
@@ -40,11 +55,16 @@ namespace ApeRadar.Utils
         private static async Task<JObject?> LoadExpected()
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            try { return (await NetworkUtils.GetJson(ExpectedUrl, timeout.Token).ConfigureAwait(false))["data"] as JObject; }
+            try
+            {
+                if ((await NetworkUtils.GetJson(ExpectedUrl, timeout.Token).ConfigureAwait(false))["data"] is JObject { Count: > 100 } data)
+                    Volatile.Write(ref latest, data);
+                return LocalExpected();
+            }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException)
             {
                 LogUtils.WriteError("Personal Rating expected values", ex);
-                return null;
+                return LocalExpected();
             }
         }
 
@@ -70,14 +90,15 @@ namespace ApeRadar.Utils
                 expectedWins += ship.Battles * winRate / 100;
             }
             if (rated == 0) return null;
-            static double Normalize(double actual, double expected, double floor) =>
-                Math.Max(0, (actual / expected - floor) / (1 - floor));
             double value = 700 * Normalize(damage, expectedDamage, .4) + 300 * Normalize(frags, expectedFrags, .1) +
                 150 * Normalize(wins, expectedWins, .7);
             return double.IsFinite(value) ? new Rating(value, rated, Math.Max(all, total ?? 0)) : null;
         }
 
-        private static double? Positive(JToken? token) =>
+        internal static double Normalize(double actual, double expected, double floor) =>
+            Math.Max(0, (actual / expected - floor) / (1 - floor));
+
+        internal static double? Positive(JToken? token) =>
             token is JValue { Type: JTokenType.Integer or JTokenType.Float } value &&
             value.Value<double>() is double number && double.IsFinite(number) && number > 0 ? number : null;
     }

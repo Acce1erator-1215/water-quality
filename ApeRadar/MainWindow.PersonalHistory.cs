@@ -160,6 +160,7 @@ namespace ApeRadar
             playerBar.Children.Add(playerNote);
             HistoryAccount? other = null;
             ReplayStatsClient.AccountTotals? onlineTotals = null;
+            string? profileId = null;
             DateTimeOffset onlineObservedAt = default;
             string onlineStatus = "PersonalQueryHint";
             OnlineRecent.Mode[]? onlineHistory = null;
@@ -215,6 +216,10 @@ namespace ApeRadar
             var importIsac = new Button { Content = R("PersonalImportIsac"), Margin = new Thickness(10, 0, 0, 0),
                 Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             recentBar.Children.Add(importIsac);
+            var findSharedReplay = new Button { Content = R("PersonalFindSharedReplay"), Margin = new Thickness(8, 0, 0, 0) };
+            var importSharedReplay = new Button { Content = R("PersonalImportSharedReplay"), Margin = new Thickness(8, 0, 0, 0) };
+            recentBar.Children.Add(findSharedReplay);
+            recentBar.Children.Add(importSharedReplay);
             var browseSnapshots = new Button { Content = R("PersonalSavedSnapshots"), Margin = new Thickness(10, 0, 0, 0),
                 Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             recentBar.Children.Add(browseSnapshots);
@@ -240,23 +245,26 @@ namespace ApeRadar
                 importIsac.Visibility = browseSnapshots.Visibility =
                     other != null && onlineTotals is { Hidden: false } ? Visibility.Visible : Visibility.Collapsed;
                 webRecent.Visibility = selectedSnapshot == null ? browseSnapshots.Visibility : Visibility.Collapsed;
+                findSharedReplay.Visibility = importSharedReplay.Visibility = other != null && profileId != null && onlineTotals?.Hidden != true
+                    ? Visibility.Visible : Visibility.Collapsed;
                 showingOnline = canSwitchSource = false;
                 if (other is { Name: string otherName } && periods.SelectedItem is ComboBoxItem { Tag: int otherDays })
                 {
-                    if (onlineTotals is not { Hidden: false } current)
+                    if (onlineTotals?.Hidden == true || profileId == null)
                     {
                         ReportText(recentReport, R(onlineStatus), 16);
                         return;
                     }
                     var avatar = recentClans.GetValueOrDefault(other).Avatar;
-                    ReportIdentity(recentReport, otherName, other.Region, current.Clan, current.ClanColor, null, avatar, compact: true);
+                    ReportIdentity(recentReport, otherName, other.Region, onlineTotals?.Clan, onlineTotals?.ClanColor, null, avatar, compact: true);
                     ReportText(recentReport, otherDays < 0 ? R("PersonalSnapshotComparison") : otherDays == 0 ? R("PersonalAllRecordedTitle") :
                         string.Format(R("PersonalRecentTitle"), otherDays), 34);
                     PlayerReports.Recent? report = null;
                     try
                     {
-                        report = selectedSnapshot == null ? PlayerReports.Compare(other.Region, current, onlineObservedAt, otherDays) :
-                            PlayerReports.CompareFrom(other.Region, current, onlineObservedAt, selectedSnapshot);
+                        if (onlineTotals is { } current)
+                            report = selectedSnapshot == null ? PlayerReports.Compare(other.Region, current, onlineObservedAt, otherDays) :
+                                PlayerReports.CompareFrom(other.Region, current, onlineObservedAt, selectedSnapshot);
                     }
                     catch (Exception ex) when (IsStoreError(ex))
                     {
@@ -272,17 +280,14 @@ namespace ApeRadar
                     showingOnline = remote != null && (report == null || (onlineOverride ?? OnlineRecent.PreferOnline(report, remote)));
                     webRecent.Content = canSwitchSource && showingOnline ? R("PersonalShowSnapshots") : R("PersonalOnlineRecent");
                     webRecent.IsEnabled = historyRequest == null || canSwitchSource;
-                    if (selectedSnapshot == null && (showingOnline || report?.Totals.Modes.Any(mode => mode.Battles > 0 && mode.Xp == null) == true ||
-                        report?.Totals.Ships.Any(ship => ship.Stats.Battles > 0 && ship.Stats.Xp == null) == true))
-                    {
-                        LoadReplayExperience(other, current.Id, otherDays);
-                    }
+                    if (selectedSnapshot == null) LoadReplayExperience(other, profileId, otherDays);
+                    var firstDay = otherDays > 0 ? onlineObservedAt.LocalDateTime.Date.AddDays(1 - otherDays) : DateTime.MinValue;
+                    var localSamples = replayExperience.Where(sample => sample.PlayedAt?.LocalDateTime >= firstDay).ToArray();
                     if (showingOnline && remote != null)
                     {
                         dateRange.Text = string.Format(R("PersonalOnlineAvailable"), ReportDates(remote.From, remote.To));
-                        RenderOnlineRecent(recentReport, remote, expected, otherDays, replayExperience);
-                        var firstDay = otherDays > 0 ? onlineObservedAt.LocalDateTime.Date.AddDays(1 - otherDays) : DateTime.MinValue;
-                        var localSamples = replayExperience.Where(sample => sample.PlayedAt?.LocalDateTime >= firstDay).ToArray();
+                        var extra = OnlineRecent.UncoveredReplays(remote, localSamples);
+                        RenderOnlineRecent(recentReport, remote, expected, otherDays, replayExperience, extra);
                         ShowSupplementalExperience(recentReport, report, localSamples, replayExperienceRequest != null);
                         if (localSamples.Length == 0 && replayExperienceRequest == null && report?.Totals.Modes
                             .First(mode => mode.Mode == "pvp").Xp == null)
@@ -297,11 +302,17 @@ namespace ApeRadar
                         var samples = report.HasTime && selectedSnapshot == null ? replayExperience.Where(sample =>
                             sample.PlayedAt > report.From && sample.PlayedAt <= report.To).ToArray() : [];
                         RenderPlayerRecent(recentReport, report, expected, samples);
-                        if (selectedSnapshot == null && report.Totals.Modes.First(mode => mode.Mode == "pvp").Xp == null)
-                            ShowSupplementalExperience(recentReport, null, samples, replayExperienceRequest != null);
+                        if (selectedSnapshot == null && (localSamples.Length > samples.Length ||
+                            report.Totals.Modes.First(mode => mode.Mode == "pvp").Xp == null))
+                            ShowSupplementalExperience(recentReport, null, localSamples, replayExperienceRequest != null);
                     }
-                    else ReportText(recentReport, R(selectedSnapshot != null ? "PersonalSnapshotIncompatible" :
-                        historyRequest != null ? "PersonalLoadingOnlineHistory" : "PersonalNoPlayerSnapshot"), 15);
+                    else
+                    {
+                        ReportText(recentReport, R(selectedSnapshot != null ? "PersonalSnapshotIncompatible" :
+                            historyRequest != null ? "PersonalLoadingOnlineHistory" : "PersonalNoPlayerSnapshot"), 15);
+                        if (selectedSnapshot == null)
+                            ShowSupplementalExperience(recentReport, null, localSamples, replayExperienceRequest != null);
+                    }
                     return;
                 }
                 if (accountChoice.SelectedItem is not HistoryAccount { Name: string name } account ||
@@ -383,7 +394,7 @@ namespace ApeRadar
 
             async void LoadOnlineRecent()
             {
-                if (tabs.SelectedItem != recent || other == null || onlineTotals is not { Hidden: false } current ||
+                if (tabs.SelectedItem != recent || other == null || onlineTotals?.Hidden == true || profileId is not string accountId ||
                     historyRequest != null || onlineHistory != null) return;
                 using var request = new CancellationTokenSource();
                 historyRequest = request;
@@ -391,11 +402,11 @@ namespace ApeRadar
                 try
                 {
                     await Task.Yield();
-                    var reports = await OnlineRecent.Load(current.Id, today, request.Token, includeShips: false);
+                    var reports = await OnlineRecent.Load(accountId, today, request.Token, includeShips: false);
                     if (request.IsCancellationRequested || !window.IsLoaded) return;
                     onlineHistory = reports;
                     RenderRecent();
-                    var detailed = await OnlineRecent.LoadShips(current.Id, reports, today, request.Token);
+                    var detailed = await OnlineRecent.LoadShips(accountId, reports, today, request.Token);
                     if (!request.IsCancellationRequested && window.IsLoaded) onlineHistory = detailed;
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -416,7 +427,7 @@ namespace ApeRadar
 
             async void LoadReplayExperience(HistoryAccount player, string id, int days)
             {
-                if (player.Name is not string name || matches.Count == 0) return;
+                if (player.Name is not string name) return;
                 var key = (id, days, matches.Count);
                 if (replayExperienceKey == key) return;
                 replayExperienceRequest?.Cancel();
@@ -425,7 +436,8 @@ namespace ApeRadar
                 using var request = new CancellationTokenSource();
                 replayExperienceRequest = request;
                 var latest = onlineObservedAt.LocalDateTime;
-                var earliest = days > 0 ? latest.AddDays(-days) : DateTime.MinValue;
+                var earliest = days > 0 ? latest.Date.AddDays(-days - 1) : DateTime.MinValue;
+                string gamePath = Properties.Settings.Default.GamePath;
                 bool InRange(MatchEntry entry)
                 {
                     var region = WoWsNumbers.ReadServer(entry.Region);
@@ -437,10 +449,21 @@ namespace ApeRadar
                 try
                 {
                     await Task.Yield();
-                    var scores = await Task.Run(() => ReplayPostBattle.ReadRecentExperience(paths, id, name, request.Token), request.Token);
+                    var scores = await Task.Run(() =>
+                    {
+                        var current = ReplayCatalog.Scan(gamePath).Where(replay => HistoryResults.IsRandom(replay.MatchGroup) &&
+                            HistoryResults.Timestamp(replay.Stamp) is DateTime stamp && stamp >= earliest && stamp <= latest).Select(replay => replay.Path);
+                        var shared = ReplayCatalog.FromKnownFiles(SharedReplays.Paths()).Where(replay =>
+                            HistoryResults.Timestamp(replay.Stamp) is DateTime stamp && stamp >= earliest && stamp <= latest)
+                            .Select(replay => replay.Path);
+                        var candidates = paths.Concat(current).Concat(shared).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                        return ReplayPostBattle.ReadRecentExperience(candidates, id, name, request.Token);
+                    }, request.Token);
                     if (!request.IsCancellationRequested && window.IsLoaded) replayExperience = scores;
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException)
+                { LogUtils.WriteError("Read recent replay scoreboards", ex); }
                 finally
                 {
                     if (replayExperienceRequest == request)
@@ -518,7 +541,6 @@ namespace ApeRadar
             var overallReport = Report(overallPanel);
 
             CancellationTokenSource? pending = null;
-            string? profileId = null;
             bool choosingServer = false;
             bool attempted = false;
             void ResetOverall()
@@ -602,6 +624,21 @@ namespace ApeRadar
                     {
                         onlineStatus = "PersonalQueryFailed";
                         Status(onlineStatus);
+                        if (other != null)
+                        {
+                            try
+                            {
+                                var resolvedId = await replayLookupClient.LookupAccountId(server, name, request.Token);
+                                if (request.IsCancellationRequested || !window.IsLoaded) return;
+                                profileId = resolvedId;
+                                onlineObservedAt = DateTimeOffset.Now;
+                                link.IsEnabled = profileId != null;
+                            }
+                            catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
+                            catch (Exception fallback) when (fallback is System.Net.Http.HttpRequestException or OperationCanceledException or
+                                Newtonsoft.Json.JsonException or ArgumentException or InvalidCastException)
+                            { LogUtils.WriteError("Resolve account for online recent history", fallback); }
+                        }
                         RenderRecent();
                     }
                 }
@@ -781,6 +818,40 @@ namespace ApeRadar
                 }
                 finally { importIsac.IsEnabled = true; }
             };
+            findSharedReplay.Click += (_, _) =>
+            {
+                if (other?.Name is not string player) return;
+                try
+                {
+                    using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        $"https://proxy.replayswows.com/site/index/members/{Uri.EscapeDataString(player)}/") { UseShellExecute = true });
+                }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    LogUtils.WriteError("Open community replays", ex);
+                    playerNote.Text = R("PersonalSharedReplayFailed");
+                }
+            };
+            importSharedReplay.Click += async (_, _) =>
+            {
+                var chooser = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Filter = "World of Warships (*.wowsreplay)|*.wowsreplay" };
+                if (chooser.ShowDialog(window) != true) return;
+                importSharedReplay.IsEnabled = false;
+                try
+                {
+                    int imported = await Task.Run(() => SharedReplays.Import(chooser.FileNames, CancellationToken.None));
+                    if (!window.IsLoaded) return;
+                    playerNote.Text = string.Format(R("PersonalSharedReplayImported"), imported);
+                    replayExperienceKey = null;
+                    RenderRecent();
+                }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    LogUtils.WriteError("Import community replays", ex);
+                    if (window.IsLoaded) playerNote.Text = R("PersonalSharedReplayFailed");
+                }
+                finally { importSharedReplay.IsEnabled = true; }
+            };
             window.Closed += (_, _) => { pending?.Cancel(); clanRequest?.Cancel(); ResetOnlineRecent(); };
 
             RenderRecent();
@@ -834,6 +905,12 @@ namespace ApeRadar
             if (samples.Length == 0) return;
             ReportText(report, string.Format(R("PersonalReplayBxp"), samples.Average(sample => sample.Experience).ToString("0"),
                 samples.Length), 13, "Muted");
+            var divisions = StatsTable(("PersonalMode", nameof(ReplayExperienceRow.Ship), 2),
+                ("ColBattles", nameof(ReplayExperienceRow.Battles), 1), ("PersonalBaseXp", nameof(ReplayExperienceRow.Experience), 1));
+            divisions.ItemsSource = samples.GroupBy(sample => sample.Division).OrderBy(group => group.Key ?? int.MaxValue).Select(group =>
+                new ReplayExperienceRow(DivisionLabel(group.Key), group.Count(), group.Average(sample => sample.Experience).ToString("0"))).ToArray();
+            report.Children.Add(new Expander { Header = R("PersonalReplayBxpDivisions"), Content = ReportTable(divisions),
+                Foreground = Brushes.White, Margin = new Thickness(0, 3, 0, 0) });
             var table = StatsTable(("ColShip", nameof(ReplayExperienceRow.Ship), 2), ("ColBattles", nameof(ReplayExperienceRow.Battles), 1),
                 ("PersonalBaseXp", nameof(ReplayExperienceRow.Experience), 1));
             table.ItemsSource = samples.GroupBy(sample => sample.ShipId).Select(group =>
@@ -874,7 +951,7 @@ namespace ApeRadar
         }
 
         internal static void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary recent, JObject? expected, int requestedDays,
-            ReplayPostBattle.ParticipantExperience[] replays)
+            ReplayPostBattle.ParticipantExperience[] replays, int additionalReplays = 0)
         {
             var experience = OnlineRecent.ReplayExperience(recent, replays);
             var rows = recent.Modes.Where(mode => mode.Battles > 0).ToArray();
@@ -893,8 +970,12 @@ namespace ApeRadar
                 return covered == count ? value : $"{value} ({covered}/{count})";
             }
             RatingStrip(report, Rating(recent.Ships, battles));
-            ReportMetrics(report, battles.ToString(), Average(wins, battles, "0.##%"),
+            string battleCount = additionalReplays == 0 ? battles.ToString() :
+                $"{battles + additionalReplays} ({battles} online + {additionalReplays} replay)";
+            ReportMetrics(report, battleCount, Average(wins, battles, "0.##%"),
                 Average(damage, battles, "0"), Frags(recent.Ships, battles), "—");
+            if (additionalReplays > 0)
+                ReportText(report, string.Format(R("PersonalReplayAdditional"), additionalReplays), 13, "Muted");
             if (rows.Length > 0)
             {
                 ReportSection(report, R("PersonalByDivision"), compact: true);

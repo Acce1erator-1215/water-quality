@@ -27,6 +27,7 @@ namespace ApeRadar.Utils
         private static readonly TimeZoneInfo NightlyUpdateZone = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
         private static readonly HttpClient Client = new(new HttpClientHandler { MaxConnectionsPerServer = 6 })
             { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 2_000_000 };
+        private static readonly SemaphoreSlim ActiveRequests = new(6);
 
         static OnlineRecent() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("WaterQuality/" + ApplicationUpdate.Current);
 
@@ -55,7 +56,7 @@ namespace ApeRadar.Utils
             if (WoWsNumbers.AccountId(id) != id) return history;
             return await Task.WhenAll(history.Select(async mode =>
             {
-                var candidates = (mode.DailyShips ?? []).Concat(mode.WeeklyShips ?? []).DistinctBy(ship => ship.Id).Take(6);
+                var candidates = (mode.DailyShips ?? []).Concat(mode.WeeklyShips ?? []).DistinctBy(ship => ship.Id);
                 var trends = await Task.WhenAll(candidates.Select(async ship =>
                 {
                     var page = await ReadPage($"https://api.battleintel.net/GlobalReports/Player/{id}/Ship/{ship.Id}?mode={mode.Name}", token)
@@ -68,11 +69,20 @@ namespace ApeRadar.Utils
 
         private static async Task<string> ReadPage(string url, CancellationToken token)
         {
-            try { return await Client.GetStringAsync(url, token).ConfigureAwait(false); }
-            catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException)
+            for (int attempt = 0; ; attempt++)
             {
-                LogUtils.WriteError("Online recent player history", ex);
-                return "";
+                await ActiveRequests.WaitAsync(token).ConfigureAwait(false);
+                try { return await Client.GetStringAsync(url, token).ConfigureAwait(false); }
+                catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException)
+                {
+                    if (attempt > 0 || ex is HttpRequestException http && (int?)http.StatusCode is >= 400 and < 500 and not 429)
+                    {
+                        LogUtils.WriteError("Online recent player history", ex);
+                        return "";
+                    }
+                }
+                finally { ActiveRequests.Release(); }
+                await Task.Delay(450, token).ConfigureAwait(false);
             }
         }
 
@@ -223,12 +233,22 @@ namespace ApeRadar.Utils
                 modeIntervals, shipIntervals);
         }
 
+        internal static int UncoveredReplays(Summary summary, ReplayPostBattle.ParticipantExperience[] replays) =>
+            replays.DistinctBy(replay => replay.ArenaId).Count(replay =>
+            {
+                if (replay.PlayedAt is not DateTimeOffset time || replay.Mode is not string mode) return false;
+                DateOnly day = PlayedDay(time);
+                return (summary.ModeIntervals.GetValueOrDefault(mode) ?? []).All(interval => day < interval.From || day > interval.To);
+            });
+
+        private static DateOnly PlayedDay(DateTimeOffset time) =>
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time, NightlyUpdateZone).DateTime.AddHours(-3));
+
         internal static ExperienceLabels ReplayExperience(Summary summary, ReplayPostBattle.ParticipantExperience[] replays)
         {
             // Battle Intel's daily charts use the preceding play date for the 03:00 Berlin snapshot.
             var dated = replays.Where(replay => replay.PlayedAt.HasValue && replay.Mode != null).DistinctBy(replay => replay.ArenaId)
-                .Select(replay => (Replay: replay, Day: DateOnly.FromDateTime(
-                    TimeZoneInfo.ConvertTime(replay.PlayedAt!.Value, NightlyUpdateZone).DateTime.AddHours(-3))))
+                .Select(replay => (Replay: replay, Day: PlayedDay(replay.PlayedAt!.Value)))
                 .ToLookup(item => item.Replay.Mode!);
             var byMode = new Dictionary<string, string>();
             var byShip = new Dictionary<string, string>();

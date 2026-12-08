@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
+using ApeRadar.Models;
 using ApeRadar.Utils;
 using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
@@ -23,10 +24,10 @@ namespace ApeRadar
             IReadOnlyDictionary<string, ReplayStatsSnapshot> snapshots, CancellationToken token)
         {
             var battles = new List<HistoryEncounters.Battle>();
-            void Add(MatchEntry entry, HistoryEncounters.Opponent[]? opponents)
+            void Add(MatchEntry entry, HistoryEncounters.Participant[]? participants)
             {
-                if (opponents != null)
-                    battles.Add(new(HistoryResults.Timestamp(entry.Stamp), WoWsNumbers.ReadServer(entry.Region), opponents));
+                if (participants != null)
+                    battles.Add(new(HistoryResults.Timestamp(entry.Stamp), WoWsNumbers.ReadServer(entry.Region), participants));
             }
 
             foreach (var entry in entries.Where(entry => entry.ReplayOnly))
@@ -35,8 +36,7 @@ namespace ApeRadar
                 try
                 {
                     var snapshot = snapshots.GetValueOrDefault(entry.File);
-                    var opponents = HistoryEncounters.ReplayOpponents(FileUtils.ReadReplayArenaInfo(entry.File), snapshot?.Rows[1]);
-                    Add(entry, opponents);
+                    Add(entry, HistoryEncounters.ReplayParticipants(FileUtils.ReadReplayArenaInfo(entry.File), snapshot?.Rows));
                 }
                 catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException)
                 { LogUtils.WriteError("Read encounter replay", ex); }
@@ -59,15 +59,15 @@ namespace ApeRadar
                         {
                             if (!imported)
                             {
-                                Add(match, HistoryStore.Decode(reader.GetString(1))[1].Select(HistoryEncounters.StoredOpponent).ToArray());
+                                Add(match, HistoryEncounters.StoredParticipants(HistoryStore.Decode(reader.GetString(1)), match.PlayerName));
                                 continue;
                             }
-                            var opponents = reader.IsDBNull(1) ? null :
-                                HistoryEncounters.ImportedOpponents(JObject.Parse(reader.GetString(1)), match.PlayerName);
-                            if (opponents == null && !reader.IsDBNull(2) &&
+                            var participants = reader.IsDBNull(1) ? null :
+                                HistoryEncounters.ImportedParticipants(JObject.Parse(reader.GetString(1)), match.PlayerName);
+                            if (participants == null && !reader.IsDBNull(2) &&
                                 reader.GetString(2) is { Length: > 0 and <= FileUtils.MaxArenaBytes } arena)
-                                opponents = HistoryEncounters.ReplayOpponents(JObject.Parse(arena));
-                            Add(match, opponents);
+                                participants = HistoryEncounters.ReplayParticipants(JObject.Parse(arena));
+                            Add(match, participants);
                         }
                         catch (Exception ex) when (ex is JsonException or InvalidDataException or InvalidOperationException)
                         { LogUtils.WriteError("Read encounter roster", ex); }
@@ -80,15 +80,28 @@ namespace ApeRadar
             return HistoryEncounters.Count(battles);
         }
 
-        private sealed class EncounterRow(HistoryEncounters.Summary summary, Func<DateTime?, string> relativeTime)
+        private sealed record TrackedPlayer(Server Server, string Name, string? Id);
+
+        private sealed class EncounterRow(string name, string? clan, Server server, string? id, HistoryEncounters.Summary? summary,
+            int? rangeCount, bool tracked, Func<DateTime?, string> relativeTime, string side = "", Player? player = null)
             : INotifyPropertyChanged
         {
             public event PropertyChangedEventHandler? PropertyChanged;
-            public string Name => summary.Name;
-            public int Count => summary.Count;
-            public DateTime? LastSeen => summary.LastSeen;
-            public string LastSeenText => summary.LastSeen?.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture) ?? "—";
-            public string Elapsed => relativeTime(summary.LastSeen);
+            public string Name => name;
+            public string? Clan => clan;
+            public Server Server => server;
+            public string? Id => id;
+            public bool Tracked => tracked;
+            public string DisplayName => tracked ? $"★ {name}" : name;
+            public int? Count => summary?.Count ?? (rangeCount.HasValue ? 0 : null);
+            public int? RangeCount => rangeCount;
+            public DateTime? LastSeen => summary?.LastSeen;
+            public string LastSeenText => LastSeen?.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture) ?? "—";
+            public string Elapsed => relativeTime(LastSeen);
+            public string Side => side;
+            public string? Ship => player?.ShipName;
+            public double? AverageDamage => player is { Battles: > 0, AccountAvgDamage: >= 0 } ? player.AccountAvgDamage : null;
+            public IEnumerable<DateTime?> Dates => summary?.Times ?? [];
             public void RefreshElapsed() => PropertyChanged?.Invoke(this, new(nameof(Elapsed)));
         }
 
@@ -96,23 +109,36 @@ namespace ApeRadar
             Func<List<MatchEntry>> matches)
         {
             var body = new DockPanel { Margin = new Thickness(12) };
-            var tab = new TabItem { Header = T("HistoryEncounters"), Content = body,
+            var tab = new TabItem { Header = T("PlayerTracker"), Content = body,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
             var toolbar = Toolbar(body);
             var kind = Choice(toolbar, "EncounterCategory", 138);
-            kind.ItemsSource = new[] { T("EncounterPlayers"), T("EncounterClans") };
+            kind.ItemsSource = new[] { T("EncounterPlayers"), T("EncounterClans"), T("EncounterCurrent") };
             kind.SelectedIndex = 0;
+            var period = Choice(toolbar, "EncounterPeriod", 127);
+            period.ItemsSource = new[] { T("EncounterAllTime"), T("EncounterLast7"), T("EncounterLast30"), T("EncounterLast90") };
+            period.SelectedIndex = 0;
             string searchLabel = T("EncounterSearch");
             toolbar.Children.Add(new Label { Content = searchLabel, VerticalAlignment = VerticalAlignment.Center });
             var search = new TextBox { Width = 210, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Automation.AutomationProperties.SetName(search, searchLabel);
             toolbar.Children.Add(search);
+            var watch = new Button { IsEnabled = false, Margin = new Thickness(9, 0, 4, 0), Content = T("EncounterTrack") };
+            var watchedOnly = new CheckBox { Content = T("EncounterTrackedOnly"), VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 0, 0) };
+            toolbar.Children.Add(watch);
+            toolbar.Children.Add(watchedOnly);
             var description = new TextBlock { Text = T("EncounterExplanation"), TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(5, 0, 5, 10) };
             description.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             DockPanel.SetDock(description, Dock.Top);
             body.Children.Add(description);
 
+            var recentDates = new ListBox { MaxHeight = 125 };
+            var detail = new Expander { Header = T("EncounterDates"), Content = recentDates,
+                Margin = new Thickness(2, 8, 2, 0), Visibility = Visibility.Collapsed };
+            DockPanel.SetDock(detail, Dock.Bottom);
+            body.Children.Add(detail);
             var content = new Grid();
             body.Children.Add(content);
             var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, RowHeight = 35, ColumnHeaderHeight = 34,
@@ -122,21 +148,37 @@ namespace ApeRadar
             status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             content.Children.Add(grid);
             content.Children.Add(status);
-            DataGridTextColumn Column(string resource, string property, string sort, int minimum, double width)
+            DataGridTextColumn Column(string resource, string property, string sort, int minimum, double width, string? tint = null)
             {
                 var style = new Style(typeof(TextBlock));
                 style.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
                 style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(8, 0, 8, 0)));
                 style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
-                var column = new DataGridTextColumn { Header = T(resource), Binding = new Binding(property), SortMemberPath = sort,
+                if (tint != null)
+                    style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(tint)));
+                if (property == nameof(EncounterRow.DisplayName))
+                {
+                    var tracked = new DataTrigger { Binding = new Binding(nameof(EncounterRow.Tracked)), Value = true };
+                    tracked.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("TrackerInk")));
+                    tracked.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+                    style.Triggers.Add(tracked);
+                }
+                var column = new DataGridTextColumn { Header = T(resource),
+                    Binding = new Binding(property) { TargetNullValue = "—", StringFormat = property == nameof(EncounterRow.AverageDamage) ? "{0:N0}" : null },
+                    SortMemberPath = sort,
                     MinWidth = minimum, Width = new DataGridLength(width, DataGridLengthUnitType.Star), ElementStyle = style };
                 grid.Columns.Add(column);
                 return column;
             }
-            var nameColumn = Column("DataGridHeaderPlayer", nameof(EncounterRow.Name), nameof(EncounterRow.Name), 142, 2);
-            Column("EncounterCount", nameof(EncounterRow.Count), nameof(EncounterRow.Count), 85, 1);
-            Column("EncounterElapsed", nameof(EncounterRow.Elapsed), nameof(EncounterRow.LastSeen), 125, 1.3);
-            Column("EncounterLastSeen", nameof(EncounterRow.LastSeenText), nameof(EncounterRow.LastSeen), 164, 1.4);
+            var nameColumn = Column("DataGridHeaderPlayer", nameof(EncounterRow.DisplayName), nameof(EncounterRow.Name), 135, 2);
+            var clanColumn = Column("EncounterClan", nameof(EncounterRow.Clan), nameof(EncounterRow.Clan), 65, .7);
+            var sideColumn = Column("EncounterSide", nameof(EncounterRow.Side), nameof(EncounterRow.Side), 64, .7);
+            var totalColumn = Column("EncounterCount", nameof(EncounterRow.Count), nameof(EncounterRow.Count), 75, .85);
+            var rangeColumn = Column("EncounterRangeCount", nameof(EncounterRow.RangeCount), nameof(EncounterRow.RangeCount), 85, 1, "TrackerInk");
+            Column("EncounterElapsed", nameof(EncounterRow.Elapsed), nameof(EncounterRow.LastSeen), 106, 1.15);
+            var dateColumn = Column("EncounterLastSeen", nameof(EncounterRow.LastSeenText), nameof(EncounterRow.LastSeen), 145, 1.4);
+            var shipColumn = Column("ColShip", nameof(EncounterRow.Ship), nameof(EncounterRow.Ship), 105, 1.35);
+            var damageColumn = Column("ColDmg", nameof(EncounterRow.AverageDamage), nameof(EncounterRow.AverageDamage), 81, 1);
 
             string RelativeTime(DateTime? stamp)
             {
@@ -148,6 +190,17 @@ namespace ApeRadar
             }
 
             var cache = new Dictionary<HistoryAccount, HistoryEncounters.Result>();
+            TrackedPlayer[] trackedPlayers;
+            try { trackedPlayers = JsonConvert.DeserializeObject<TrackedPlayer[]>(Properties.Settings.Default.TrackedPlayers) ?? []; }
+            catch (JsonException ex)
+            {
+                LogUtils.WriteError("Read tracked player list", ex);
+                trackedPlayers = [];
+            }
+            static bool SamePlayer(TrackedPlayer target, Server server, string name, string? id) =>
+                target.Server == server &&
+                (target.Id != null && id != null ? target.Id == id : string.Equals(target.Name, name, StringComparison.OrdinalIgnoreCase));
+            bool IsTracked(Server server, string name, string? id) => trackedPlayers.Any(item => SamePlayer(item, server, name, id));
             HistoryEncounters.Result? result = null;
             HistoryAccount? shownAccount = null;
             CancellationTokenSource? loading = null;
@@ -167,18 +220,69 @@ namespace ApeRadar
                 if (grid.ItemsSource == null) return;
                 string phrase = search.Text.Trim();
                 var view = CollectionViewSource.GetDefaultView(grid.ItemsSource);
-                view.Filter = item => item is EncounterRow row && row.Name.Contains(phrase, StringComparison.CurrentCultureIgnoreCase);
-                Status(view.IsEmpty ? phrase.Length == 0 ? "EncounterEmpty" : "EncounterNoResults" : null);
+                bool onlyTracked = kind.SelectedIndex != 1 && watchedOnly.IsChecked == true;
+                view.Filter = item => item is EncounterRow row &&
+                    (onlyTracked ? row.Tracked : kind.SelectedIndex == 2 || row.RangeCount > 0) &&
+                    (row.Name.Contains(phrase, StringComparison.OrdinalIgnoreCase) ||
+                        row.Clan?.Contains(phrase, StringComparison.OrdinalIgnoreCase) == true);
+                Status(view.IsEmpty ? kind.SelectedIndex == 2 && DataContext is not Battlefield ? "EncounterNoCurrent" :
+                    phrase.Length == 0 && watchedOnly.IsChecked != true ? "EncounterEmpty" : "EncounterNoResults" : null);
             }
             void Render()
             {
-                if (result == null) return;
                 bool clans = kind.SelectedIndex == 1;
+                bool current = kind.SelectedIndex == 2;
+                watchedOnly.Visibility = watch.Visibility = clans ? Visibility.Collapsed : Visibility.Visible;
+                description.Text = T(current ? "EncounterCurrentHelp" : "EncounterExplanation");
+                if (!current && (clans || watchedOnly.IsChecked != true) && result == null)
+                {
+                    grid.ItemsSource = null;
+                    return;
+                }
+                var selected = grid.SelectedItem as EncounterRow;
+                int days = period.SelectedIndex switch { 1 => 7, 2 => 30, 3 => 90, _ => 0 };
+                DateTime? cutoff = days == 0 ? null : DateTime.Today.AddDays(1 - days);
                 nameColumn.Header = T(clans ? "EncounterClan" : "DataGridHeaderPlayer");
-                grid.ItemsSource = (clans ? result.Clans : result.Players).Select(row => new EncounterRow(row, RelativeTime)).ToArray();
+                clanColumn.Visibility = clans ? Visibility.Collapsed : Visibility.Visible;
+                sideColumn.Visibility = shipColumn.Visibility = damageColumn.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+                dateColumn.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+                EncounterRow[] rows;
+                if (current)
+                {
+                    var battle = DataContext as Battlefield;
+                    var own = battle?.Allies.FirstOrDefault(row => row.Relation == "0");
+                    var lookup = shownAccount?.Name != null && own != null &&
+                        string.Equals(shownAccount.Name, own.Name, StringComparison.OrdinalIgnoreCase) &&
+                        (shownAccount.Region == Server.AUTO || shownAccount.Region == own.Server) ? result?.Players : null;
+                    rows = battle?.Allies.Concat(battle.Enemies).Where(row => row.Relation != "0" && WoWsNumbers.IsPlayer(row.Name)).Select(player =>
+                    {
+                        string? id = WoWsNumbers.AccountId(player.ID);
+                        var match = lookup?.Where(row => row.Server == Server.AUTO || row.Server == player.Server)
+                            .Where(row => id != null && row.Id != null ? id == row.Id :
+                                string.Equals(row.Name, player.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                        var summary = match is [var unique] ? unique : null;
+                        return new EncounterRow(player.Name, string.IsNullOrWhiteSpace(player.ClanTag) ? null : player.ClanTag.Trim('[', ']'),
+                            player.Server, id, summary,
+                            summary?.CountSince(cutoff) ?? (lookup == null ? null : 0), IsTracked(player.Server, player.Name, id), RelativeTime,
+                            T(player.Relation == "2" ? "LabelEnemies" : "LabelAllies"), player);
+                    }).ToArray() ?? [];
+                }
+                else
+                {
+                    rows = ((clans ? result?.Clans : result?.Players) ?? []).Select(row => new EncounterRow(row.Name, row.ClanTag,
+                        row.Server, row.Id, row, row.CountSince(cutoff), !clans && IsTracked(row.Server, row.Name, row.Id), RelativeTime)).ToArray();
+                    if (!clans && watchedOnly.IsChecked == true)
+                        rows = rows.Concat(trackedPlayers.Where(item => !rows.Any(row => SamePlayer(item, row.Server, row.Name, row.Id)))
+                            .Select(item => new EncounterRow(item.Name, null, item.Server, item.Id, null,
+                                result == null ? null : 0, true, RelativeTime))).ToArray();
+                }
+                grid.ItemsSource = rows
+                    .OrderByDescending(row => row.Tracked).ThenByDescending(row => row.RangeCount).ThenByDescending(row => row.LastSeen).ToArray();
                 foreach (var column in grid.Columns) column.SortDirection = null;
-                grid.Columns[1].SortDirection = ListSortDirection.Descending;
+                rangeColumn.SortDirection = ListSortDirection.Descending;
                 Search();
+                if (selected != null)
+                    grid.SelectedItem = grid.Items.OfType<EncounterRow>().FirstOrDefault(row => row.Name == selected.Name && row.Server == selected.Server);
             }
 
             async Task Refresh(bool background = false)
@@ -192,7 +296,8 @@ namespace ApeRadar
                     result = null;
                     shownAccount = null;
                     grid.ItemsSource = null;
-                    Status("EncounterSelectAccount");
+                    if (kind.SelectedIndex == 2 || watchedOnly.IsChecked == true) Render();
+                    else Status("EncounterSelectAccount");
                     return;
                 }
                 bool keepRows = background && shownAccount == account && result != null;
@@ -200,6 +305,7 @@ namespace ApeRadar
                 {
                     result = null;
                     grid.ItemsSource = null;
+                    if (kind.SelectedIndex == 2) Render();
                 }
                 if (!cache.TryGetValue(account, out var cached))
                 {
@@ -229,8 +335,53 @@ namespace ApeRadar
                 timer.Start();
             }
 
-            kind.SelectionChanged += (_, _) => Render();
+            kind.SelectionChanged += (_, _) =>
+            {
+                Render();
+                if (grid.ItemsSource == null) Status(loading == null ? "EncounterSelectAccount" : "EncounterLoading");
+            };
+            period.SelectionChanged += (_, _) => Render();
             search.TextChanged += (_, _) => Search();
+            watchedOnly.Checked += (_, _) => Render();
+            watchedOnly.Unchecked += (_, _) => Render();
+            grid.SelectionChanged += (_, _) =>
+            {
+                var row = grid.SelectedItem as EncounterRow;
+                watch.IsEnabled = kind.SelectedIndex != 1 && row != null;
+                watch.Content = T(row?.Tracked == true ? "EncounterUntrack" : "EncounterTrack");
+                var dates = row?.Dates.OfType<DateTime>().OrderDescending().Select(date =>
+                    date.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture)).ToArray() ?? [];
+                recentDates.ItemsSource = dates;
+                detail.Visibility = dates.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            };
+            watch.Click += (_, _) =>
+            {
+                if (grid.SelectedItem is not EncounterRow row || kind.SelectedIndex == 1) return;
+                var updated = row.Tracked
+                    ? trackedPlayers.Where(item => !SamePlayer(item, row.Server, row.Name, row.Id)).ToArray()
+                    : trackedPlayers.Append(new(row.Server, row.Name, row.Id)).ToArray();
+                string before = Properties.Settings.Default.TrackedPlayers;
+                try
+                {
+                    Properties.Settings.Default.TrackedPlayers = JsonConvert.SerializeObject(updated);
+                    Properties.Settings.Default.Save();
+                    trackedPlayers = updated;
+                }
+                catch (System.Configuration.ConfigurationErrorsException ex)
+                {
+                    Properties.Settings.Default.TrackedPlayers = before;
+                    LogUtils.WriteError("Save tracked players", ex);
+                    Status("EncounterTrackFailed");
+                    return;
+                }
+                Render();
+            };
+            grid.MouseDoubleClick += async (_, e) =>
+            {
+                if (kind.SelectedIndex != 1 && e.ChangedButton == System.Windows.Input.MouseButton.Left &&
+                    FindPlayerRow(e.OriginalSource as DependencyObject, grid)?.Item is EncounterRow row)
+                    await OpenWoWsNumbers(window, row.Name, row.Id, row.Server);
+            };
             tabs.SelectionChanged += async (_, e) => { if (e.Source == tabs) await Refresh(); };
             accountChoice.SelectionChanged += async (_, _) => await Refresh();
             var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };

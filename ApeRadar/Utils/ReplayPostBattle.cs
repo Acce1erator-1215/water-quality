@@ -12,6 +12,11 @@ namespace ApeRadar.Utils
     internal static class ReplayPostBattle
     {
         internal sealed record Result(string Outcome, int? Damage, int? Frags, int? Experience, int? Planes, int? Division);
+        internal sealed record PlayerScore(string Account, string Name, string Clan, string Ship, int Team,
+            int? Experience, int? Damage, int? Frags, int? Spotting, long? Potential, int? Planes,
+            int? MaxHealth = null, Interaction[]? Interactions = null, double? ObjectivePoints = null, double? AntiAirPoints = null);
+        internal sealed record Interaction(string Target, long Damage, long Spotting);
+        internal sealed record Scoreboard(int OwnerTeam, int? Winner, PlayerScore[] Players, string OwnerAccount = "");
         internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience, int? Division, DateTimeOffset? PlayedAt = null)
         {
             public string? Mode => Division switch { 1 => "pvp_solo", 2 => "pvp_div2", 3 => "pvp_div3", _ => null };
@@ -38,6 +43,74 @@ namespace ApeRadar.Utils
 
         private static Result? ReadFile(string path, string player, string ship, CancellationToken token)
             => FindResult(path, (document, _) => Decode(document, player, ship), token);
+
+        internal static Scoreboard? ReadScoreboard(string path, CancellationToken token = default)
+        {
+            try { return FindResult(path, (document, _) => DecodeScoreboard(document), token); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or
+                ArgumentException or InvalidOperationException or InvalidCastException or InvalidDataException or OverflowException)
+            { return null; }
+        }
+
+        internal static Scoreboard? DecodeScoreboard(JObject document)
+        {
+            if (document["playersPublicInfo"] is not JObject roster ||
+                WoWsNumbers.AccountId((string?)document["accountDBID"]) is not string account ||
+                roster[account] is not JArray { Count: 538 or 550 } owner || (string?)owner[0] != account ||
+                (int?)owner[6] is not (0 or 1) || document["commonList"] is not JArray { Count: >= 4 } common)
+                return null;
+
+            var players = new System.Collections.Generic.List<PlayerScore>(roster.Count);
+            foreach (var property in roster.Properties())
+            {
+                if (property.Value is not JArray { Count: 538 or 550 } row || (string?)row[0] != property.Name ||
+                    (string?)row[1] is not { Length: > 0 and <= 128 } name ||
+                    WoWsNumbers.AccountId((string?)row[7]) is not string ship || (int?)row[6] is not (0 or 1) and not 2)
+                    continue;
+                int shift = row.Count == 550 ? 12 : 0;
+                var potential = Enumerable.Range(416 + shift, 4).Select(index => NonnegativeNumber(row[index])).ToArray();
+                players.Add(new(property.Name, name, row[3].Type == JTokenType.String ? ((string)row[3]!).Trim('[', ']') : "",
+                    ship, (int)row[6], Counter(row[404 + shift]), Counter(row[426 + shift]), Counter(row[32]),
+                    Counter(row[412 + shift]), potential.All(value => value.HasValue) ? potential.Sum(value => (long)value!.Value) : null,
+                    AirKills(row, shift), Counter(row[15]), ReadInteractions(row[405 + shift], shift != 0),
+                    ObjectivePoints(row, shift), AntiAirPoints(row, shift)));
+            }
+            return new((int)owner[6], (int?)common[3] is -1 or 0 or 1 or 2 ? (int?)common[3] : null, players.ToArray(), account);
+        }
+
+        // Public wows-constants maps for 13533378 and 13699633 agree on these interaction offsets.
+        private static readonly int[] ShipDamageFields =
+            [49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 62, 63, 64, 65, 67, 68, 69, 70, 71, 72,
+             73, 74, 75, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 94];
+        private static readonly int[] LegacyShipDamageFields =
+            [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 61, 62, 63, 64, 66, 67, 68, 69, 70, 71,
+             72, 73, 74, 76, 77, 78, 80, 81, 82, 83, 84, 85, 86, 87, 91];
+
+        private static Interaction[]? ReadInteractions(JToken token, bool modern)
+        {
+            if (token is not JObject interactions) return null;
+            int spottingIndex = modern ? 237 : 233;
+            var damageFields = modern ? ShipDamageFields : LegacyShipDamageFields;
+            if (interactions.Properties().Any(target => target.Value is not JArray fields || fields.Count <= spottingIndex)) return null;
+            return interactions.Properties().Select(target =>
+            {
+                var fields = (JArray)target.Value;
+                return new Interaction(target.Name, damageFields.Sum(index => (long)(Counter(fields[index]) ?? 0)),
+                    (long)(NonnegativeNumber(fields[spottingIndex]) ?? 0));
+            }).ToArray();
+        }
+
+        private static double ObjectivePoints(JArray row, int shift)
+        {
+            double Sum(int start, int count) => Enumerable.Range(start + shift, count).Sum(index => NonnegativeNumber(row[index]) ?? 0);
+            return (Sum(431, 3) + Sum(435, 7) + Sum(452, 3) + .25 * Sum(434, 1)) / 100;
+        }
+
+        private static double AntiAirPoints(JArray row, int shift)
+        {
+            double Sum(int start, int count) => Enumerable.Range(start + shift, count).Sum(index => NonnegativeNumber(row[index]) ?? 0);
+            return 3 * Sum(468, 4) + .75 * Sum(466, 2) + (NonnegativeNumber(row[422 + shift]) ?? 0) / 2000;
+        }
 
         internal static ParticipantExperience? ReadParticipantExperience(string path, string account, string player, string ship,
             CancellationToken token)
@@ -92,7 +165,7 @@ namespace ApeRadar.Utils
             string player, string ship)
         {
             var row = PlayerRow(document, account, player, ship);
-            return row != null && Counter(row[row.Count == 550 ? 416 : 404]) is > 0 and var experience
+            return row != null && Counter(row[row.Count == 550 ? 416 : 404]) is int experience
                 ? new ParticipantExperience(arena, ship, experience, DivisionSize(row, (JObject)document["playersPublicInfo"]!))
                 : null;
         }
@@ -142,19 +215,25 @@ namespace ApeRadar.Utils
             // See toalba/wows-replay-parser, battle_results.py.
             int shift = own.Count == 550 ? 12 : 0;
             int? Number(int index) => Counter(own[index]);
-            int? aircraft = Number(280 + shift) is int fromShip && Number(281 + shift) is int fromAircraft &&
-                (long)fromShip + fromAircraft <= int.MaxValue ? fromShip + fromAircraft : null;
             string outcome = (int?)common[3] switch
             {
                 0 or 1 => JToken.DeepEquals(common[3], own[6]) ? "win" : "loss",
                 -1 => "draw", _ => "unknown"
             };
             return new Result(outcome, Number(426 + shift), Number(32),
-                Number(404 + shift) is > 0 and var xp ? xp : null, aircraft, DivisionSize(own, roster));
+                Number(404 + shift) is > 0 and var xp ? xp : null, AirKills(own, shift), DivisionSize(own, roster));
 
         }
 
         private static int? Counter(JToken value) =>
             value.Type == JTokenType.Integer && value.Value<long>() is >= 0 and <= int.MaxValue ? value.Value<int>() : null;
+
+        private static double? NonnegativeNumber(JToken value) =>
+            value.Type is JTokenType.Integer or JTokenType.Float &&
+            value.Value<double>() is >= 0 and <= int.MaxValue and var number ? number : null;
+
+        private static int? AirKills(JArray row, int shift) =>
+            Counter(row[280 + shift]) is int ship && Counter(row[281 + shift]) is int aircraft &&
+            (long)ship + aircraft <= int.MaxValue ? ship + aircraft : null;
     }
 }

@@ -277,11 +277,12 @@ namespace ApeRadar
             RefreshPresentation();
             ExportButton.IsEnabled = false;
             SetPage(true);
+            DataContextChanged += (_, _) => RefreshCurrentReplaySummary(reset: true);
             var args = Environment.GetCommandLineArgs();
             if (args.Length == 2 && File.Exists(args[1]) &&
                 (Path.GetExtension(args[1]).Equals(".wowsreplay", StringComparison.OrdinalIgnoreCase) ||
                  Path.GetExtension(args[1]).Equals(".json", StringComparison.OrdinalIgnoreCase)))
-                Loaded += async (_, _) => await ReadPlayersListAndGetDataFromServer(args[1]);
+                ContentRendered += async (_, _) => await OpenSelectedMatch(args[1]);
             Loaded += (_, _) =>
             {
                 StartAutomaticReplayLookup();
@@ -324,6 +325,7 @@ namespace ApeRadar
 
         private async void Timer_Tick(object? sender, EventArgs e)
         {
+            RefreshCurrentReplaySummary();
             if (checkingArena) return;
             arenaWatcher.SetGamePath(Properties.Settings.Default.GamePath);
             if (!arenaWatcher.ScanDue()) return;
@@ -517,12 +519,16 @@ namespace ApeRadar
 
         private async void BtnOpen_Click(object sender, RoutedEventArgs e)
         {
-            System.Windows.Forms.OpenFileDialog dialog = new();
-            dialog.Filter = "*.json, *.wowsreplay|*.json;*.wowsreplay";
-            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-            {
-                await ReadPlayersListAndGetDataFromServer(dialog.FileName);
-            }
+            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "World of Warships (*.wowsreplay;*.json)|*.wowsreplay;*.json" };
+            if (dialog.ShowDialog(this) == true) await OpenSelectedMatch(dialog.FileName);
+        }
+
+        internal async Task OpenSelectedMatch(string path)
+        {
+            if (string.Equals(Path.GetExtension(path), ".wowsreplay", StringComparison.OrdinalIgnoreCase))
+                ShowBattleReport(this, null, path);
+            else
+                await ReadPlayersListAndGetDataFromServer(path);
         }
 
         private async void Roster_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -645,7 +651,7 @@ namespace ApeRadar
                 {
                     if ((files as string[])!.Length == 1)
                     {
-                        await ReadPlayersListAndGetDataFromServer((files as string[])![0]);
+                        await OpenSelectedMatch((files as string[])![0]);
                     }
                 }
             }

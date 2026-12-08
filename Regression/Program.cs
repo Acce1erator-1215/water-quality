@@ -21,6 +21,39 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--open-replay", string uiReplay])
+        {
+            VerifyReplayWindow(uiReplay);
+            return;
+        }
+        if (args is ["--battle-report", string replay])
+        {
+            var arena = FileUtils.ReadReplayArenaInfo(replay);
+            var replayBoard = ReplayPostBattle.ReadScoreboard(replay) ?? throw new InvalidOperationException("No readable scoreboard.");
+            var expected = PersonalRating.Expected().GetAwaiter().GetResult();
+            ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+            var report = BattlePerformance.Build(replayBoard, ReplayCatalog.MatchGroup(arena), expected);
+            Console.WriteLine($"{arena["playerName"]}: {replayBoard.Players.Length} players; allies {report.Allies.TotalDamage:N0}, enemies {report.Enemies.TotalDamage:N0}");
+            foreach (var team in new[] { report.Allies, report.Enemies })
+            {
+                Console.WriteLine($"Team mean PR {team.Rating.Label}, mean base XP {team.Experience.Label}, mean damage {team.Damage.Label}");
+                foreach (var row in team.Players)
+                    Console.WriteLine($"{row.Score.Name}: {row.Score.Experience:N0} base XP; {row.Rating?.Value:N0} PR; {row.Score.Damage:N0} damage; " +
+                        $"{row.Score.Spotting:N0} spotting; {row.Score.Potential:N0} potential; {row.Contribution:N0} contribution");
+            }
+            _ = new Application();
+            var language = LanguageExt.GetResourceDictionaryByLanguage(Language.ZH_TW);
+            var grid = ApeRadar.MainWindow.BattleReportGrid(report.Allies, Language.ZH_TW, key => (string)language[key]);
+            var panel = new StackPanel();
+            panel.Children.Add(grid);
+            panel.Measure(new Size(1120, double.PositiveInfinity));
+            panel.Arrange(new Rect(0, 0, 1120, panel.DesiredSize.Height));
+            panel.UpdateLayout();
+            var owner = report.Allies.Players.Single(row => row.Score.Name == (string?)arena["playerName"]);
+            Check(owner.Score.Experience.HasValue && HasVisibleCell(grid, owner.Score.Experience.Value.ToString("N0")),
+                "WPF displays the recording player's replay base XP");
+            return;
+        }
         if (args is ["--replay-bxp", string gamePath, string name, string account])
         {
             var paths = ReplayCatalog.Scan(gamePath).Where(replay => HistoryResults.IsRandom(replay.MatchGroup) &&
@@ -57,16 +90,20 @@ internal static class Program
                 var labels = OnlineRecent.ReplayExperience(report, scores);
                 Console.WriteLine($"Division BXP: {string.Join(", ", labels.ByMode.Select(row => $"{row.Key}: {row.Value}"))}");
                 Console.WriteLine($"Ship BXP: {string.Join(", ", labels.ByShip.Select(row => $"{row.Key}: {row.Value}"))}");
-                Check(labels.ByMode.Count > 0 && labels.ByShip.Count > 0, "Replay scores populate both online report tables");
+                int uncovered = OnlineRecent.UncoveredReplays(report, scores);
+                Console.WriteLine($"Local replays outside online coverage: {uncovered}");
                 ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
                 var panel = new StackPanel();
-                ApeRadar.MainWindow.RenderOnlineRecent(panel, report, null, range, scores);
+                ApeRadar.MainWindow.RenderOnlineRecent(panel, report, null, range, scores, uncovered);
                 panel.Measure(new Size(970, double.PositiveInfinity));
                 panel.Arrange(new Rect(0, 0, 970, panel.DesiredSize.Height));
                 panel.UpdateLayout();
                 var tables = panel.Children.OfType<Border>().Select(border => border.Child).OfType<DataGrid>().ToArray();
                 Check(tables.Length == 2 && labels.ByMode.Values.All(value => HasVisibleCell(tables[0], value)) &&
                     labels.ByShip.Values.All(value => HasVisibleCell(tables[1], value)), "Both WPF Recent tables render BXP with coverage");
+                if (uncovered > 0)
+                    Check(HasVisibleCell(panel, $"({report.Modes.Sum(mode => mode.Battles)} online + {uncovered} replay)"),
+                        "Recent headline includes local battles outside the online history");
                 foreach (var item in tables[1].Items)
                     Console.WriteLine($"WPF ship row: {item}");
             }
@@ -146,6 +183,10 @@ internal static class Program
             [new(1, "123", 1400, 1, playedAt), new(2, "123", 1300, 1, playedAt), new(3, "123", 1200, 1, playedAt)]);
         Check(unmatched.ByMode.Count == 0 && unmatched.ByShip.Count == 0,
             "Leave BXP missing when the replay sample exceeds the corresponding online battle count");
+        Check(OnlineRecent.UncoveredReplays(withBxp,
+            [new(1, "123", 1400, 1, playedAt), new(2, "123", 1500, 1, playedAt.AddHours(1)),
+             new(2, "123", 1500, 1, playedAt.AddHours(1)), new(3, "123", 1700, 2, playedAt)]) == 2,
+            "Count local battles once where the provider has no coverage for that day and division");
         Check(new[] { "pvp", "ranked", "brawl", "event", "training", "" }
                 .All(mode => ReplayCatalog.RosterSecondaryServer(mode, Server.ASIA, Server.EU) == null) &&
             ReplayCatalog.RosterSecondaryServer("clan", Server.ASIA, Server.EU) == Server.EU &&
@@ -170,6 +211,17 @@ internal static class Program
             { ArenaId: 55, Experience: 1490, Division: 2 } &&
             ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Mate", "3298768880") == null,
             "Read an exact participant's BXP from a replay while rejecting a mismatched account");
+        var scoreboard = ReplayPostBattle.DecodeScoreboard(replayResults)!;
+        Check(scoreboard is { OwnerTeam: 0, Winner: 0 } && scoreboard.Players.Length == 3 &&
+            scoreboard.Players.Single(player => player.Team == 1) is { Experience: 1490, Damage: 87000, Frags: 2 },
+            "The public replay results include both teams and attach BXP to the correct account");
+        var boardBenchmarks = JObject.Parse("""{"3298768880":{"average_damage_dealt":87000,"average_frags":2,"win_rate":50}}""");
+        var teamReport = BattlePerformance.Build(scoreboard, "pvp", boardBenchmarks);
+        Check(teamReport.Allies.TotalDamage == 174000 && teamReport.Allies.Experience.Value == 1490 &&
+            Math.Abs(teamReport.Allies.Rating.Value.GetValueOrDefault() - 1650) < 0.00001 &&
+            Math.Abs(teamReport.Enemies.Rating.Value.GetValueOrDefault() - 1650) < 0.00001 &&
+            BattlePerformance.Build(scoreboard, "cooperative", boardBenchmarks).Allies.Rating.Value == null,
+            "Team PR averages player PR using Toolkit's recorder outcome convention and excludes non-rated modes");
         Check(ReplayChat.DivisionMembers(replayResults, new("PlayerOne", "3298768880", ReplayChat.Side.Self))
             .ToHashSet().SetEquals(["PlayerOne", "Mate"]), "Use the recording player's division across channels and exclude the enemy team");
         mine.Add(0);
@@ -455,12 +507,125 @@ internal static class Program
         Console.WriteLine("Regression checks passed.");
     }
 
-    private static bool HasVisibleCell(DependencyObject parent, string value)
+    private static bool HasVisibleCell(DependencyObject parent, string value, Color? color = null)
     {
-        if (parent is TextBlock cell && cell.Text == value && cell.Visibility == Visibility.Visible) return true;
+        if (parent is TextBlock cell && cell.Text == value && cell.Visibility == Visibility.Visible &&
+            (color == null || cell.Foreground is SolidColorBrush ink && ink.Color == color)) return true;
         for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-            if (HasVisibleCell(VisualTreeHelper.GetChild(parent, index), value)) return true;
+            if (HasVisibleCell(VisualTreeHelper.GetChild(parent, index), value, color)) return true;
         return false;
+    }
+
+    private static void VerifyReplayWindow(string path)
+    {
+        var arena = FileUtils.ReadReplayArenaInfo(path);
+        var board = ReplayPostBattle.ReadScoreboard(path) ?? throw new InvalidOperationException("Missing real replay scoreboard.");
+        var mode = ReplayCatalog.MatchGroup(arena);
+        ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+        var stats = BattlePerformance.Build(board, mode, PersonalRating.LocalExpected());
+        var owner = stats.Allies.Players.Single(row => row.Score.Account == board.OwnerAccount);
+        string[] labels = [owner.Score.Damage?.ToString("N0") ?? "—", owner.Score.Experience?.ToString("N0") ?? "—",
+            owner.Rating?.Value.ToString("N0") ?? "—"];
+        string temporary = Path.Combine(Path.GetTempPath(), "water-quality-current-replay-" + Guid.NewGuid().ToString("N"));
+        string replayFolder = Path.Combine(temporary, "replays", "archive");
+        Directory.CreateDirectory(replayFolder);
+        string copied = Path.Combine(replayFolder, Path.GetFileName(path));
+        File.Copy(path, copied);
+        string shared = Path.Combine(temporary, "shared");
+        if (HistoryResults.IsRandom(mode))
+        {
+            Check(SharedReplays.Import([path, copied], CancellationToken.None, shared) == 2 &&
+                SharedReplays.Paths(shared) is [var import] &&
+                ReplayPostBattle.ReadRecentExperience([import], board.OwnerAccount, owner.Score.Name, CancellationToken.None)
+                    is [{ Experience: var xp }] && xp == owner.Score.Experience,
+                "Imported replay supplies exact BXP and duplicate file content is stored only once");
+        }
+        string? originalGamePath = null;
+        var app = new ApeRadar.App();
+        app.InitializeComponent();
+        bool observed = false;
+        bool mainSummary = false;
+        bool clicked = false;
+        int grids = 0;
+        string? mc = owner.Contribution?.ToString("N0");
+        Color? summaryMcColor = null;
+        TextBlock? McCard(WrapPanel panel) => panel.Children.OfType<Border>().Select(card => card.Child)
+            .OfType<StackPanel>().Select(card => card.Children.OfType<TextBlock>().LastOrDefault())
+            .LastOrDefault(value => value?.Text == mc);
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
+        {
+            var main = (ApeRadar.MainWindow)app.MainWindow;
+            originalGamePath = ApeRadar.Properties.Settings.Default.GamePath;
+            ApeRadar.Properties.Settings.Default.GamePath = temporary;
+            main.DataContext = new Battlefield(mode, new DateTimeOffset(HistoryResults.Timestamp((string)arena["dateTime"]!)!.Value),
+                [new Player(owner.Score.Name, Server.ASIA, "0", owner.Score.Ship)], archived: true);
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            timer.Tick += (_, _) =>
+            {
+                if (!clicked && main.FindName("CurrentReplayMetrics") is WrapPanel mainMetrics &&
+                    labels.All(value => HasVisibleCell(mainMetrics, value)))
+                {
+                    summaryMcColor = (McCard(mainMetrics)?.Foreground as SolidColorBrush)?.Color;
+                    mainSummary = clicked = true;
+                    app.Dispatcher.BeginInvoke(() =>
+                    {
+                        ((Button)main.FindName("OpenCurrentReplayButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        app.Shutdown(observed && grids == board.Players.Length ? 0 : 1);
+                    });
+                }
+                var dialog = app.Windows.OfType<Window>().FirstOrDefault(window => window.Owner == main && window.IsVisible);
+                if (dialog?.Content is DockPanel content)
+                {
+                    observed = content.Children.OfType<WrapPanel>().Any(panel => labels.All(value => HasVisibleCell(panel, value)));
+                    if (observed && mc != null)
+                    {
+                        var card = content.Children.OfType<WrapPanel>().Select(McCard).FirstOrDefault(value => value != null);
+                        var neutral = (app.TryFindResource("Ink") as SolidColorBrush)?.Color;
+                        observed = card?.Foreground is SolidColorBrush mcInk && mcInk.Color != neutral &&
+                            mcInk.Color == summaryMcColor && content.Children.OfType<TabControl>().Any(tabs => HasVisibleCell(tabs, mc, mcInk.Color));
+                    }
+                    grids = content.Children.OfType<TabControl>().SelectMany(panel => panel.Items.OfType<TabItem>())
+                        .Select(panel => panel.Content).OfType<DataGrid>().Sum(grid => grid.Items.Count);
+                    if (observed && grids == board.Players.Length)
+                        SaveReportPreview(dialog);
+                }
+                if ((!observed || grids != board.Players.Length) && deadline.Elapsed < TimeSpan.FromSeconds(20)) return;
+                timer.Stop();
+                dialog?.Close();
+                if (!clicked) app.Shutdown(1);
+            };
+            timer.Start();
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        try
+        {
+            int code = app.Run();
+            Check(code == 0 && mainSummary, $"The main window and linked battle report both show damage, BXP, PR and all {grids} rows");
+            Console.WriteLine($"Main summary and automatically linked report, {grids} rows. Damage {labels[0]}, BXP {labels[1]}, PR {labels[2]}.");
+            if (mc != null) Console.WriteLine($"MC {mc} uses {summaryMcColor} in both cards and the table.");
+        }
+        finally
+        {
+            if (originalGamePath != null) ApeRadar.Properties.Settings.Default.GamePath = originalGamePath;
+            File.Delete(copied);
+            foreach (string file in SharedReplays.Paths(shared)) File.Delete(file);
+            if (Directory.Exists(shared)) Directory.Delete(shared);
+            Directory.Delete(replayFolder);
+            Directory.Delete(Path.GetDirectoryName(replayFolder)!);
+            Directory.Delete(temporary);
+        }
+    }
+
+    private static void SaveReportPreview(Window window)
+    {
+        if (window.Content is not FrameworkElement content || content.ActualWidth < 1 || content.ActualHeight < 1) return;
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        image.Render(content);
+        var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
+        using var output = File.Create(Path.Combine(Path.GetTempPath(), "water-quality-linked-report-preview.png"));
+        png.Save(output);
     }
 
     private static void VerifyReleaseManifest(JObject release)
@@ -571,7 +736,7 @@ internal static class Program
     {
         var first = new DateTime(2026, 12, 4, 20, 10, 0);
         var latest = first.AddHours(27);
-        var opponent = new HistoryEncounters.Opponent("OldName", "33", "TAG", "100");
+        var opponent = new HistoryEncounters.Participant("OldName", "33", "TAG", "100");
         var renamed = opponent with { Name = "NewName", ClanTag = "NEWTAG" };
         var result = HistoryEncounters.Count([
             new(first, Server.ASIA, [opponent, new("SomeoneElse", "34", "TAG"), new(":Bot:", ClanTag: "TAG")]),
@@ -580,24 +745,40 @@ internal static class Program
             new(latest.AddMinutes(-1), Server.EU, [new("NewName", "33", "NEWTAG", "100")]),
             new(null, Server.ASIA, [new("Undated")])
         ]);
-        Check(result.Players[0] == new HistoryEncounters.Summary("NewName", 2, latest) &&
+        Check(result.Players[0] is { Name: "NewName", ClanTag: "NEWTAG", Count: 2, LastSeen: var last } && last == latest &&
+            result.Players[0].CountSince(first.AddDays(1)) == 1 &&
+            result.Players.Single(row => row.Name == "Undated").CountSince(first) == 0 &&
             result.Players.Count(row => row.Name == "NewName") == 2 &&
             result.Players.All(row => row.Name is not ("OldName" or ":Bot:")) &&
             result.Players.Any(row => row is { Name: "Undated", Count: 1, LastSeen: null }),
             "Player encounters merge stable IDs and compatible name-only records while keeping different realms separate");
-        Check(result.Clans[0] == new HistoryEncounters.Summary("NEWTAG", 2, latest) &&
+        Check(result.Clans[0] is { Name: "NEWTAG", Count: 2, LastSeen: var clanLast } && clanLast == latest &&
             result.Clans.Length == 2, "Numerous members and duplicate histories contribute once per battle and use the latest clan label");
         var imported = JObject.Parse("""
-            {"team1":{"players":[{"name":"Enemy","clan":{"tag":"RIVAL"}}]},"team2":{"players":[{"name":"Owner","clan":{"tag":"ALLY"}}]}}
+            {"team1":{"players":[{"name":"Enemy","clan":{"tag":"SAME"}}]},"team2":{"players":[
+                {"name":"Owner","clan":{"tag":"SELF"}},{"name":"Mate","clan":{"tag":"SAME"}}]}}
             """);
-        Check(HistoryEncounters.ImportedOpponents(imported, "owner") is [{ Name: "Enemy", ClanTag: "RIVAL" }] &&
-            HistoryEncounters.ImportedOpponents(imported, "Missing") == null, "Imported rosters use the owner's opposing team");
+        var importedPlayers = HistoryEncounters.ImportedParticipants(imported, "owner");
+        Check(importedPlayers is [{ Name: "Mate", ClanTag: "SAME" }, { Name: "Enemy", ClanTag: "SAME" }] &&
+            HistoryEncounters.ImportedParticipants(imported, "Missing") == null, "Imported rosters count both teams and exclude the owner");
         var replay = JObject.Parse("""
             {"vehicles":[{"name":"Owner","relation":0},{"name":"Mate","relation":1},{"name":"Enemy","relation":2}]}
             """);
-        Check(HistoryEncounters.ReplayOpponents(replay) is [{ Name: "Enemy", ClanTag: null }], "Replay-only player names do not invent clan tags");
-        Check(HistoryEncounters.ReplayOpponents(replay, [["[FOUND] enemy"], ["[ALLY] Mate"]]) is
-            [{ Name: "enemy", ClanTag: "FOUND" }], "A saved lookup adds a clan to its matching opponent only");
+        Check(HistoryEncounters.ReplayParticipants(replay) is [{ Name: "Mate", ClanTag: null }, { Name: "Enemy", ClanTag: null }],
+            "Replay-only rosters count teammates and opponents without inventing clan tags");
+        string[][][] snapshot = [[["[SELF] OWNER"], ["[SAME] Mate"]], [["[SAME] enemy"]]];
+        var replayPlayers = HistoryEncounters.ReplayParticipants(replay, snapshot);
+        Check(replayPlayers is [{ Name: "Mate", ClanTag: "SAME" }, { Name: "enemy", ClanTag: "SAME" }],
+            "Saved lookup supplies clan tags on both sides");
+        var storedPlayers = HistoryEncounters.StoredParticipants(snapshot, "Owner");
+        var roster = HistoryEncounters.Count([
+            new(first, Server.ASIA, importedPlayers!), new(first, Server.ASIA, replayPlayers),
+            new(first, Server.ASIA, storedPlayers),
+            new(latest, Server.ASIA, HistoryEncounters.StoredParticipants([[["Owner"]], [["[SAME] Mate"]]], "Owner"))
+        ]);
+        Check(roster.Players is [{ Name: "Mate", Count: 2, LastSeen: var lastMate }, { Count: 1 }] && lastMate == latest &&
+            roster.Clans is [{ Name: "SAME", Count: 2 }],
+            "A player counts across side changes and a clan counts only once per battle across teams and history sources");
     }
 
     private static void VerifyChatMessage()

@@ -688,5 +688,12 @@ namespace ApeRadar.Properties {
                 this["DebugMode"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string TrackedPlayers {
+            get { return (string)this["TrackedPlayers"]; }
+            set { this["TrackedPlayers"] = value; }
+        }
     }
 }

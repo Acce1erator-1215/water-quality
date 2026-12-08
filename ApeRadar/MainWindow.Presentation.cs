@@ -237,7 +237,7 @@ namespace ApeRadar
             ThemeToggle.IsChecked = dark;
             string name = dark ? "Dark" : "Light";
             Application.Current.Resources.MergedDictionaries[1] = new ResourceDictionary {
-                Source = new Uri($"/Resources/Themes/{name}.xaml", UriKind.Relative)
+                Source = new Uri($"/{typeof(MainWindow).Assembly.GetName().Name};component/Resources/Themes/{name}.xaml", UriKind.Relative)
             };
             ApplyAppearance();
             var text = dark ? new SKColor(192,205,215) : new SKColor(58,78,93);
