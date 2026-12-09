@@ -12,6 +12,7 @@ namespace ApeRadar.Utils
         private int changed = 1;
         private DateTimeOffset nextScan;
         private (string Path, DateTime Updated, long Size)? last;
+        private (string Path, DateTime Updated, long Size)? unreadable;
         
         public void SetGamePath(string gamePath)
         {
@@ -20,6 +21,7 @@ namespace ApeRadar.Utils
             Dispose();
             root = folder;
             last = null;
+            unreadable = null;
             Interlocked.Exchange(ref changed, 1);
         }
 
@@ -56,7 +58,16 @@ namespace ApeRadar.Utils
             if (file == null) return null;
             var stamp = (file.FullName, file.LastWriteTimeUtc, file.Length);
             if (onlyNew && last == stamp) return null;
+            try { FileUtils.ReadTempArenaInfoFile(file.FullName); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.IO.FileFormatException)
+            {
+                // The game may still be writing the roster when the watcher first sees it.
+                if (onlyNew && unreadable != stamp) nextScan = DateTimeOffset.UtcNow.AddSeconds(2);
+                unreadable = stamp;
+                return onlyNew ? null : file.FullName;
+            }
             last = stamp;
+            unreadable = null;
             return file.FullName;
         }
 

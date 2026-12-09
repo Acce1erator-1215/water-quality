@@ -350,7 +350,11 @@ namespace ApeRadar
                     }
                 }
             }
-            catch(IOException e){MessageBox.Show(owner,e.Message,T("Export"));}
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogUtils.WriteError("Export team roster", ex);
+                MessageBox.Show(owner, ex.Message, T("Export"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void Export_Click(object sender,RoutedEventArgs e)

@@ -28,7 +28,8 @@ namespace ApeRadar.Utils
                 var info = new FileInfo(path);
                 if (!info.Exists || info.Length is < 12 or > 52_000_000 ||
                     !Path.GetExtension(path).Equals(".wowsreplay", StringComparison.OrdinalIgnoreCase) ||
-                    ReplayCatalog.FromKnownFiles([path]) is not [{ MatchGroup: "pvp" }]) continue;
+                    ReplayCatalog.FromKnownFiles([path]) is not [var replay] ||
+                    !HistoryResults.IsRandom(replay.MatchGroup)) continue;
                 using var input = File.OpenRead(path);
                 string destination = Path.Combine(folder, $"{Convert.ToHexString(SHA256.HashData(input))}.wowsreplay");
                 if (!File.Exists(destination))

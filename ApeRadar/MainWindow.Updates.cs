@@ -18,13 +18,17 @@ namespace ApeRadar
         private void StartUpdateChecks()
         {
             string[] args = Environment.GetCommandLineArgs();
+            bool failedInstall = args.Contains(ApplicationUpdate.FailedArgument, StringComparer.Ordinal);
             _ = Task.Run(ApplicationUpdate.PruneOldStages);
             if (args.Contains(ApplicationUpdate.InstalledArgument, StringComparer.Ordinal))
                 _ = NotifyUpdate(T("UpdateInstalled"), ApplicationUpdate.Current);
-            else if (args.Contains(ApplicationUpdate.FailedArgument, StringComparer.Ordinal))
+            else if (failedInstall)
                 _ = NotifyUpdate(T("UpdateInstallFailed"));
 
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            var timer = new DispatcherTimer
+            {
+                Interval = failedInstall ? TimeSpan.FromMinutes(15) : TimeSpan.FromSeconds(15)
+            };
             timer.Tick += async (_, _) =>
             {
                 if (OwnedWindows.Cast<Window>().Any(window => window.IsVisible)) return;

@@ -191,12 +191,12 @@ namespace ApeRadar.Utils
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                var timestamp = SnapshotTime(reader);
-                if (timestamp.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
+                if (SnapshotTime(reader) is not DateTimeOffset timestamp ||
+                    timestamp.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
                 try
                 {
                     var account = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
-                    if (account is { Hidden: false, Modes: not null } && account.Id == accountId &&
+                    if (IsUsableSnapshot(account, accountId) &&
                         account.Modes.FirstOrDefault(mode => mode.Mode == "pvp") is { Battles: >= 0 } total)
                         snapshots.Add(new SavedSnapshot(timestamp, !reader.IsDBNull(1), total.Battles));
                 }
@@ -236,27 +236,45 @@ namespace ApeRadar.Utils
             while (reader.Read())
             {
                 bool hasTime = !reader.IsDBNull(1);
-                var baseline = SnapshotTime(reader);
-                if (baseline.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
+                if (SnapshotTime(reader) is not DateTimeOffset baseline ||
+                    baseline.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
                 try
                 {
                     var previous = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
-                    if (previous is not { Hidden: false, Modes: not null, Ships: not null } || previous.Id != account.Id) continue;
+                    if (!IsUsableSnapshot(previous, account.Id)) continue;
                     var totals = CompareCounters(account, previous);
                     if (totals == null) continue;
                     bool partialWindow = earliest > 0 && (!hasTime || baseline.ToUnixTimeSeconds() > earliest);
                     return new Recent(baseline, now, totals, hasTime, partialWindow);
                 }
-                catch (JsonException ex)
+                catch (Exception ex) when (ex is JsonException or OverflowException)
                 { LogUtils.WriteError("Read saved player snapshot", ex); }
             }
             return null;
         }
 
-        private static DateTimeOffset SnapshotTime(Microsoft.Data.Sqlite.SqliteDataReader reader) =>
-            reader.IsDBNull(1)
-                ? new DateTimeOffset(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture).ToDateTime(TimeOnly.MinValue))
-                : DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(1)).ToLocalTime();
+        private static DateTimeOffset? SnapshotTime(Microsoft.Data.Sqlite.SqliteDataReader reader)
+        {
+            if (!reader.IsDBNull(1))
+            {
+                return reader.GetValue(1) is long seconds &&
+                    seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
+                    ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
+            }
+            if (reader.GetValue(0) is string date &&
+                DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) &&
+                day > DateOnly.MinValue)
+                return new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue));
+            return null;
+        }
+
+        private static bool IsUsableSnapshot([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] ReplayStatsClient.AccountTotals? account,
+            string accountId) =>
+            account is { Hidden: false, Modes: not null, Ships: not null } && account.Id == accountId &&
+            account.Modes.All(mode => !string.IsNullOrEmpty(mode?.Mode)) &&
+            account.Modes.Select(mode => mode.Mode).Distinct().Count() == account.Modes.Length &&
+            account.Ships.All(ship => ship?.Stats != null) &&
+            account.Ships.Select(ship => (ship.ShipId, ship.Stats.Mode)).Distinct().Count() == account.Ships.Length;
 
         private static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
             ReplayStatsClient.AccountTotals previous)

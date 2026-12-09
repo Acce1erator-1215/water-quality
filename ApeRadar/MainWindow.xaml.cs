@@ -661,13 +661,19 @@ namespace ApeRadar
             PngBitmapEncoder encoder = new();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             string datetimestr = DateTimeOffset.Now.ToString("yyyyMMdd_HHmmss_ffff");
-            if (!Directory.Exists(@".\Screenshot\"))
+            string filePath = $@".\Screenshot\{datetimestr}.png";
+            try
             {
                 Directory.CreateDirectory(@".\Screenshot\");
+                using FileStream fs = new(filePath, FileMode.Create);
+                encoder.Save(fs);
             }
-            string filePath = $@".\Screenshot\{datetimestr}.png";
-            using FileStream fs = new(filePath, FileMode.Create);
-            encoder.Save(fs);
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogUtils.WriteError("Save screenshot", ex);
+                MessageBox.Show(this, ex.Message, T("BtnScreenshot"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             NotificationMessageUtils.CreateMessage(MessageType.INFO, $"{FindResource("NotificationMessageScreenshotIsSavedTo") as string}{filePath}{FindResource("NotificationMessagePeriod") as string}");
         }
 

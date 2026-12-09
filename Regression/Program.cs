@@ -143,6 +143,9 @@ internal static class Program
         Check(ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"ST_Test"}""")) == "training" &&
             ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":"pvp","gameType":"RandomBattle","scenario":"domination_localweather_3point"}""")) == "pvp",
             "Training replay aliases are excluded and normal weather variants still count");
+        Check(ReplayCatalog.MatchGroup(JObject.Parse("""{"gameType":"RandomBattle"}""")) == "pvp" &&
+            ReplayCatalog.MatchGroup(JObject.Parse("""{"matchGroup":" ","gameType":"RankedBattle"}""")) == "RankedBattle",
+            "Headers without a match group still use the recorded game type");
         var onlineDay = new DateOnly(2026, 1, 2);
         var chartData = OnlineRecent.Parse("""
             <svg class="trend-chart" aria-label="Battles &#183; per day">
@@ -253,11 +256,25 @@ internal static class Program
         Check(FileUtils.ReadTempArenaInfoFile(raw)["vehicles"]?.Count() == 1, "Accept ordinary UTF-8/BOM JSON");
         File.WriteAllText(raw, valid.Replace("3539940816", "{}"));
         Reject(() => FileUtils.ReadTempArenaInfoFile(raw));
+        File.WriteAllText(raw, valid.Replace("\"Map\"", "{}"));
+        Reject(() => FileUtils.ReadTempArenaInfoFile(raw));
         using (var large = File.Create(raw)) large.SetLength(FileUtils.MaxArenaBytes + 1);
         Reject(() => FileUtils.ReadTempArenaInfoFile(raw));
         Check(ReplayCatalog.Scan(root).Count == 1, "A bad replay is isolated");
         WriteReplay(invalid, valid.Replace("22:02:00", "22:04:00"));
         Check(ReplayCatalog.Scan(root).Count == 2, "A replaced replay is reindexed");
+        string arenaPath = Path.Combine(folder, "tempArenaInfo.json");
+        using (var watcher = new ArenaWatcher())
+        {
+            watcher.SetGamePath(root);
+            File.WriteAllText(arenaPath, new string(' ', valid.Length));
+            var stamp = File.GetLastWriteTimeUtc(arenaPath);
+            Check(watcher.FindLatest(onlyNew: true) == null, "An incomplete live arena is not marked as read");
+            File.WriteAllText(arenaPath, valid);
+            File.SetLastWriteTimeUtc(arenaPath, stamp);
+            Check(watcher.FindLatest(onlyNew: true) == arenaPath && watcher.FindLatest(onlyNew: true) == null,
+                "Retry an incomplete live arena even when file size and timestamp are unchanged");
+        }
         VerifyArchivedReplayLog(root, valid);
 
         string catalog = Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json");
@@ -401,10 +418,19 @@ internal static class Program
             "A recent online history supersedes a partial zero, while a complete zero remains authoritative");
         var resetDb = Path.Combine(root, "counter-reset.db");
         PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before with { Battles = 20 }] }, firstLookup, resetDb);
+        PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before, before] }, firstLookup.AddMinutes(1), resetDb);
+        using (var stored = HistoryStore.Open(resetDb, false))
+        using (var query = stored.CreateCommand())
+        {
+            query.CommandText = "INSERT INTO reports SELECT region,id,'2026-12-01-invalid',totals FROM player_snapshots LIMIT 1";
+            query.ExecuteNonQuery();
+        }
         PlayerReports.Capture(Server.ASIA, savedPlayer, secondLookup, resetDb);
         var recovered = PlayerReports.Compare(Server.ASIA, currentPlayer, secondLookup.AddMinutes(20), 1, resetDb);
         Check(recovered?.From == secondLookup && recovered.Totals.Modes.Single().Battles == 2,
             "An incompatible baseline does not hide a later usable snapshot");
+        Check(PlayerReports.SavedSnapshots(Server.ASIA, currentPlayer.Id, secondLookup.AddDays(5), resetDb).Length == 2,
+            "Do not offer snapshots with corrupt timestamps or duplicate counters");
         var incompleteDb = Path.Combine(root, "incomplete-ship-snapshot.db");
         var incomplete = savedPlayer with { Modes = [before with { Battles = 7 }] };
         PlayerReports.Capture(Server.ASIA, incomplete, firstLookup, incompleteDb);
@@ -471,6 +497,10 @@ internal static class Program
         var fetched = fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true).GetAwaiter().GetResult();
         Check(!fetched.Complete && fetched.Players.Single() is { Karma: 21, AccountWinrate: 0.6, ClanTag: "[DEMO]", ClanID: "404", ShipWinrate: -1 },
             "One unavailable endpoint preserves usable fields and marks the roster partial");
+        var malformedCareer = new ReplayStatsClient((_, _) => Task.FromResult(JObject.Parse(
+            """{"status":"ok","data":{"1":{"statistics":{"100":{"pvp":{"battles_count":10000000000000000000,"wins":1}}}}}}""")));
+        Check(malformedCareer.QueryCareerRating(Server.ASIA, "PlayerOne", "1", 1, benchmarks, CancellationToken.None)
+            .GetAwaiter().GetResult() == null, "An out-of-range counter leaves career PR unavailable without faulting the lookup");
         var twoSides = JArray.Parse("""
             [{"name":"Ally","relation":0,"shipId":"1"},{"name":"Enemy","relation":2,"shipId":"1"}]
             """);

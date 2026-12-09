@@ -104,13 +104,18 @@ namespace ApeRadar.Utils
 
         internal static string MatchGroup(JObject arena, string fallback = "")
         {
-            string group = (string?)arena["matchGroup"] ?? fallback;
-            string? type = (string?)arena["gameType"];
-            string? scenario = (string?)arena["scenario"];
+            string? group = ArchivedShips.Scalar(arena["matchGroup"])?.Trim();
+            string? type = ArchivedShips.Scalar(arena["gameType"])?.Trim();
+            string? scenario = ArchivedShips.Scalar(arena["scenario"]);
             // ST_Test training replays can carry RandomBattle / pvp even with human-defined bots.
             if (string.Equals(scenario, "ST_Test", StringComparison.OrdinalIgnoreCase) ||
                 type?.StartsWith("Training", StringComparison.OrdinalIgnoreCase) == true) return "training";
             if (IsClanBattle(type)) return type!;
+            if (string.IsNullOrEmpty(group))
+            {
+                if (string.Equals(type, "RandomBattle", StringComparison.OrdinalIgnoreCase)) return "pvp";
+                return string.IsNullOrEmpty(type) ? fallback : type;
+            }
             if (HistoryResults.IsRandom(group) && !string.IsNullOrWhiteSpace(type) &&
                 !string.Equals(type, "RandomBattle", StringComparison.OrdinalIgnoreCase)) return type;
             return group;

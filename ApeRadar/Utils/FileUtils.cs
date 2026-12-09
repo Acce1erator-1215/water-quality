@@ -9,6 +9,8 @@ namespace ApeRadar.Utils
     internal static class FileUtils
     {
         internal const int MaxArenaBytes = 2_000_000;
+        private static readonly string[] ArenaTextFields =
+            ["dateTime", "playerName", "mapDisplayName", "mapName", "matchGroup", "gameType", "scenario"];
 
         internal static JObject ReadReplayArenaInfo(string filename)
         {
@@ -69,8 +71,8 @@ namespace ApeRadar.Utils
                         (vehicle["id"] is { Type: not JTokenType.Null } id && !int.TryParse((string?)id, out _)))
                         throw Invalid();
                 }
-                if (arena["matchGroup"] is { Type: not (JTokenType.String or JTokenType.Null) })
-                    throw Invalid();
+                foreach (string field in ArenaTextFields)
+                    if (arena[field] is { Type: not (JTokenType.String or JTokenType.Null) }) throw Invalid();
                 return arena;
             }
             catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidCastException)

@@ -17,6 +17,7 @@ namespace ApeRadar.Utils
         private sealed record Cached(DateTimeOffset Until, Lazy<Task<JToken?>> Value);
         private readonly ConcurrentDictionary<string, Cached> cache = new();
         private readonly SemaphoreSlim replayRequests = new(8);
+        private readonly SemaphoreSlim careerRequests = new(6);
         private readonly Func<string, CancellationToken, Task<JObject>> getJson;
         public ReplayStatsClient() : this(NetworkUtils.GetJson) { }
         internal ReplayStatsClient(Func<string, CancellationToken, Task<JObject>> getJson) => this.getJson = getJson;
@@ -94,6 +95,7 @@ namespace ApeRadar.Utils
         {
             if (expected == null || server == Server.AUTO || !WoWsNumbers.IsPlayer(name) || battles == 0)
                 return null;
+            await careerRequests.WaitAsync(token).ConfigureAwait(false);
             try
             {
                 string root = Root(server);
@@ -101,10 +103,12 @@ namespace ApeRadar.Utils
                     await FindAccount(root, name, token, background: true).ConfigureAwait(false);
                 if (id == null) return null;
                 var data = await Fetch($"{root}{id}/ships/pvp/", token, background: true).ConfigureAwait(false);
-                if (data?[id] is not JObject account || (bool?)account["hidden_profile"] == true) return null;
+                if (data is not JObject accounts || accounts[id] is not JObject account ||
+                    account["hidden_profile"] is JValue { Value: true }) return null;
                 return CalculateCareerRating(ReadShipModes(account["statistics"] as JObject), expected, battles);
             }
             catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
+            finally { careerRequests.Release(); }
         }
 
         internal static PersonalRating.Rating? CalculateCareerRating(IEnumerable<ShipMode> ships, JObject? expected, long? battles) =>
@@ -184,7 +188,9 @@ namespace ApeRadar.Utils
         }
 
         private static long? Counter(JObject row, string key) =>
-            row[key] is JValue { Type: JTokenType.Integer } value && value.Value<long>() >= 0 ? value.Value<long>() : null;
+            row[key] is JValue { Type: JTokenType.Integer } value &&
+            long.TryParse(value.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out long count)
+                ? count : null;
 
         private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background)
         {
