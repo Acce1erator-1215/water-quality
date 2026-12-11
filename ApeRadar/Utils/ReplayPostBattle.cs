@@ -17,7 +17,8 @@ namespace ApeRadar.Utils
             int? MaxHealth = null, Interaction[]? Interactions = null, double? ObjectivePoints = null, double? AntiAirPoints = null);
         internal sealed record Interaction(string Target, long Damage, long Spotting);
         internal sealed record Scoreboard(int OwnerTeam, int? Winner, PlayerScore[] Players, string OwnerAccount = "");
-        internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience, int? Division, DateTimeOffset? PlayedAt = null)
+        internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience, int? Division, DateTimeOffset? PlayedAt = null,
+            int? Damage = null, int? Frags = null, int? Planes = null, bool? Won = null)
         {
             public string? Mode => Division switch { 1 => "pvp_solo", 2 => "pvp_div2", 3 => "pvp_div3", _ => null };
         }
@@ -165,9 +166,13 @@ namespace ApeRadar.Utils
             string player, string ship)
         {
             var row = PlayerRow(document, account, player, ship);
-            return row != null && Counter(row[row.Count == 550 ? 416 : 404]) is int experience
-                ? new ParticipantExperience(arena, ship, experience, DivisionSize(row, (JObject)document["playersPublicInfo"]!))
-                : null;
+            if (row == null) return null;
+            int shift = row.Count == 550 ? 12 : 0;
+            if (Counter(row[404 + shift]) is not int experience) return null;
+            int? winner = document["commonList"] is JArray { Count: >= 4 } common ? (int?)common[3] : null;
+            return new ParticipantExperience(arena, ship, experience, DivisionSize(row, (JObject)document["playersPublicInfo"]!),
+                Damage: Counter(row[426 + shift]), Frags: Counter(row[32]), Planes: AirKills(row, shift),
+                Won: winner is -1 or 0 or 1 ? winner == (int?)row[6] : null);
         }
 
         internal static string SampleLabel(ParticipantExperience[] samples, long battles)

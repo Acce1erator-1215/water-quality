@@ -99,13 +99,24 @@ internal static class Program
                 Console.WriteLine($"Local replays outside online coverage: {uncovered}");
                 ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
                 var panel = new StackPanel();
-                ApeRadar.MainWindow.RenderOnlineRecent(panel, report, null, range, scores, uncovered);
+                ApeRadar.MainWindow.RenderOnlineRecent(panel, report, PersonalRating.LocalExpected(), range, scores);
                 panel.Measure(new Size(970, double.PositiveInfinity));
                 panel.Arrange(new Rect(0, 0, 970, panel.DesiredSize.Height));
                 panel.UpdateLayout();
                 var tables = panel.Children.OfType<Border>().Select(border => border.Child).OfType<DataGrid>().ToArray();
-                Check(tables.Length == 2 && labels.ByMode.Values.All(value => HasVisibleCell(tables[0], value)) &&
-                    labels.ByShip.Values.All(value => HasVisibleCell(tables[1], value)), "Both WPF Recent tables render BXP with coverage");
+                var extra = OnlineRecent.Outside(report, scores);
+                var measured = labels.Matched.Concat(extra).ToArray();
+                static string ExpectedXp(ReplayPostBattle.ParticipantExperience[] sample, long count) =>
+                    sample.LongLength == count ? sample.Average(row => row.Experience).ToString("0") :
+                        ReplayPostBattle.SampleLabel(sample, count);
+                Check(tables.Length == 2 && measured.GroupBy(row => row.Mode).All(group =>
+                    HasVisibleCell(tables[0], ExpectedXp(group.ToArray(),
+                        report.Modes.Where(row => row.Mode == group.Key).Sum(row => row.Battles) +
+                        extra.Count(row => row.Mode == group.Key)))) &&
+                    measured.GroupBy(row => row.ShipId).All(group =>
+                    HasVisibleCell(tables[1], ExpectedXp(group.ToArray(),
+                        report.Ships.Where(row => row.ShipId == group.Key).Sum(row => row.Stats.Battles) +
+                        extra.Count(row => row.ShipId == group.Key)))), "Both WPF Recent tables render combined BXP with coverage");
                 if (uncovered > 0)
                     Check(HasVisibleCell(panel, $"({report.Modes.Sum(mode => mode.Battles)} online + {uncovered} replay)"),
                         "Recent headline includes local battles outside the online history");
@@ -216,9 +227,11 @@ internal static class Program
             "Post-battle fields are decoded from the exact player's row and team");
         Check(ReplayPostBattle.Decode(replayResults, "OtherPlayer", "3298768880") == null, "Reject another player's results");
         Check(ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "41", "Mate", "3298768880") is
-            { ArenaId: 55, Experience: 1490, Division: 2 } &&
+            { ArenaId: 55, Experience: 1490, Division: 2, Damage: 87000, Frags: 2, Planes: 4, Won: true } &&
             ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Mate", "3298768880") == null,
-            "Read an exact participant's BXP from a replay while rejecting a mismatched account");
+            "Read an exact participant's battle results while rejecting a mismatched account");
+        Check(ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Enemy", "3298768880") is
+            { Won: false, Planes: 4, Experience: 1490 }, "Recent uses the queried player's team for wins");
         var scoreboard = ReplayPostBattle.DecodeScoreboard(replayResults)!;
         Check(scoreboard is { OwnerTeam: 0, Winner: 0 } && scoreboard.Players.Length == 3 &&
             scoreboard.Players.Single(player => player.Team == 1) is { Experience: 1490, Damage: 87000, Frags: 2 },
