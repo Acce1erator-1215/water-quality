@@ -107,22 +107,17 @@ namespace ApeRadar
         private void Navigation_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             var items = (StackPanel)sender;
-            bool compact = items.ActualWidth < 93;
-            foreach (var button in items.Children.OfType<Button>())
-                if (button.Content is Grid content && content.Children.Count == 2)
-                {
-                    content.Children[1].Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-                    content.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-                }
-            ZoomBar.MaxWidth = compact ? 40 : items.ActualWidth;
+            bool compact = items.ActualWidth < 124;
+            items.Tag = compact ? "Compact" : "Expanded";
+            ZoomBar.MaxWidth = compact ? 44 : items.ActualWidth;
         }
 
-        private double expandedSidebarWidth = 136;
+        private double expandedSidebarWidth = 164;
         private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
         {
             bool hide = SidebarPanel.Visibility == Visibility.Visible;
             if (hide) expandedSidebarWidth = SidebarColumn.ActualWidth;
-            SidebarColumn.MinWidth = hide ? 0 : 46;
+            SidebarColumn.MinWidth = hide ? 0 : 78;
             SidebarColumn.Width = new GridLength(hide ? 0 : expandedSidebarWidth);
             GripColumn.Width = new GridLength(hide ? 0 : 6);
             SidebarPanel.Visibility = SidebarGrip.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;

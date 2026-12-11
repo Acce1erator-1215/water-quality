@@ -497,7 +497,7 @@
 
     <Grid x:Name="MainWindowGrid" ClipToBounds="True" Background="{DynamicResource Canvas}">
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="136" MinWidth="46" MaxWidth="290"/><ColumnDefinition x:Name="GripColumn" Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="164" MinWidth="78" MaxWidth="290"/><ColumnDefinition x:Name="GripColumn" Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <Image x:Name="WallpaperImage" Grid.RowSpan="2" Grid.ColumnSpan="3" Stretch="UniformToFill"
                Visibility="Collapsed" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
         <Border x:Name="GlassHighlight" Grid.RowSpan="2" Grid.ColumnSpan="3" Visibility="Collapsed" IsHitTestVisible="False">
@@ -513,46 +513,85 @@
                 Visibility="Collapsed" IsHitTestVisible="False"/>
         <Border x:Name="SidebarPanel" Margin="5,5,1,5" CornerRadius="10" Background="{DynamicResource Rail}"
                 BorderBrush="{DynamicResource Edge}" BorderThickness="1">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="NavigationItems" Margin="3,9" SizeChanged="Navigation_SizeChanged"><Button x:Name="HideSidebarButton" Click="ToggleSidebar_Click" Height="32" Padding="4,0" HorizontalContentAlignment="Stretch" ToolTip="{DynamicResource HideSidebar}" AutomationProperties.Name="{DynamicResource HideSidebar}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="‹" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource HideSidebar}" VerticalAlignment="Center"/></Grid></Button>
-                <Button x:Name="TeamsNav" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Teams_Click" ToolTip="{DynamicResource Roster}" AutomationProperties.Name="{DynamicResource Roster}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE80A;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource Roster}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-<Button x:Name="HistoryButton" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="History_Click" ToolTip="{DynamicResource History}" AutomationProperties.Name="{DynamicResource History}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE81C;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource History}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-                <Button x:Name="PlayerTrackerButton" Height="36" Margin="0,2" Padding="6,0" FontWeight="SemiBold"
-                        Background="{DynamicResource Focus}" Foreground="{DynamicResource TrackerInk}"
-                        BorderBrush="{DynamicResource TrackerInk}" HorizontalContentAlignment="Stretch"
-                        Click="PlayerTracker_Click" ToolTip="{DynamicResource PlayerTracker}" AutomationProperties.Name="{DynamicResource PlayerTracker}">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource PlayerTracker}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-                </Button>
-<Button x:Name="AnalysisNav" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Analysis_Click" ToolTip="{DynamicResource Analysis}" AutomationProperties.Name="{DynamicResource Analysis}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource Analysis}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-                <Button Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0"
-                        HorizontalContentAlignment="Stretch" Click="BattleChat_Click" ToolTip="{DynamicResource BattleChat}"
-                        AutomationProperties.Name="{DynamicResource BattleChat}">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE8BD;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource BattleChat}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-                </Button>
-<Border Height="1" Margin="7,7" Background="{DynamicResource Edge}"/>
-                <Button x:Name="OpenCurrentReplayButton" Height="36" Margin="0,1" Padding="6,0"
-                        HorizontalContentAlignment="Stretch" Click="BattleReport_Click"
-                        ToolTip="{DynamicResource OpenCurrentReplay}" AutomationProperties.Name="{DynamicResource OpenCurrentReplay}">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource OpenCurrentReplay}" VerticalAlignment="Center" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-                </Button>
-                <Button x:Name="BtnOpen" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnOpen_Click" ToolTip="{DynamicResource ImportOtherReplay}" AutomationProperties.Name="{DynamicResource ImportOtherReplay}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource ImportOtherReplay}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-<Button x:Name="BtnRefresh" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnRefresh_Click" ToolTip="{DynamicResource BtnRefresh}" AutomationProperties.Name="{DynamicResource BtnRefresh}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnRefresh}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-<Button x:Name="LayoutButton" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Layout_Click" ToolTip="{DynamicResource Layout}" AutomationProperties.Name="{DynamicResource Layout}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE8A1;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource LayoutShort}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-<Button x:Name="ExportButton" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="Export_Click" ToolTip="{DynamicResource Export}" AutomationProperties.Name="{DynamicResource Export}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource Export}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-<Button x:Name="BtnScreenshot" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnScreenshot_Click" ToolTip="{DynamicResource BtnScreenshot}" AutomationProperties.Name="{DynamicResource BtnScreenshot}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnScreenshot}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button>
-<Border Height="1" Margin="7,7" Background="{DynamicResource Edge}"/>
-                <Button x:Name="BtnConfig" Height="36" Margin="0,1" Padding="6,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Click="BtnConfig_Click" ToolTip="{DynamicResource BtnConfig}" AutomationProperties.Name="{DynamicResource BtnConfig}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions><TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="{DynamicResource BtnConfig}" VerticalAlignment="Center" FontSize="14" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"/></Grid></Button><Border Height="1" Margin="7,7" Background="{DynamicResource Edge}"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="NavigationItems" Margin="3,4" SizeChanged="Navigation_SizeChanged">
+                <StackPanel.Resources>
+                    <Style x:Key="NavHeading" TargetType="TextBlock">
+                        <Setter Property="Margin" Value="10,10,0,4"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                        <Setter Property="FontSize" Value="12"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="Compact">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                    <Style x:Key="NavAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Height" Value="33"/>
+                        <Setter Property="Margin" Value="0,1"/>
+                        <Setter Property="Padding" Value="2,0"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <DockPanel x:Name="Row">
+                                        <TextBlock Width="28" TextAlignment="Center" VerticalAlignment="Center"
+                                                   Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                   FontFamily="Segoe MDL2 Assets" FontSize="15"/>
+                                        <TextBlock x:Name="Caption" Text="{Binding}" Margin="4,0,0,0" FontSize="14"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="Compact">
+                                            <Setter TargetName="Caption" Property="Visibility" Value="Collapsed"/>
+                                            <Setter TargetName="Row" Property="HorizontalAlignment" Value="Center"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </StackPanel.Resources>
+                <Button x:Name="HideSidebarButton" Style="{StaticResource NavAction}" Click="ToggleSidebar_Click"
+                        Content="{DynamicResource HideSidebar}" Tag="&#xE76B;"/>
+                <Border Height="1" Margin="6,4,6,0" Background="{DynamicResource Edge}"/>
+                <TextBlock Style="{StaticResource NavHeading}" Text="{DynamicResource NavMatch}"/>
+                <Button x:Name="TeamsNav" Style="{StaticResource NavAction}" Click="Teams_Click"
+                        Content="{DynamicResource Roster}" Tag="&#xE80A;"/>
+                <Button x:Name="AnalysisNav" Style="{StaticResource NavAction}" Click="Analysis_Click"
+                        Content="{DynamicResource NavAnalysis}" Tag="&#xE9D9;"/>
+                <Button x:Name="OpenCurrentReplayButton" Style="{StaticResource NavAction}" Click="BattleReport_Click"
+                        Content="{DynamicResource NavReport}" Tag="&#xE9F9;"/>
+                <Button x:Name="BattleChatButton" Style="{StaticResource NavAction}" Click="BattleChat_Click"
+                        Content="{DynamicResource BattleChat}" Tag="&#xE8BD;"/>
+                <Button x:Name="BtnRefresh" Style="{StaticResource NavAction}" Click="BtnRefresh_Click"
+                        Content="{DynamicResource NavRefresh}" Tag="&#xE72C;"/>
+                <Border Height="1" Margin="6,4,6,0" Background="{DynamicResource Edge}"/>
+                <TextBlock Style="{StaticResource NavHeading}" Text="{DynamicResource NavLookup}"/>
+                <Button x:Name="HistoryButton" Style="{StaticResource NavAction}" Click="History_Click"
+                        Content="{DynamicResource History}" Tag="&#xE81C;"/>
+                <Button x:Name="RecentButton" Style="{StaticResource NavAction}" Click="Recent_Click"
+                        Content="{DynamicResource PersonalRecent}" Tag="&#xE823;"/>
+                <Button x:Name="OverallButton" Style="{StaticResource NavAction}" Click="Overall_Click"
+                        Content="{DynamicResource PersonalOverall}" Tag="&#xE77B;"/>
+                <Button x:Name="PlayerTrackerButton" Style="{StaticResource NavAction}" Click="PlayerTracker_Click"
+                        Content="{DynamicResource PlayerTracker}" Tag="&#xE716;" Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
+                <Button x:Name="BtnOpen" Style="{StaticResource NavAction}" Click="BtnOpen_Click"
+                        Content="{DynamicResource NavOpen}" Tag="&#xE8E5;" ToolTip="{DynamicResource NavOpenHint}"/>
+                <Border Height="1" Margin="6,4,6,0" Background="{DynamicResource Edge}"/>
+                <TextBlock Style="{StaticResource NavHeading}" Text="{DynamicResource NavTools}"/>
+                <Button x:Name="LayoutButton" Style="{StaticResource NavAction}" Click="Layout_Click"
+                        Content="{DynamicResource NavLayout}" Tag="&#xE8A1;" ToolTip="{DynamicResource Layout}"/>
+                <Button x:Name="ExportButton" Style="{StaticResource NavAction}" Click="Export_Click"
+                        Content="{DynamicResource Export}" Tag="&#xE896;"/>
+                <Button x:Name="BtnScreenshot" Style="{StaticResource NavAction}" Click="BtnScreenshot_Click"
+                        Content="{DynamicResource NavShot}" Tag="&#xE722;"/>
+                <Button x:Name="BtnConfig" Style="{StaticResource NavAction}" Click="BtnConfig_Click"
+                        Content="{DynamicResource BtnConfig}" Tag="&#xE713;"/>
                 <WrapPanel x:Name="ZoomBar" HorizontalAlignment="Center">
                     <Button x:Name="ZoomOut" Tag="-1" Content="−" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomOutHint}"/>
                     <Button x:Name="ZoomReset" Tag="0" Content="100%" Click="Zoom_Click" MinWidth="42" Height="26" Padding="1,0" ToolTip="{DynamicResource ZoomResetHint}"/>

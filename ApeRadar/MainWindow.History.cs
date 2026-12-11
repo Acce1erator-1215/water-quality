@@ -788,13 +788,35 @@ namespace ApeRadar
             HistoryMatchBanner.Visibility = Visibility.Visible;
         }
 
-        private void History_Click(object sender, RoutedEventArgs e) => ShowHistory(false);
+        private void History_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Matches);
 
-        private void PlayerTracker_Click(object sender, RoutedEventArgs e) => ShowHistory(true);
+        private void PlayerTracker_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Tracker);
 
-        private void ShowHistory(bool tracker)
+        private enum HistoryPage { Matches, Tracker, Recent, Overall }
+
+        private void Recent_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Recent);
+
+        private void Overall_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Overall);
+
+        private void ShowHistory(HistoryPage page)
         {
-            var win=new Window {Title=T(tracker ? "PlayerTracker" : "History")+" · 水質檢測器", Owner=this, Width=Math.Min(1360,ActualWidth),Height=Math.Min(800,ActualHeight),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+            var titleKey = page switch
+            {
+                HistoryPage.Tracker => "PlayerTracker",
+                HistoryPage.Recent => "PersonalRecent",
+                HistoryPage.Overall => "PersonalOverall",
+                _ => "History"
+            };
+            var win = new Window
+            {
+                Title = T(titleKey) + " · 水質檢測器",
+                Owner = this,
+                Width = Math.Min(1360, ActualWidth),
+                Height = Math.Min(800, ActualHeight),
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = Background,
+                Foreground = Foreground
+            };
             win.SetResourceReference(FontFamilyProperty, "InterfaceFont");
             win.FontSize = FontSize;
             System.Windows.Media.TextOptions.SetTextFormattingMode(win, System.Windows.Media.TextFormattingMode.Display);
@@ -821,7 +843,6 @@ namespace ApeRadar
             var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice, accountBar);
             tabs.Items.Add(recentTab);
             tabs.Items.Add(overallTab);
-            if (tracker) tabs.SelectedItem = encountersTab;
             tabs.SelectionChanged += (_, args) =>
             {
                 if (args.Source != tabs || accountBar.Children[0] is not Label label) return;
@@ -829,6 +850,13 @@ namespace ApeRadar
                     ? R("PersonalAccount") : T("PersonalAccount");
                 label.Content = text;
                 System.Windows.Automation.AutomationProperties.SetName(accountChoice, text);
+            };
+            tabs.SelectedItem = page switch
+            {
+                HistoryPage.Tracker => encountersTab,
+                HistoryPage.Recent => recentTab,
+                HistoryPage.Overall => overallTab,
+                _ => matchesTab
             };
             var toolbar=new DockPanel {Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(toolbar,Dock.Top);body.Children.Add(toolbar);
             var export=new Button {Content=T("Export"), IsEnabled=false};DockPanel.SetDock(export,Dock.Right);toolbar.Children.Add(export);
@@ -1236,7 +1264,7 @@ namespace ApeRadar
                         names.Add(new HistoryAccount(null, Server.AUTO, T("HistoryUnknownAccount")));
                     accountChoice.ItemsSource = names;
                     var activePlayer = (DataContext as Battlefield)?.Allies.FirstOrDefault(player => player.Relation == "0");
-                    var activeAccount = tracker && activePlayer != null
+                    var activeAccount = page == HistoryPage.Tracker && activePlayer != null
                         ? names.FirstOrDefault(account => string.Equals(account.Name, activePlayer.Name, StringComparison.OrdinalIgnoreCase) &&
                             (account.Region == activePlayer.Server || account.Region == Server.AUTO)) : null;
                     if (activeAccount != null) accountChoice.SelectedItem = activeAccount;

@@ -689,4 +689,14 @@
     <system:String x:Key="BattleReportPlayFailed">无法启动游戏播放。请确认游戏路径和回放版本，仍可查看战报或显示回放文件。</system:String>
     <system:String x:Key="BattleReportReplayVersionMissing">这场回放需要游戏版本 {0}。当前游戏目录缺少该版本，可继续查看战报或显示回放文件。</system:String>
     <system:String x:Key="RosterCareerPR">随机战斗生涯 PR（WoWS Numbers）</system:String>
+    <system:String x:Key="NavMatch">当前对局</system:String>
+    <system:String x:Key="NavLookup">战绩查询</system:String>
+    <system:String x:Key="NavTools">显示与导出</system:String>
+    <system:String x:Key="NavReport">本场战报</system:String>
+    <system:String x:Key="NavAnalysis">两队对比</system:String>
+    <system:String x:Key="NavOpen">打开对局文件</system:String>
+    <system:String x:Key="NavOpenHint">打开回放文件或对局 JSON</system:String>
+    <system:String x:Key="NavLayout">切换上下／左右</system:String>
+    <system:String x:Key="NavShot">保存截图</system:String>
+    <system:String x:Key="NavRefresh">重读最新对局</system:String>
 </ResourceDictionary>

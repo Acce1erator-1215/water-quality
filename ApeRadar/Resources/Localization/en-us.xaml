@@ -737,4 +737,14 @@
     <system:String x:Key="PersonalSharedReplayFailed">The replay archive could not be opened or imported.</system:String>
     <system:String x:Key="BattleReportReplayVersionMissing">This replay requires game build {0}. That build is unavailable in the current installation. You can still view the report or reveal the file.</system:String>
     <system:String x:Key="RosterCareerPR">Career Random Battles PR (WoWS Numbers)</system:String>
+    <system:String x:Key="NavMatch">Current battle</system:String>
+    <system:String x:Key="NavLookup">Statistics</system:String>
+    <system:String x:Key="NavTools">View &amp; export</system:String>
+    <system:String x:Key="NavReport">Battle report</system:String>
+    <system:String x:Key="NavAnalysis">Compare teams</system:String>
+    <system:String x:Key="NavOpen">Open file</system:String>
+    <system:String x:Key="NavOpenHint">Open a replay or match JSON</system:String>
+    <system:String x:Key="NavLayout">Toggle layout</system:String>
+    <system:String x:Key="NavShot">Save screenshot</system:String>
+    <system:String x:Key="NavRefresh">Reload latest</system:String>
 </ResourceDictionary>
