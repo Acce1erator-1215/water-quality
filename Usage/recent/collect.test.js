@@ -326,7 +326,8 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       await runner.alarm();
       // Release mock Response bodies and captured stacks, retaining the entire SQLite cohort.
       if(i%50===0){globalThis.fetch.mock.resetCalls();Date.now.mock.resetCalls();}
-      const status=runner.status();
+      const status=i%250===0 ? runner.status() : JSON.parse(store.db.prepare("SELECT cursor FROM progress").get().cursor);
+      if(i%250===0)assert.equal(status.daily.done,i*8);
       if(status.pausedUntil){
         assert.equal(status.pausedUntil%day,0);
         assert.ok(status.pausedUntil-now<=45);
@@ -337,10 +338,11 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       assert.equal(status.failures,0);
       const b=status.budget;
       budgets.set(b.date,b);
-      now=Math.floor(store.alarm/1000);
+      now=Math.max(now+5,Math.floor(store.alarm/1000));
     }
     assert.equal(runner.status().interval,3);
-    assert.ok(now<start+cycle*day+11*3600);
+    assert.ok(now<start+cycle*day+18*3600);
+    console.log("Simulated cycle seconds",now-start-cycle*day);
   }
   const {select}=await import("./archive.js");
   for(let slot=1;slot<=12500;slot++){
@@ -352,7 +354,7 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       assert.deepEqual(select(players[id],start-day).rows,rowsFor(id,1));
     }
   }
-  assert.equal(Array.from(budgets.values()).reduce((a,b)=>a+b.writes,0),100000);
+  assert.equal(Array.from(budgets.values()).reduce((a,b)=>a+b.writes,0),125000);
   console.log("Simulated UTC budgets (mock network, no real duration):",Array.from(budgets.values()));
 });
 
@@ -366,10 +368,10 @@ test("Adaptive pacing yields to foreground traffic, ramps back and charges only 
   const tick=async()=>{await runner.alarm();now=store.alarm/1000;};
   await tick();
   assert.equal(runner.status().enrolled,7);
-  assert.equal(runner.status().budget.writes,10019);
+  assert.equal(runner.status().budget.writes,10020);
   await tick();
   assert.equal(runner.status().enrolled,8);
-  assert.equal(runner.status().budget.writes,10026);
+  assert.equal(runner.status().budget.writes,10028);
   for(let i=0;i<10;i++)await tick();
   assert.equal(runner.status().interval,4);
   for(let i=0;i<4;i++)assert.equal(runner.route(101),1);
@@ -440,4 +442,43 @@ test("Timeout retries independently, preserving peers and expiring metrics",asyn
   now+=301;
   assert.equal(runner.status().api.requests,0);
   assert.equal(runner.status().api.avgMs,null);
+});
+
+test("Oldest snapshot first, interrupted cycle resumes after rollover and restart",async t=>{
+  const store=memory(t), g=new Groups({storage:memory(t)},{});
+  let now=400*day+21*3600;
+  t.mock.method(Date,"now",()=>now*1000);
+  const net={n:2};mockNetwork(t,net);
+  const env={HISTORY:{getByName:()=>null},GROUPS:{getByName:()=>g}};
+  let runner=new Population({storage:store},env);
+  for(const [slot,age] of [[1,36],[2,80],[3,60]]){
+    const ts=now-age*3600;
+    await g.apply(slot,[{id:slot,base:null,ts,rows:rowsFor(slot,1)}]);
+    store.db.prepare("INSERT INTO members VALUES(?,?)").run(slot,slot);
+    runner.stamp(slot,now-day,[ts]);
+  }
+  store.db.prepare("UPDATE progress SET size=3,cursor=?").run(JSON.stringify({grouped:true,nextSlot:4,indexReady:true}));
+  assert.deepEqual(runner.status().daily.overdue,[3,2,1]);
+  await runner.alarm();
+  assert.equal((await g.read(2)).players[2].captured,now);
+  assert.equal(runner.status().daily.done,1);
+  now+=day;
+  runner=new Population({storage:store},env);
+  await runner.alarm();
+  assert.equal((await g.read(3)).players[3].captured,now);
+  assert.equal(runner.status().daily.carried,2);
+  assert.equal(runner.status().daily.done,1);
+  now+=10;
+  runner=new Population({storage:store},env);
+  await runner.alarm();
+  assert.equal((await g.read(1)).players[1].captured,now);
+  assert.equal(runner.status().daily.done,2);
+  now+=10;await runner.alarm();
+  assert.equal(runner.status().daily.remaining,0);
+  assert.deepEqual(runner.status().daily.overdue,[0,0,0]);
+  now+=10;
+  store.db.exec("UPDATE progress SET cursor=json_set(cursor,'$.capacity',3)");
+  await runner.alarm();
+  assert.equal(runner.status().reason,"daily reserve");
+  assert.equal(runner.status().enrolled,3);
 });

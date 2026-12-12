@@ -80,3 +80,7 @@ footer { margin-top: 16px; display: flex; justify-content: space-between; flex-w
 .api-stats .ok {color:var(--teal)}
 @media(max-width:850px){.api-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.api-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.daily progress {width:100%;height:9px;accent-color:var(--teal);display:block;margin-top:8px}
+.daily .ages {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:650px){.daily .ages{grid-template-columns:repeat(2,minmax(0,1fr))}}

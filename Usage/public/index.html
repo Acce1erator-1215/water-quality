@@ -36,6 +36,14 @@
           <div><span id="cloud-window"></span><strong id="cloud-speed"></strong><small id="cloud-hour"></small></div>
           <div><span>預計完成 · 台灣時間</span><strong id="cloud-eta"></strong><small id="cloud-remaining"></small></div>
         </div>
+        <section class="daily" aria-labelledby="daily-title" hidden>
+          <div class="quota-head"><h3 id="daily-title">每日戰績更新</h3><small>台灣時間 05:00 開始 · 目標 23:00 前完成</small></div>
+          <strong id="daily-count"></strong>
+          <progress id="daily-progress" aria-label="每日戰績更新完成率"></progress>
+          <p id="daily-state" class="description"></p>
+          <div class="api-stats ages" id="daily-ages"></div>
+          <p class="description">依背景排程確認的快照時間統計，含今日新建檔。逾期人數累計，超過 72 小時也計入 48 和 24 小時。待核對者不計入完成數。</p>
+        </section>
         <div class="quota-head"><h3>每日背景額度 <small>估算</small></h3><small>每天 08:00 重置（台灣時間）</small></div>
         <div id="quotas"></div>
         <p class="description" id="cloud-last"></p>

@@ -6,9 +6,9 @@ import {shard,width as batch} from "./groups.js";
 export const target = 100000;
 // Keep ten percent outside the estimated background budget.
 const limits = {writes:90000, requests:90000, gbSeconds:11700};
-// Count one alarm, one bundle and two scheduler writes. Enrollment also
+// Count one alarm, one bundle, one freshness row and two scheduler writes. Enrollment also
 // journals the handover and writes the directory row and its slot index.
-const dailyWrites=4, enrollmentWrites=5+2*batch;
+const dailyWrites=5, enrollmentWrites=6+2*batch;
 const utcDay = t=>Math.floor(t/day);
 const base = "https://clans.worldofwarships.asia/api/";
 const now = () => Math.floor(Date.now()/1000);
@@ -64,6 +64,7 @@ export class Population extends DurableObject {
     if(!this.sql.exec("PRAGMA table_info(members)").toArray().some(c=>c.name==="slot"))
       this.sql.exec("ALTER TABLE members ADD COLUMN slot INTEGER NOT NULL DEFAULT 0");
     this.sql.exec("CREATE INDEX IF NOT EXISTS by_slot ON members(slot)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS freshness(slot INTEGER PRIMARY KEY,attempt INTEGER,stamps TEXT)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS progress (id INTEGER PRIMARY KEY, size INTEGER, cursor TEXT)");
     this.sql.exec("INSERT OR IGNORE INTO progress VALUES(1,0,'{}')");
     if (ctx.blockConcurrencyWhile) ctx.blockConcurrencyWhile(() => this.ensureScheduled());
@@ -89,6 +90,42 @@ export class Population extends DurableObject {
     if(moving?.ids.includes(id)) return -1;
     return this.sql.exec("SELECT slot FROM members WHERE id=?",id).toArray()[0]?.slot ?? 0;
   }
+  // Persist a single vector of verified snapshot times for each bundle.
+  // No player counters or account names are copied to this table.
+  stamp(slot,attempt,times) {
+    this.sql.exec("INSERT INTO freshness VALUES(?,?,?) ON CONFLICT(slot) DO UPDATE SET attempt=excluded.attempt,stamps=excluded.stamps",slot,attempt,JSON.stringify(times));
+  }
+  plan(cycle){
+    if(this.order?.cycle!==cycle){
+      const slots=[];
+      for(const row of this.sql.exec("SELECT m.slot,f.attempt,f.stamps FROM (SELECT DISTINCT slot FROM members WHERE slot>0) m LEFT JOIN freshness f ON m.slot=f.slot WHERE f.attempt IS NULL OR f.attempt<?",cycle).toArray()){
+        const stamps=JSON.parse(row.stamps||"[]");
+        slots.push([row.slot,stamps.length?Math.min(...stamps):0,row.attempt||0]);
+      }
+      slots.sort((a,b)=>b[1]-a[1]||b[2]-a[2]||b[0]-a[0]);
+      this.order={cycle,slots};
+    }
+    return this.order.slots;
+  }
+  daily(at,size,s){
+    const cycle=boundary("asia",at);
+    if(!this.times){
+      this.times=new Map();
+      for(const row of this.sql.exec("SELECT slot,stamps FROM freshness").toArray())
+        this.times.set(row.slot,JSON.parse(row.stamps));
+    }
+    let done=0,unknown=size;
+    const overdue=[0,0,0];
+    for(const times of this.times.values())for(const ts of times){
+      if(!ts)continue;
+      unknown--;
+      if(ts>=cycle)done++;
+      for(let i=0;i<3;i++)if(at-ts>(i+1)*day)overdue[i]++;
+    }
+    return {indexing:!s.indexReady && !s.scanning,cycle,deadline:cycle+64800,done,unknown,overdue,remaining:size-done,
+      carried:s.cycle===cycle?s.carried||0:0,capacity:s.capacity??null,
+      completed:s.cycle===cycle?s.completed||null:null};
+  }
   status() {
     const {size,cursor} = this.sql.exec("SELECT size,cursor FROM progress WHERE id=1").one();
     const {checked,updated,pausedUntil,failures,reason,budget,interval,refreshed,scanning,missed,samples=[],pace} = JSON.parse(cursor);
@@ -100,7 +137,7 @@ export class Population extends DurableObject {
     const migrated=this.sql.exec("SELECT count(*) AS n FROM members WHERE slot=0").one().n;
     const {groupBytes,grouped,legacyAfter}=JSON.parse(cursor);
     const migrating=!!grouped && !!this.sql.exec("SELECT 1 FROM members WHERE slot=0 AND id>? LIMIT 1",legacyAfter??0).toArray().length;
-    return {api:telemetry(recent,at),dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
+    return {daily:this.daily(at,size,JSON.parse(cursor)),api:telemetry(recent,at),dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
       at,scanning:!!scanning,speed,elapsed,pace,batch,
       budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
       pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
@@ -160,13 +197,15 @@ export class Population extends DurableObject {
     const cycle=boundary("asia",t);
     const reset=(utcDay(t)+1)*day;
     if(s.cycle!==cycle) {
+      s.carried=s.cycle && s.scanning ? Math.max(0,size-(s.refreshed||0)) : s.missed||0;
+      s.completed=null;s.roundStart=size;s.roundBatches=0;s.roundGb=0;
       s.cycle=cycle;s.refreshed=0;s.scanAfter=0;s.scanning=true;s.retrySlots=[];
       s.legacyAfter=0;s.missed=0;
     }
     const persist=(delta=0)=>this.sql.exec("UPDATE progress SET size=size+?,cursor=? WHERE id=1",delta,JSON.stringify(s));
     const one=(query,...args)=>this.sql.exec(query,...args).toArray()[0];
     const list=(query,...args)=>this.sql.exec(query,...args).toArray().map(r=>r.id);
-    const next=()=>one("SELECT slot FROM members WHERE slot>? ORDER BY slot LIMIT 1",s.scanAfter)?.slot;
+
     const members=slot=>list("SELECT id FROM members WHERE slot=?",slot);
     const legacyIds=()=>list("SELECT id FROM members WHERE slot=0 AND id>? ORDER BY id LIMIT ?",s.legacyAfter,batch);
     const vacancies=(slot,count)=>{
@@ -189,14 +228,47 @@ export class Population extends DurableObject {
       const {slot,ids,legacy}=s.transfer;
       const {accounts}=await shard(this.envRef,slot).summary(slot);
       s.updated=t;s.pausedUntil=null;s.interval=6;
-      this.storage.transactionSync(()=>persist(adopt(slot,ids.filter(id=>accounts[id]),legacy)));
+      this.storage.transactionSync(()=>{
+        const delta=adopt(slot,ids.filter(id=>accounts[id]),legacy);
+        this.stamp(slot,0,members(slot).map(id=>accounts[id]?.captured||0));
+        persist(delta);
+      });
+      this.times=null;this.order=null;
       return;
     }
-    let slot=s.scanning ? next() : null;
+    // Backfill the timestamp index from verified summaries without rewriting history.
+    if(!s.scanning && !s.indexReady && budget.writes+24<limits.writes &&
+        budget.requests+20<limits.requests && budget.gbSeconds+12<limits.gbSeconds && Math.min(reset,cycle+day)-t>45){
+      const slots=this.sql.exec("SELECT DISTINCT slot FROM members WHERE slot>? ORDER BY slot LIMIT 16",s.indexAfter||0).toArray();
+      if(slots.length){
+        budget.requests+=slots.length+1;budget.writes+=slots.length+3;budget.gbSeconds+=12;
+        s.interval=3;s.updated=t;persist();
+        const rows=await Promise.all(slots.map(async ({slot})=>[slot,(await shard(this.envRef,slot).summary(slot)).accounts]));
+        budget.gbSeconds+=Math.max(0.5,(now()-t)*0.2)-12;
+        s.indexAfter=slots.at(-1).slot;
+        this.storage.transactionSync(()=>{
+          for(const [slot,accounts] of rows)this.stamp(slot,0,members(slot).map(id=>accounts[id]?.captured||0));
+          persist();
+        });
+        this.times=null;
+        return;
+      }
+      s.indexReady=true;
+    }
+    const order=s.scanning?this.plan(cycle):[];
+    let slot=order.at(-1)?.[0];
     const retry=!slot && s.retrySlots.length>0;
     const retryEntry=retry ? s.retrySlots[0] : null;
     if(retry) slot=retryEntry.slot ?? retryEntry;
-    if(!slot) s.scanning=false;
+    if(!slot && s.scanning){
+      s.scanning=false;s.indexReady=true;
+      if(!s.missed && s.roundStart && s.refreshed>=s.roundStart)s.completed=t;
+      if(s.roundStart && s.roundBatches>=10){
+        const seconds=Math.max(3,(t-cycle)/s.roundBatches);
+        const gb=Math.max(0.2,s.roundGb/s.roundBatches);
+        s.capacity=Math.min(target,Math.floor(Math.min(64800/seconds,limits.gbSeconds/gb,limits.writes/dailyWrites,limits.requests/3)*Math.min(batch,s.roundStart/s.roundBatches)));
+      }
+    }
     const importing=!slot;
     let ids=slot ? members(slot) : legacyIds();
     if(retryEntry?.ids) ids=ids.filter(id=>retryEntry.ids.includes(id));
@@ -204,7 +276,7 @@ export class Population extends DurableObject {
     const fresh=importing && !legacy;
     s.updated=t;s.pausedUntil=null;
     // Keep the older conservative reserve for changes to existing slot indexes.
-    const writes=legacy ? 3*batch+5 : fresh ? enrollmentWrites : dailyWrites;
+    const writes=legacy ? 3*batch+6 : fresh ? enrollmentWrites : dailyWrites;
     const requests=importing ? batch+4 : 3;
     const stop=Math.min(cycle+day,reset);
     if(budget.writes+writes+batch*6>limits.writes || budget.requests+requests+batch>limits.requests ||
@@ -215,6 +287,12 @@ export class Population extends DurableObject {
     if(s.groupBytes>=4250000000 || (fresh && s.groupBytes>=3900000000)){
       s.pausedUntil=stop;s.reason="storage";persist();return;
     }
+    // 05:00–08:00 in Taipei still uses the previous UTC budget.
+    const reserve=fresh && reset>cycle+day ? Math.min(3600,Math.ceil((size+batch)/batch)) : 0;
+    if(fresh && size<target && (size>=(s.capacity??target) || budget.writes+writes+reserve*dailyWrites+48>limits.writes ||
+        budget.requests+requests+reserve*3+8>limits.requests || budget.gbSeconds+12+reserve*0.94>limits.gbSeconds)){
+      s.pausedUntil=stop;s.reason="daily reserve";persist();return;
+    }
     if(fresh && size>=target) {
       s.pausedUntil=cycle+day;s.reason=null;persist();return;
     }
@@ -223,7 +301,7 @@ export class Population extends DurableObject {
     const started=Date.now();
     const api=apiQueue(()=>this.busyUntil>now());
     api.stats.retries=0;
-    let added=0, commitDirectory=null;
+    let added=0, commitDirectory=null, stamps=null;
     try {
       const selected=[];let filled=false;
       if(importing){
@@ -330,6 +408,16 @@ export class Population extends DurableObject {
         if(importing) added+=adopt(slot,ok,legacy);
         else if(skipped.length) vacancies(slot,members(slot).length);
         if(fresh) budget.writes-=2*(batch-added);
+        stamps=members(slot).map(id=>{
+          const patch=patches.find(p=>p.id===id);
+          if(results[id]==="ok" && patch)return patch.keep?patch.seed.captured:patch.ts;
+          return accounts[id]?.captured||0;
+        });
+        if(ids.length || !importing)this.stamp(slot,cycle,stamps);
+        if(!importing){
+          s.roundBatches=(s.roundBatches||0)+1;
+          s.roundGb=(s.roundGb||0)+(Date.now()-started)*0.00015+0.21;
+        }
       };
       if(rosterError) throw rosterError;
       if(throttled || failed.length>=4) throw Error("upstream");
@@ -369,5 +457,9 @@ export class Population extends DurableObject {
       }
       persist(added);
     });
+    if(stamps){
+      this.times?.set(slot,stamps);
+      if(!importing && !retry)order.pop();
+    }
   }
 }
