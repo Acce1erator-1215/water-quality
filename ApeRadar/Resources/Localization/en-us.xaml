@@ -533,7 +533,7 @@
     <system:String x:Key="OpenHistoryMatch">Show on main screen</system:String>
     <system:String x:Key="HistoryTierRange">Tiers</system:String>
     <system:String x:Key="ReplayOnlyHistory">Local replay</system:String>
-    <system:String x:Key="QueryCurrentKarma">Look up current karma</system:String>
+    <system:String x:Key="QueryCurrentKarma">Query again</system:String>
     <system:String x:Key="CurrentKarmaLabel">Current karma</system:String>
     <system:String x:Key="HistoricalKarmaMissing">Karma was not saved for this match</system:String>
     <system:String x:Key="QueryingKarma">Looking up current karma</system:String>

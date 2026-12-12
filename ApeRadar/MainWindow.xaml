@@ -112,6 +112,13 @@
             <Setter Property="ToolTip" Value="{StaticResource ToolTipStatisticsLegendMirrored}"/>
         </Style>
 
+        <Style x:Key="ReportAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinWidth" Value="76"/>
+            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="Padding" Value="16,7"/>
+        </Style>
         <DataTemplate x:Key="DevastatingStrikeBadge">
             <TextBlock FontFamily="{DynamicResource StatisticsFont}" FontSize="13" FontWeight="SemiBold"
                        Margin="6,0,0,0" Foreground="{DynamicResource CurrentKarmaInk}"
@@ -562,18 +569,18 @@
                 <TextBlock Style="{StaticResource NavHeading}" Text="{DynamicResource NavMatch}"/>
                 <Button x:Name="TeamsNav" Style="{StaticResource NavAction}" Click="Teams_Click"
                         Content="{DynamicResource Roster}" Tag="&#xE80A;"/>
-                <Button x:Name="AnalysisNav" Style="{StaticResource NavAction}" Click="Analysis_Click"
-                        Content="{DynamicResource NavAnalysis}" Tag="&#xE9D9;"/>
                 <Button x:Name="OpenCurrentReplayButton" Style="{StaticResource NavAction}" Click="BattleReport_Click"
                         Content="{DynamicResource NavReport}" Tag="&#xE9F9;"/>
+                <Button x:Name="HistoryButton" Style="{StaticResource NavAction}" Click="History_Click"
+                        Content="{DynamicResource History}" Tag="&#xE81C;" Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
                 <Button x:Name="BattleChatButton" Style="{StaticResource NavAction}" Click="BattleChat_Click"
                         Content="{DynamicResource BattleChat}" Tag="&#xE8BD;"/>
+                <Button x:Name="AnalysisNav" Style="{StaticResource NavAction}" Click="Analysis_Click"
+                        Content="{DynamicResource NavAnalysis}" Tag="&#xE9D9;"/>
                 <Button x:Name="BtnRefresh" Style="{StaticResource NavAction}" Click="BtnRefresh_Click"
                         Content="{DynamicResource NavRefresh}" Tag="&#xE72C;"/>
                 <Border Height="1" Margin="6,4,6,0" Background="{DynamicResource Edge}"/>
                 <TextBlock Style="{StaticResource NavHeading}" Text="{DynamicResource NavLookup}"/>
-                <Button x:Name="HistoryButton" Style="{StaticResource NavAction}" Click="History_Click"
-                        Content="{DynamicResource History}" Tag="&#xE81C;"/>
                 <Button x:Name="RecentButton" Style="{StaticResource NavAction}" Click="Recent_Click"
                         Content="{DynamicResource NavPlayerStats}" Tag="&#xE823;" ToolTip="{DynamicResource NavPlayerStatsHint}"
                         Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
@@ -616,7 +623,7 @@
                     Padding="44,8,12,8" Margin="0,0,0,4">
                 <DockPanel>
                     <Button x:Name="QueryCurrentKarmaButton" DockPanel.Dock="Right" Content="{DynamicResource QueryCurrentKarma}"
-                            Click="QueryCurrentKarma_Click" Margin="10,0,0,0" Padding="10,4"/>
+                            Click="QueryCurrentKarma_Click" Margin="10,0,0,0" Style="{StaticResource ReportAction}" ToolTip="{DynamicResource CurrentKarmaLabel}"/>
                     <TextBlock x:Name="HistoryMatchCaption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 </DockPanel>
@@ -626,9 +633,9 @@
                 <StackPanel>
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button x:Name="SummaryPlay" Content="{DynamicResource BattleReportPlay}" Padding="11,4" Click="SummaryPlay_Click"/>
-                            <Button Content="{DynamicResource ReportActions}" Padding="11,4" Margin="5,0" Click="SummaryActions_Click"/>
-                            <Button Content="{DynamicResource ReportChat}" Padding="11,4" Click="SummaryChat_Click"/>
+                            <Button x:Name="SummaryPlay" Content="{DynamicResource BattleReportPlay}" Style="{StaticResource ReportAction}" Click="SummaryPlay_Click"/>
+                            <Button Content="{DynamicResource ReportActions}" Style="{StaticResource ReportAction}" Margin="5,0" Click="SummaryActions_Click"/>
+                            <Button Content="{DynamicResource ReportChat}" Style="{StaticResource ReportAction}" Click="SummaryChat_Click"/>
                         </StackPanel>
                         <Border x:Name="SummaryBadge" HorizontalAlignment="Left" CornerRadius="5" Padding="10,2">
                             <TextBlock x:Name="SummaryResult" VerticalAlignment="Center" FontWeight="Bold" FontSize="18"/>

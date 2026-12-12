@@ -533,7 +533,7 @@
     <system:String x:Key="OpenHistoryMatch">在主界面显示</system:String>
     <system:String x:Key="HistoryTierRange">分房等级</system:String>
     <system:String x:Key="ReplayOnlyHistory">本机回放</system:String>
-    <system:String x:Key="QueryCurrentKarma">查询当前业力</system:String>
+    <system:String x:Key="QueryCurrentKarma">重新查询</system:String>
     <system:String x:Key="CurrentKarmaLabel">当前业力</system:String>
     <system:String x:Key="HistoricalKarmaMissing">该场未保存业力</system:String>
     <system:String x:Key="QueryingKarma">正在查询当前业力</system:String>
