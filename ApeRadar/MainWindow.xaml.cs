@@ -538,11 +538,9 @@ namespace ApeRadar
             bool wasShowingDevastatingStrikes = settings.ShowDevastatingStrikes;
             string previousLanguage = settings.Language;
             bool wasRecording = settings.RecordEncounters;
-            bool wasUpdatingAutomatically = settings.AutomaticUpdates;
             if (configWindow.ShowDialog() != true) return;
             if (!settings.RecordEncounters) rosterHistory.Cancel();
             else if (!wasRecording) recordNewReplaysFrom = DateTimeOffset.Now;
-            if (!wasUpdatingAutomatically && settings.AutomaticUpdates) _ = CheckForUpdate();
             if (previousLanguage != settings.Language)
                 SwitchLanguage(LanguageExt.GetLanguageByName(settings.Language));
             ApplyAppearance();

@@ -14,39 +14,83 @@ namespace ApeRadar
     partial class MainWindow
     {
         private bool updateRunning;
+        private bool failedInstall;
+        private Version? announcedVersion;
+        private readonly DispatcherTimer updateChecks = new() { Interval = TimeSpan.FromHours(1) };
+        private readonly DispatcherTimer installCountdown = new() { Interval = TimeSpan.FromSeconds(1) };
+        private int secondsToInstall;
 
         private void StartUpdateChecks()
         {
             string[] args = Environment.GetCommandLineArgs();
-            bool failedInstall = args.Contains(ApplicationUpdate.FailedArgument, StringComparer.Ordinal);
+            failedInstall = args.Contains(ApplicationUpdate.FailedArgument, StringComparer.Ordinal);
             _ = Task.Run(ApplicationUpdate.PruneOldStages);
             if (args.Contains(ApplicationUpdate.InstalledArgument, StringComparer.Ordinal))
                 _ = NotifyUpdate(T("UpdateInstalled"), ApplicationUpdate.Current);
             else if (failedInstall)
                 _ = NotifyUpdate(T("UpdateInstallFailed"));
 
-            var timer = new DispatcherTimer
+            updateChecks.Tick += (_, _) => _ = CheckForUpdate();
+            installCountdown.Tick += (_, _) =>
             {
-                Interval = failedInstall ? TimeSpan.FromMinutes(15) : TimeSpan.FromSeconds(15)
-            };
-            timer.Tick += async (_, _) =>
-            {
-                if (OwnedWindows.Cast<Window>().Any(window => window.IsVisible)) return;
-                if (Properties.Settings.Default.AutomaticUpdates)
+                if (!Properties.Settings.Default.AutomaticUpdates)
                 {
-                    timer.Stop();
-                    timer.Interval = await CheckForUpdate() ? TimeSpan.FromHours(3) : TimeSpan.FromMinutes(15);
-                    if (IsLoaded) timer.Start();
+                    installCountdown.Stop();
+                    UpdateNoticeText.Text = string.Format(T("UpdateAvailable"), announcedVersion);
+                    return;
                 }
+                // Give the user a full minute in the foreground to defer a restart.
+                if (!IsActive || OwnedWindows.Cast<Window>().Any(window => window.IsVisible)) return;
+                if (--secondsToInstall <= 0)
+                {
+                    installCountdown.Stop();
+                    _ = CheckForUpdate(this);
+                }
+                else UpdateNoticeText.Text = string.Format(T("UpdateSoon"), announcedVersion, secondsToInstall);
             };
-            Closed += (_, _) => timer.Stop();
-            timer.Start();
+            Closed += (_, _) =>
+            {
+                updateChecks.Stop();
+                installCountdown.Stop();
+            };
+            updateChecks.Start();
+            _ = CheckForUpdate();
+        }
+
+        private void OfferUpdate(Version version)
+        {
+            if (announcedVersion != null && announcedVersion >= version) return;
+            announcedVersion = version;
+            installCountdown.Stop();
+            string message = string.Format(T("UpdateAvailable"), version);
+            if (Properties.Settings.Default.AutomaticUpdates && !failedInstall)
+            {
+                secondsToInstall = 60;
+                message = string.Format(T("UpdateSoon"), version, secondsToInstall);
+                installCountdown.Start();
+            }
+            UpdateNoticeText.Text = message;
+            UpdateNotice.Visibility = Visibility.Visible;
+            _ = NotifyUpdate(message);
+        }
+
+        private void UpdateLater_Click(object sender, RoutedEventArgs e)
+        {
+            installCountdown.Stop();
+            UpdateNotice.Visibility = Visibility.Collapsed;
+        }
+
+        private async void UpdateNow_Click(object sender, RoutedEventArgs e)
+        {
+            installCountdown.Stop();
+            await CheckForUpdate(this);
         }
 
         internal async Task<bool> CheckForUpdate(Window? owner = null)
         {
             if (updateRunning) return true;
             updateRunning = true;
+            if (owner != null) installCountdown.Stop();
             using var stop = new CancellationTokenSource();
             void CancelOnClose(object? sender, EventArgs args) => stop.Cancel();
             Closed += CancelOnClose;
@@ -62,17 +106,21 @@ namespace ApeRadar
                 stop.Token.ThrowIfCancellationRequested();
                 if (release == null)
                 {
+                    installCountdown.Stop();
+                    UpdateNotice.Visibility = Visibility.Collapsed;
                     progress?.Dismiss();
                     if (owner?.IsLoaded == true)
                         MessageBox.Show(owner, string.Format(T("UpdateCurrent"), ApplicationUpdate.Current), T("UpdateTitle"));
                     return true;
                 }
 
-                if (progress == null)
+                if (owner == null)
                 {
-                    progress = new UpdateWindow(this, stop, activate: false);
-                    progress.Show();
+                    OfferUpdate(release.Version);
+                    return true;
                 }
+                if (progress == null || !owner.IsLoaded) return false;
+                UpdateNotice.Visibility = Visibility.Collapsed;
                 var updates = new Progress<UpdateProgress>(status => progress.ShowProgress(release.Version, status));
                 await ApplicationUpdate.Prepare(release, updates, stop.Token);
                 progress.Dismiss();

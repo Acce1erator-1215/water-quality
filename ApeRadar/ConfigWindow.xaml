@@ -407,6 +407,7 @@
                                         <TextBlock Text="{Binding Text, ElementName=AppVersion}" Margin="12,0,0,0" FontWeight="SemiBold"/>
                                     </StackPanel>
                                     <CheckBox x:Name="AutomaticUpdates" Content="{DynamicResource AutomaticUpdates}" Margin="0,4,0,8"/>
+                                    <TextBlock Text="{DynamicResource UpdateSchedule}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
                                     <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
                                             HorizontalAlignment="Left" Padding="12,5"/>
                                 </StackPanel>

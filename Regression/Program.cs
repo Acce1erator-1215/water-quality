@@ -824,16 +824,18 @@ internal static class Program
                 var dialog = app.Windows.OfType<Window>().FirstOrDefault(window => window.Owner == main && window.IsVisible);
                 if (dialog?.Content is DockPanel content)
                 {
-                    observed = content.Children.OfType<WrapPanel>().Any(panel => labels.All(value => HasVisibleCell(panel, value)));
+                    var tables = content.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>()
+                        .SelectMany(panel => panel.Children.OfType<DockPanel>())
+                        .SelectMany(panel => panel.Children.OfType<DataGrid>()).Where(grid => grid.IsVisible).ToArray();
+                    observed = tables.Length == 2 && content.Children.OfType<WrapPanel>().Any(panel => labels.All(value => HasVisibleCell(panel, value)));
                     if (observed && mc != null)
                     {
                         var card = content.Children.OfType<WrapPanel>().Select(McCard).FirstOrDefault(value => value != null);
                         var neutral = (app.TryFindResource("Ink") as SolidColorBrush)?.Color;
                         observed = card?.Foreground is SolidColorBrush mcInk && mcInk.Color != neutral &&
-                            mcInk.Color == summaryMcColor && content.Children.OfType<TabControl>().Any(tabs => HasVisibleCell(tabs, mc, mcInk.Color));
+                            mcInk.Color == summaryMcColor && tables.Any(table => HasVisibleCell(table, mc, mcInk.Color));
                     }
-                    grids = content.Children.OfType<TabControl>().SelectMany(panel => panel.Items.OfType<TabItem>())
-                        .Select(panel => panel.Content).OfType<DataGrid>().Sum(grid => grid.Items.Count);
+                    grids = tables.Sum(grid => grid.Items.Count);
                     if (observed && grids == board.Players.Length)
                         SaveReportPreview(dialog);
                 }
@@ -873,7 +875,10 @@ internal static class Program
     {
         var image = new System.Windows.Media.Imaging.RenderTargetBitmap(
             (int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        image.Render(content);
+        var visual = new DrawingVisual();
+        using (var drawing = visual.RenderOpen())
+            drawing.DrawRectangle(new VisualBrush(content), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+        image.Render(visual);
         var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
         png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
         using var output = File.Create(Path.Combine(Path.GetTempPath(), filename));

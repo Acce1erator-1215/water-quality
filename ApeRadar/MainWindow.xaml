@@ -603,6 +603,15 @@
             <Grid.LayoutTransform><ScaleTransform x:Name="ContentScale"/></Grid.LayoutTransform>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
             <StackPanel>
+            <Border x:Name="UpdateNotice" Visibility="Collapsed" Background="{DynamicResource Surface}" CornerRadius="7"
+                    BorderBrush="{DynamicResource Accent}" BorderThickness="4,0,0,0" Padding="12,6" Margin="0,3,0,5">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource UpdateLater}" Click="UpdateLater_Click" Padding="12,4"/>
+                    <Button DockPanel.Dock="Right" Content="{DynamicResource UpdateNow}" Click="UpdateNow_Click"
+                            Padding="12,4" Margin="8,0" FontWeight="Bold"/>
+                    <TextBlock x:Name="UpdateNoticeText" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                </DockPanel>
+            </Border>
             <Border x:Name="HistoryMatchBanner" CornerRadius="8" Visibility="Collapsed" Background="{DynamicResource Surface}"
                     Padding="44,8,12,8" Margin="0,0,0,4">
                 <DockPanel>
@@ -621,7 +630,9 @@
                             <Button Content="{DynamicResource ReportActions}" Padding="11,4" Margin="5,0" Click="SummaryActions_Click"/>
                             <Button Content="{DynamicResource ReportChat}" Padding="11,4" Click="SummaryChat_Click"/>
                         </StackPanel>
-                        <TextBlock x:Name="SummaryResult" VerticalAlignment="Center" FontWeight="Bold" FontSize="18"/>
+                        <Border x:Name="SummaryBadge" HorizontalAlignment="Left" CornerRadius="5" Padding="10,2">
+                            <TextBlock x:Name="SummaryResult" VerticalAlignment="Center" FontWeight="Bold" FontSize="18"/>
+                        </Border>
                     </DockPanel>
                     <TextBlock x:Name="SummaryDetails" Margin="0,3,0,6" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                     <WrapPanel x:Name="CurrentReplayMetrics"/>
@@ -630,7 +641,7 @@
             </StackPanel>
             <Grid Grid.Row="1" x:Name="TeamsView">
                 <Grid.ColumnDefinitions><ColumnDefinition MinWidth="120"/><ColumnDefinition Width="6"/><ColumnDefinition MinWidth="120"/></Grid.ColumnDefinitions>
-                <GridSplitter x:Name="TeamGrip" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource Divider}" ToolTip="{DynamicResource TeamResize}"/>
+                <Border x:Name="TeamGrip" Grid.Column="1" Background="{DynamicResource Edge}" IsHitTestVisible="False"/>
                 <Grid x:Name="FriendlyPanel" Grid.Column="0" Margin="0,2" SizeChanged="RosterFrame_SizeChanged">
                     <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition/><RowDefinition Height="28"/></Grid.RowDefinitions>
                     <Grid Background="{DynamicResource TeamStripe}">

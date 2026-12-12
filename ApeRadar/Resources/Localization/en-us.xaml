@@ -492,7 +492,6 @@
     <system:String x:Key="ClearSearch">Clear search</system:String>
     <system:String x:Key="MatchCount">{0} matches</system:String>
     <system:String x:Key="SidebarResize">Drag to resize navigation</system:String>
-    <system:String x:Key="TeamResize">Drag to resize teams</system:String>
     <system:String x:Key="ZoomOutHint">Zoom out</system:String>
     <system:String x:Key="ZoomInHint">Zoom in</system:String>
     <system:String x:Key="ZoomResetHint">Reset to 100%</system:String>
@@ -780,4 +779,9 @@
     <system:String x:Key="ReportChat">Chat</system:String>
     <system:String x:Key="ReportPartial">No final scoreboard. Only available game log or archived results are shown.</system:String>
     <system:String x:Key="HistoryInferenceHelp">Estimated from successive ship statistics. Excluded from win rate. A non-win can be a draw or a loss.</system:String>
+    <system:String x:Key="UpdateNow">Update now</system:String>
+    <system:String x:Key="UpdateLater">Later</system:String>
+    <system:String x:Key="UpdateAvailable">Version {0} is available.</system:String>
+    <system:String x:Key="UpdateSoon">Version {0} is available. Automatic update and restart in {1} seconds.</system:String>
+    <system:String x:Key="UpdateSchedule">Checks at startup and hourly. Notifications remain on when automatic installation is off.</system:String>
 </ResourceDictionary>

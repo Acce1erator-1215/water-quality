@@ -1365,9 +1365,8 @@ namespace ApeRadar
         {
             bool vertical=TeamsView.RowDefinitions.Count==0;
             TeamsView.ColumnDefinitions.Clear();TeamsView.RowDefinitions.Clear();
-            foreach(var length in new[]{new GridLength(1,GridUnitType.Star),new GridLength(8),new GridLength(1,GridUnitType.Star)})
+            foreach(var length in new[]{new GridLength(1,GridUnitType.Star),new GridLength(6),new GridLength(1,GridUnitType.Star)})
                 if(vertical)TeamsView.RowDefinitions.Add(new RowDefinition{Height=length,MinHeight=length.IsStar?96:0});else TeamsView.ColumnDefinitions.Add(new ColumnDefinition{Width=length,MinWidth=length.IsStar?120:0});
-            TeamGrip.ResizeDirection = vertical ? GridResizeDirection.Rows : GridResizeDirection.Columns;
             Grid.SetRow(TeamGrip,vertical?1:0); Grid.SetColumn(TeamGrip,vertical?0:1);
             Grid.SetRow(EnemyPanel,vertical?2:0);Grid.SetColumn(EnemyPanel,vertical?0:2);
             SetPage(true);

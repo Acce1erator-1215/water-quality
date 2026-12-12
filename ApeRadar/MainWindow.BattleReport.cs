@@ -123,8 +123,8 @@ namespace ApeRadar
             var context = CurrentReplayContext(archive);
             string gamePath = Properties.Settings.Default.GamePath;
             var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
-            var window = new Window { Title = T("BattleReport"), Owner = parent, Width = Math.Max(740, Math.Min(1250, parent.ActualWidth)),
-                Height = Math.Max(470, Math.Min(780, parent.ActualHeight)), MinWidth = 690, MinHeight = 420,
+            var window = new Window { Title = T("BattleReport"), Owner = parent, Width = Math.Max(740, Math.Min(1920, parent.ActualWidth)),
+                Height = Math.Max(470, Math.Min(1050, parent.ActualHeight)), MinWidth = 690, MinHeight = 420,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner };
             window.SetResourceReference(BackgroundProperty, "Canvas");
             window.SetResourceReference(ForegroundProperty, "Ink");
@@ -145,7 +145,7 @@ namespace ApeRadar
             toolbar.Children.Add(reveal);
             string? loadedPath = null;
             string? replayBuild = null;
-            var detail = new CheckBox { Content = T("BattleReportMoreStats"), Margin = new Thickness(12, 0, 0, 0),
+            var detail = new CheckBox { Content = T("BattleReportMoreStats"), IsChecked = window.Width >= 950, Margin = new Thickness(12, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center, IsEnabled = false };
             toolbar.Children.Add(detail);
             var chat = new Button { Content = T("ReportChat"), Margin = new Thickness(10, 0, 0, 0), IsEnabled = false };
@@ -153,7 +153,9 @@ namespace ApeRadar
             toolbar.Children.Add(chat);
             var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap, FontSize = 23, Margin = new Thickness(6, 3, 3, 3) };
-            top.Children.Add(title);
+            title.Margin = new Thickness(0);
+            top.Children.Add(new Border { Child = title, HorizontalAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(5, 0, 0, 0), CornerRadius = new CornerRadius(5) });
             var personal = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 0, 3, 8),
                 FontWeight = FontWeights.SemiBold, FontSize = 14 };
             DockPanel.SetDock(personal, Dock.Top);
@@ -165,11 +167,14 @@ namespace ApeRadar
             status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             DockPanel.SetDock(status, Dock.Bottom);
             body.Children.Add(status);
-            var comparison = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 8) };
-            DockPanel.SetDock(comparison, Dock.Top);
-            body.Children.Add(comparison);
-            var teams = new TabControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var teams = new System.Windows.Controls.Primitives.UniformGrid { Columns = 1 };
             body.Children.Add(teams);
+            void ArrangeTeams()
+            {
+                double minimum = detail.IsChecked == true ? 920 : 680;
+                teams.Columns = teams.ActualWidth >= 2 * minimum && teams.ActualHeight < 760 ? 2 : 1;
+            }
+            teams.SizeChanged += (_, _) => ArrangeTeams();
             using var closing = new CancellationTokenSource();
             window.Closed += (_, _) => closing.Cancel();
             var token = closing.Token;
@@ -178,12 +183,16 @@ namespace ApeRadar
             void RenderTeam(BattlePerformance.Team team, bool allies)
             {
                 string side = T(allies ? "LabelAllies" : "LabelEnemies");
-                var card = new Border { BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(12, 7, 5, 7),
-                    CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 8, 0) };
+                var group = new DockPanel { Margin = new Thickness(3, 3, 3, 3) };
+                teams.Children.Add(group);
+                var card = new Border { BorderThickness = new Thickness(4, 0, 0, 0), Padding = new Thickness(10, 5, 6, 5) };
                 card.SetResourceReference(Border.BackgroundProperty, "Surface");
                 card.SetResourceReference(Border.BorderBrushProperty, allies ? "AnalysisAllyInk" : "AnalysisEnemyInk");
-                var labels = new StackPanel();
-                var heading = new TextBlock { Text = side, FontSize = 14, FontWeight = FontWeights.Bold };
+                DockPanel.SetDock(card, Dock.Top);
+                group.Children.Add(card);
+                var labels = new DockPanel();
+                var heading = new TextBlock { Text = side, FontSize = 14, FontWeight = FontWeights.Bold,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 0) };
                 heading.SetResourceReference(TextBlock.ForegroundProperty, allies ? "AnalysisAllyInk" : "AnalysisEnemyInk");
                 labels.Children.Add(heading);
                 var summary = new TextBlock
@@ -192,19 +201,25 @@ namespace ApeRadar
                         team.TotalDamage?.ToString("N0") ?? "—"),
                     ToolTip = string.Format(T("BattleReportTeam"), side, team.Rating.Label,
                         team.MedianRating?.ToString("N0") ?? "—", team.Experience.Label, team.Damage.Label, team.TotalDamage?.ToString("N0") ?? "—"),
-                    TextWrapping = TextWrapping.Wrap, FontSize = 14, Margin = new Thickness(0, 3, 3, 0)
+                    TextWrapping = TextWrapping.Wrap, FontSize = 13, VerticalAlignment = VerticalAlignment.Center
                 };
                 labels.Children.Add(summary);
                 card.Child = labels;
-                comparison.Children.Add(card);
                 var grid = BattleReportGrid(team, language, T, allies ? ownerAccount : null);
-                teams.Items.Add(new TabItem { Header = side, Content = grid,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch });
+                grid.ColumnHeaderHeight = 29;
+                grid.CanUserResizeRows = false;
+                grid.SizeChanged += (_, _) =>
+                {
+                    double available = grid.ActualHeight - grid.ColumnHeaderHeight - 5;
+                    grid.RowHeight = Math.Clamp(Math.Floor(available / Math.Max(1, team.Players.Length)), 24, 42);
+                };
+                group.Children.Add(grid);
             }
 
             void UpdateColumns()
             {
-                foreach (var grid in teams.Items.OfType<TabItem>().Select(tab => tab.Content).OfType<DataGrid>())
+                ArrangeTeams();
+                foreach (var grid in teams.Children.OfType<DockPanel>().SelectMany(p => p.Children.OfType<DataGrid>()))
                     foreach (var column in grid.Columns.Where(column => column.SortMemberPath is "Spotting" or "Potential" or "Planes"))
                         column.Visibility = detail.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -257,12 +272,9 @@ namespace ApeRadar
                             };
                             FillReplayMetrics(metrics, header);
                         }
-                        int selectedSide = Math.Max(teams.SelectedIndex, 0);
-                        teams.Items.Clear();
-                        comparison.Children.Clear();
+                        teams.Children.Clear();
                         RenderTeam(report.Allies, true);
                         RenderTeam(report.Enemies, false);
-                        teams.SelectedIndex = selectedSide;
                         detail.IsEnabled = true;
                         UpdateColumns();
                     }
@@ -384,7 +396,10 @@ namespace ApeRadar
                 "win" => ("HistoryWin", dark ? "#69E197" : "#096A39"),
                 _ => ("HistoryLoss", dark ? "#FF818A" : "#AD1D35")
             };
-            title.Foreground = BrushFrom(color);
+            var accent = (SolidColorBrush)BrushFrom(color);
+            bool decisive = label is "HistoryWin" or "HistoryLoss";
+            if (title.Parent is Border badge) badge.Background = decisive ? accent : Brushes.Transparent;
+            title.Foreground = decisive ? (dark ? BrushFrom("#111820") : Brushes.White) : accent;
             title.Text = T(label);
             if (label is "HistoryWin" or "HistoryLoss")
                 title.Inlines.InsertBefore(title.Inlines.FirstInline, new System.Windows.Documents.Run(label == "HistoryWin" ? "🏆  " : "☹  ")
@@ -411,10 +426,15 @@ namespace ApeRadar
             detail.Text = string.Join("  ·  ", new[] { name, ship, HistoryResults.IsRandom(mode) ? T("HistoryModeRandom") : mode,
                 version == null ? null : string.Join(".", version.Split(',', StringSplitOptions.TrimEntries).Take(3)),
                 rule, map, HistoryResults.DisplayStamp((string?)arena["dateTime"] ?? "") }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            var tint = ((SolidColorBrush)title.Foreground).Color;
+            var tint = accent.Color;
             var surface = dark ? Color.FromRgb(40, 42, 53) : Color.FromRgb(244, 246, 249);
             byte Mix(byte value, byte channel) => (byte)((value + channel * 10) / 11);
             var start = Color.FromRgb(Mix(tint.R, surface.R), Mix(tint.G, surface.G), Mix(tint.B, surface.B));
+            if (decisive)
+            {
+                string background = label == "HistoryWin" ? (dark ? "#09593D" : "#B7F1CE") : (dark ? "#792839" : "#FFC6CB");
+                start = ((SolidColorBrush)BrushFrom(background)).Color;
+            }
             return new LinearGradientBrush(start, surface, 0);
         }
 

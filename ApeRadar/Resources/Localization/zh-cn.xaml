@@ -492,7 +492,6 @@
     <system:String x:Key="ClearSearch">清除搜索</system:String>
     <system:String x:Key="MatchCount">{0} 场对局</system:String>
     <system:String x:Key="SidebarResize">拖动调整侧栏宽度</system:String>
-    <system:String x:Key="TeamResize">拖动调整队伍比例</system:String>
     <system:String x:Key="ZoomOutHint">缩小内容</system:String>
     <system:String x:Key="ZoomInHint">放大内容</system:String>
     <system:String x:Key="ZoomResetHint">还原为 100%</system:String>
@@ -726,4 +725,9 @@
     <system:String x:Key="ReportChat">聊天</system:String>
     <system:String x:Key="ReportPartial">回放缺少完整计分板，仅显示游戏日志或历史记录可确认的数据。</system:String>
     <system:String x:Key="HistoryInferenceHelp">依同舰前后场次和胜率推算，未计入胜率。未胜包含战败或平局。</system:String>
+    <system:String x:Key="UpdateNow">立即更新</system:String>
+    <system:String x:Key="UpdateLater">稍后再说</system:String>
+    <system:String x:Key="UpdateAvailable">发现新版本 v{0}，可立即更新。</system:String>
+    <system:String x:Key="UpdateSoon">发现新版本 v{0}，将在 {1} 秒后自动更新并重启。</system:String>
+    <system:String x:Key="UpdateSchedule">启动时及每小时检查新版本。关闭自动安装后仍会收到更新通知。</system:String>
 </ResourceDictionary>
