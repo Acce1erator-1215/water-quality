@@ -24,3 +24,14 @@ simple = { limit = 45, period = 60 }
 name = "ENROLLMENTS"
 namespace_id = "2526"
 simple = { limit = 45, period = 60 }
+
+[[durable_objects.bindings]]
+name = "POPULATION"
+class_name = "Population"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Population"]
+
+[triggers]
+crons = ["7 * * * *"]

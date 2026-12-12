@@ -1,18 +1,10 @@
 // Operator-only, bounded seeding. The existing PlayerHistory alarm handles subsequent days.
 import {setTimeout as delay} from "node:timers/promises";
 import {pathToFileURL} from "node:url";
-import {realms, day} from "./collect.js";
+import {candidates} from "./candidates.js";
+import {realms} from "./collect.js";
 
 const service = "https://water-quality-recent.water-quality-usage.workers.dev";
-
-export function candidates(items, now) {
-  if (!Array.isArray(items)) throw Error("Invalid roster");
-  return items.filter(p => p?.is_hidden_statistics === false && !p.is_banned && !p.is_press &&
-    Number.isSafeInteger(p.id) && p.id > 0 && p.id <= 4294967295 &&
-    Number.isSafeInteger(p.last_battle_time) && p.last_battle_time >= now - 30*day &&
-    p.last_battle_time <= now && p.battles_count > 0)
-    .sort((a,b) => b.last_battle_time - a.last_battle_time).map(p => p.id);
-}
 
 async function request(url, method = "GET") {
   return fetch(url, {method, redirect:"error", signal:AbortSignal.timeout(20000)});

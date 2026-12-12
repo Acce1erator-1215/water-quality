@@ -11,6 +11,7 @@ const hooks = registerHooks({resolve(specifier,context,next) {
     : next(specifier,context);
 }});
 const {PlayerHistory} = await import("./worker.js");
+const {Population,target} = await import("./population.js");
 hooks.deregister();
 
 const request = (path = "asia/123?days=1") => new Request("https://example.org/v1/"+path,{method:"POST"});
@@ -36,7 +37,8 @@ test("Shared counters, nightly capture, retries, privacy and expiry", async t =>
     put(key,value) {this[key]=value;}, get(key) {return this[key];}, delete(key) {delete this[key];},
     setAlarm(value) {this.next=value;}, getAlarm() {return this.next;}, deleteAlarm() {this.next=null;}
   };
-  const instance = new PlayerHistory({storage},{});
+  const removed=[];
+  const instance = new PlayerHistory({storage},{POPULATION:{getByName:()=>({remove:id=>removed.push(id)})}});
   let now = 400*day, battles = 2, hidden = false, skew = 0, calls = 0;
   t.mock.method(Date,"now",()=>now*1000);
   t.mock.method(globalThis,"fetch",async url=>{
@@ -87,6 +89,20 @@ test("Shared counters, nightly capture, retries, privacy and expiry", async t =>
   await instance.alarm();
   assert.equal(calls,before+1);
   assert.equal((await read()).rows[0][6],3600);
+  assert.equal(await instance.enroll("123"),"ok");
+  assert.equal(storage.profile.managed,true);
+  now=storage.next/1000;
+  battles++;
+  await instance.alarm();
+  assert.equal(storage.profile.requested,now);
+  assert.ok(storage.next/1000 >= boundary("asia",now)+day);
+  assert.ok(storage.next/1000 < boundary("asia",now)+day+12*3600);
+  now=storage.next/1000;
+  hidden=true;
+  await instance.alarm();
+  assert.deepEqual(removed,[123]);
+  assert.equal(storage.profile,undefined);
+  assert.equal(storage.next,null);
 });
 
 
@@ -112,7 +128,7 @@ test("Rolling history restores additions, removals and unchanged days without du
 });
 
 test("Clan seeding only accepts recent public accounts with real PvP battles", async () => {
-  const {candidates} = await import("./enroll.mjs");
+  const {candidates} = await import("./candidates.js");
   const now = day * 400;
   const row = {id:17,last_battle_time:now-day,is_hidden_statistics:false,battles_count:1};
   assert.deepEqual(candidates([
@@ -121,4 +137,48 @@ test("Clan seeding only accepts recent public accounts with real PvP battles", a
     {...row,last_battle_time:now-31*day}, {...row,last_battle_time:now+1},
     {...row,id:0}, {...row,is_press:true}, {...row,is_banned:true}, {...row,battles_count:0}
   ],now),[18,17]);
+});
+
+test("Asia coordinator counts successful unique baselines, stops at target and replaces removals",async t=>{
+  const db=new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  const sql={exec(query,...args) {
+    const values=db.prepare(query).all(...args);
+    return {one:()=>values[0],toArray:()=>values};
+  }};
+  let now=400*day, throttle=false;
+  t.mock.method(Date,"now",()=>now*1000);
+  t.mock.method(globalThis,"fetch",async url=>Response.json(url.includes("search") ?
+    {clans:[{id:11,is_hidden_by_account:false,table_fields:{average_battles_daily:4}}]} :
+    {status:"ok",items:Array.from({length:40},(_,i)=>({id:101+i,is_hidden_statistics:false,battles_count:10,last_battle_time:now-10}))}));
+  const stub={async enroll(id){return throttle?"throttle":id==="102"?"skip":"ok";}};
+  const env={HISTORY:{getByName(key){assert.match(key,/^v1\/asia\//);return stub;}}};
+  let alarm=null;
+  const storage={sql,getAlarm:()=>alarm,setAlarm:at=>{alarm=at;}};
+  const cohort=new Population({storage},env);
+  await cohort.ensureScheduled();
+  assert.equal(alarm,now*1000+1000);
+  await Promise.all([cohort.alarm(),cohort.tick()]);
+  assert.equal(alarm,now*1000+60000);
+  assert.equal(cohort.status().enrolled,11);
+  now+=60;
+  const restarted=new Population({storage},env);
+  await restarted.tick();
+  assert.equal(restarted.status().enrolled,23);
+  await restarted.remove(101);await restarted.remove(101);
+  assert.equal(restarted.status().enrolled,22);
+  now+=60;throttle=true;await restarted.tick();
+  assert.ok(restarted.status().pausedUntil>now);
+  throttle=false;now+=60;await restarted.tick();
+  assert.equal(restarted.status().enrolled,22);
+  db.prepare("UPDATE progress SET size=?").run(target-1);
+  now+=360;await restarted.tick();
+  assert.equal(restarted.status().enrolled,15000);
+  const last=restarted.status().checked;
+  alarm=null;
+  now+=60;await restarted.alarm();
+  assert.equal(alarm,null);
+  assert.equal(restarted.status().checked,last);
+  await restarted.remove(103);
+  assert.equal(alarm,now*1000+1000);
 });
