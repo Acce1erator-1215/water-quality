@@ -1,0 +1,21 @@
+name = "water-quality-recent"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "HISTORY"
+class_name = "PlayerHistory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PlayerHistory"]
+
+[[ratelimits]]
+name = "QUERIES"
+namespace_id = "2525"
+simple = { limit = 45, period = 60 }

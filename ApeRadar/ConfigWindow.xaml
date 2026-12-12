@@ -54,14 +54,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <DockPanel Background="Transparent" LastChildFill="True" MinHeight="26">
-                            <Border x:Name="Switch" DockPanel.Dock="Left" Width="34" Height="19" Background="{DynamicResource SwitchTrack}" CornerRadius="10" Margin="0,0,9,0">
-                                <Ellipse x:Name="Dot" Fill="White" Width="13" Height="13" Margin="3" HorizontalAlignment="Left"/>
+                            <Border x:Name="Switch" DockPanel.Dock="Left" Width="34" Height="19" Background="{DynamicResource Edge}" CornerRadius="10" Margin="0,0,9,0">
+                                <Ellipse x:Name="Dot" Fill="{DynamicResource Muted}" Width="13" Height="13" Margin="3" HorizontalAlignment="Left"/>
                             </Border>
                             <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </DockPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Switch" Property="Background" Value="{DynamicResource Action}"/>
+                                <Setter TargetName="Switch" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Canvas}"/>
                                 <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
@@ -430,10 +431,10 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="{DynamicResource BtnCancel}" MinWidth="90" Padding="18,8" IsCancel="True" Margin="0,0,10,0"/>
                 <Button Content="{DynamicResource BtnSave}" MinWidth="110" Padding="18,8" IsDefault="True" Click="BtnSave_Click"
-                        Background="{DynamicResource Action}" BorderThickness="0" Foreground="White" FontWeight="SemiBold">
+                        Background="{DynamicResource Focus}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" Foreground="{DynamicResource Ink}" FontWeight="SemiBold">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Save" CornerRadius="6" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <Border x:Name="Save" CornerRadius="6" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter HorizontalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>

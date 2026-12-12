@@ -87,7 +87,12 @@ namespace ApeRadar.Utils
         internal sealed record AccountTotals(string Id, bool Hidden, AccountMode[] Modes, ShipMode[] Ships,
             string? Clan, string? ClanColor, long? Karma, string? Emblem = null);
         internal sealed record AccountMode(string Mode, long Battles, long Wins, long? Damage, long? Frags, long? Xp, long? Planes);
-        internal sealed record ShipMode(string ShipId, AccountMode Stats);
+        internal sealed record ShipMode(string ShipId, AccountMode Stats)
+        {
+            // Live constraints only. Persisted snapshots contain original_exp exclusively.
+            [Newtonsoft.Json.JsonIgnore] public long? PremiumXp { get; init; }
+            [Newtonsoft.Json.JsonIgnore] public long? MaxBaseXp { get; init; }
+        }
         private static readonly string[] RandomModes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
 
         internal async Task<PersonalRating.Rating?> QueryCareerRating(Server server, string name, string? accountId,
@@ -147,7 +152,14 @@ namespace ApeRadar.Utils
         internal static IEnumerable<ShipMode> ReadShipModes(JObject? ships) =>
             (ships?.Properties() ?? []).Where(ship => ship.Value is JObject && WoWsNumbers.AccountId(ship.Name) != null)
                 .SelectMany(ship => ReadModes((JObject)ship.Value)
-                    .Where(mode => mode.Battles > 0).Select(mode => new ShipMode(ship.Name, mode)));
+                    .Where(mode => mode.Battles > 0).Select(mode =>
+                    {
+                        var record = (JObject)ship.Value[mode.Mode]!;
+                        return new ShipMode(ship.Name, mode)
+                        {
+                            PremiumXp = Counter(record, "premium_exp"), MaxBaseXp = Counter(record, "max_exp")
+                        };
+                    }));
 
         internal static AccountMode[] SumShipModes(ShipMode[] ships) => RandomModes.Select(mode =>
         {

@@ -276,7 +276,7 @@ namespace ApeRadar.Utils
             account.Ships.All(ship => ship?.Stats != null) &&
             account.Ships.Select(ship => (ship.ShipId, ship.Stats.Mode)).Distinct().Count() == account.Ships.Length;
 
-        private static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
+        internal static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
             ReplayStatsClient.AccountTotals previous)
         {
             var oldModes = ReplayStatsClient.FillBaseExperience(previous.Modes, previous.Ships).ToDictionary(row => row.Mode);

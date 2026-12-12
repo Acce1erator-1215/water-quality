@@ -567,6 +567,7 @@
     <system:String x:Key="PersonalEnterPlayer">Enter a player name and choose a server.</system:String>
     <system:String x:Key="PersonalStorageFailed">Could not read or save player data on this computer.</system:String>
     <system:String x:Key="PersonalNoPlayerSnapshot">No verified battles for this period. Try a longer period. Favorites collect daily statistics while the app is open.</system:String>
+    <system:String x:Key="PersonalSharedSince">Shared Vortex baseline for this period · {0}</system:String>
     <system:String x:Key="PersonalLoadingOnlineHistory">Checking battle history and local replays…</system:String>
     <system:String x:Key="PersonalOnlineCoverage">Battle Intel nightly history · Random Battles only. Unavailable metrics are shown as —.</system:String>
     <system:String x:Key="PersonalOnlinePartial">Battle Intel nightly history · Partial coverage. Dates and totals reflect the available Random Battles data.</system:String>
@@ -579,6 +580,7 @@
     <system:String x:Key="PersonalPublicBattles">Yuyuko · {0} battles since {1} + {2} earlier recorded battles · Partial history</system:String>
     <system:String x:Key="PersonalReplayOnly">Local replays only · These are the recorded Random Battles for this player. Other battles may be missing.</system:String>
     <system:String x:Key="PersonalVerifiedBaseXp">Verified base XP</system:String>
+    <system:String x:Key="PersonalInferredBxp">≈ includes {0} verified and {1} inferred battles · Verified average BXP {2}</system:String>
     <system:String x:Key="PersonalAverageBxp">Average BXP {0}</system:String>
     <system:String x:Key="PersonalSnapshotBxp">Vortex snapshots · avg. {0} BXP across {1} battles · {2} – {3}</system:String>
     <system:String x:Key="PersonalReplayBxp">Local replay scoreboards · avg. {0} BXP across {1} recorded battles</system:String>

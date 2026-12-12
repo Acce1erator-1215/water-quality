@@ -316,6 +316,49 @@ namespace ApeRadar.Utils
                 return intervals.All(interval => day < interval.From || day > interval.To);
             }).ToArray();
 
+        // A shorter saved interval can still cover every game on a particular ship.
+        // Match its counters against the chart instead of appending the same games again.
+        internal static Summary? FillSnapshot(Summary? history, PlayerReports.Recent? snapshot, string? id,
+            DateTimeOffset now, YuyukoHistory.Period? newer = null)
+        {
+            if (history == null || snapshot is not { HasTime: true } || snapshot.Totals.Hidden ||
+                snapshot.Totals.Id != id || snapshot.To != now || snapshot.From >= now || PlayedDay(snapshot.From) > history.To)
+                return history;
+            var saved = snapshot.Totals.Ships.ToDictionary(s => (s.Stats.Mode, s.ShipId), s => s.Stats);
+            var excluded = newer?.Ships.Select(s => (s.Stats.Mode, s.ShipId)).ToHashSet();
+            var ships = history.Ships.Select(ship =>
+            {
+                var row = ship.Stats;
+                var key = (row.Mode, ship.ShipId);
+                if (excluded?.Contains(key) == true || !saved.TryGetValue(key, out var match) ||
+                    row.Battles != match.Battles || row.Wins != match.Wins ||
+                    row.Damage is not long damage || match.Damage is not long actual || Math.Abs(actual - damage) > row.Battles ||
+                    row.Frags.HasValue && row.Frags != match.Frags ||
+                    !history.ShipIntervals.TryGetValue(key, out var periods) ||
+                    !periods.Any(p => p.Battles > 0 && p.To >= PlayedDay(snapshot.From))) return ship;
+                return ship with { Stats = row with { Frags = row.Frags ?? match.Frags,
+                    Planes = row.Planes ?? match.Planes, Xp = row.Xp ?? match.Xp } };
+            }).ToArray();
+            return history with { Ships = ships };
+        }
+
+        internal static Summary? BeforeSnapshot(Mode[] source, Summary complete, DateOnly today, int days,
+            PlayerReports.Recent? delta)
+        {
+            if (delta is not { HasTime: true } || delta.Totals.Hidden) return null;
+            var prior = EarlierHistory(source, today, days, delta.From);
+            if (prior == null || !CanAppend(prior, delta) || !prior.Modes.Any(m => m.Battles > 0)) return null;
+            // Drop overlapping nightly buckets only if the snapshot covers at least as many
+            // battles in every division. Don't drop an earlier week just to get better XP.
+            foreach (var mode in complete.Modes)
+            {
+                var before = prior.Modes.FirstOrDefault(m => m.Mode == mode.Mode)?.Battles ?? 0;
+                var after = delta.Totals.Modes.FirstOrDefault(m => m.Mode == mode.Mode)?.Battles ?? 0;
+                if (before + after < mode.Battles) return null;
+            }
+            return prior;
+        }
+
         internal static bool CanAppend(Summary history, PlayerReports.Recent? delta)
         {
             if (delta is not { HasTime: true } || PlayedDay(delta.From) <= history.To) return false;
@@ -376,7 +419,7 @@ namespace ApeRadar.Utils
             if (snapshots == null) return true;
             long snapshotBattles = snapshots.Totals.Modes.First(row => row.Mode == "pvp").Battles;
             long onlineBattles = online.Modes.Sum(row => row.Battles);
-            if (onlineBattles == 0 && snapshotBattles > 0) return false;
+            if (snapshotBattles > 0 && snapshotBattles >= onlineBattles) return false;
             if (!snapshots.PartialWindow) return false;
             if (onlineBattles > 0 && snapshotBattles == 0) return true;
             var localDays = snapshots.To - snapshots.From;

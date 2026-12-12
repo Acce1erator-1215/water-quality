@@ -191,12 +191,27 @@ internal static class Program
             ["userInfo"] = new JObject { ["server"] = "asia", ["accountId"] = 123 },
             ["recentInfo"] = new JArray(publicRecord, publicRecord.DeepClone())
         };
+        var dailyData = new JObject {
+            ["userInfo"] = publicData["userInfo"], ["battleTypeInfo"] = publicRecord["battleTypeInfoList"],
+            ["shipInfoBattleList"] = publicRecord["shipInfoBattleList"], ["recordTime"] = publicRecord["recordTime"]
+        };
+        Check(YuyukoHistory.Parse(dailyData, "asia", "123").Single().Ships.Single().Stats.Planes == 21 &&
+            YuyukoHistory.Parse(dailyData, "na", "123").Length == 0, "Single-day fallback checks account region");
         var periods = YuyukoHistory.Parse(publicData, "asia", "123");
         Check(periods.Length == 1 && periods.Single().Ships.Single().Stats is { Planes: 21, Xp: null } &&
             YuyukoHistory.Parse(publicData, "asia", "124").Length == 0 &&
             YuyukoHistory.Parse(publicData, "eu", "123").Length == 0,
             "Public battles exclude duplicates, wrong profiles, non-random modes and premium XP");
         var totalsForShip = new ReplayStatsClient.AccountMode("pvp_solo", 2, 1, 429338, 5, 4270, 21);
+        var oneGame = new ReplayStatsClient.ShipMode("123", totalsForShip with { Battles = 1, Xp = null }) { PremiumXp = 1525 };
+        var careerXp = new ReplayStatsClient.ShipMode("123", totalsForShip with { Battles = 86, Xp = 141822 })
+            { PremiumXp = 234042, MaxBaseXp = 3061 };
+        Check(YuyukoHistory.InferSingleBxp(oneGame, careerXp) == 924 &&
+            YuyukoHistory.InferSingleBxp(oneGame, careerXp with { PremiumXp = 200000 }) == null &&
+            YuyukoHistory.InferSingleBxp(oneGame with { Stats = oneGame.Stats with { Battles = 2 } }, careerXp) == null &&
+            YuyukoHistory.InferSingleBxp(oneGame, careerXp with { ShipId = "456" }) == null &&
+            YuyukoHistory.InferSingleBxp(oneGame, careerXp with { MaxBaseXp = null }) == null,
+            "Only a unique single-game bonus inversion can be marked as inferred");
         ReplayStatsClient.AccountTotals Career(ReplayStatsClient.AccountMode mode) =>
             new("123", false, [], [new("3539940816", mode)], null, null, null);
         Check(YuyukoHistory.Select(periods, onlineDay.AddDays(-1), publicStart, Career(totalsForShip))?.Ships.Single().Stats.Xp == 4270 &&
@@ -243,6 +258,21 @@ internal static class Program
             OnlineRecent.ParseMonth(monthPage, "123", monthStart.AddMonths(-1)).Length == 0 &&
             OnlineRecent.FillMonthFrags(partialShips, [cards.Single() with { AvgDamage = 40127 }])!.Ships.Single().Stats.Frags == null,
             "Monthly frags require matching account, month and ship counters");
+        var matchStats = totalsForShip with { Damage = 80246 };
+        var paired = scoreSnapshot with { From = publicStart.AddDays(-3), Totals = Career(matchStats) with {
+            Ships = [new("123", matchStats)], Modes = [matchStats, matchStats with { Mode = "pvp" }] } };
+        Check(OnlineRecent.FillSnapshot(partialShips, paired, "123", snapshotEnd)?.Ships.Single().Stats is
+            { Battles: 2, Planes: 21, Frags: 5, Xp: 4270 } &&
+            OnlineRecent.FillSnapshot(partialShips, paired, "456", snapshotEnd)?.Ships.Single().Stats.Xp == null &&
+            OnlineRecent.FillSnapshot(partialShips, paired, "123", snapshotEnd,
+                new YuyukoHistory.Period(publicStart, paired.Totals.Ships))?.Ships.Single().Stats.Xp == null,
+            "Matching snapshot fills online aircraft, BXP and frags without doubling shared rows");
+        var overlapMode = scoped with { Daily = [.. chartData, chartData[0] with { From = onlineDay, To = onlineDay }] };
+        var overlap = OnlineRecent.Select([overlapMode], onlineDay, 7)!;
+        var overlappingSnapshot = paired with { From = publicStart };
+        Check(OnlineRecent.BeforeSnapshot([overlapMode], overlap, onlineDay, 7, overlappingSnapshot)?.Modes.Single().Battles == 2 &&
+            OnlineRecent.BeforeSnapshot([overlapMode], overlap with { Modes = [matchStats with { Battles = 5 }] },
+                onlineDay, 7, overlappingSnapshot) == null, "Do not drop earlier battles to attach a newer snapshot");
         var shortWeek = new OnlineRecent.Mode("pvp_solo", chartData, chartData, shipTable, shipTable,
             [new("123", chartData, chartData)]);
         Check(OnlineRecent.Select([shortWeek], onlineDay, 27)?.Ships.Single().Stats.Battles == 2,
@@ -418,6 +448,19 @@ internal static class Program
         var after = before with { Battles = 6, Wins = 3, Damage = 240, Xp = 90 };
         var savedPlayer = new ReplayStatsClient.AccountTotals("123", false, [before], [new("321", before)], null, null, null);
         var currentPlayer = savedPlayer with { Modes = [after], Ships = [new("321", after)] };
+        var lookupTime = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue));
+        var cloudBaseline = new SharedHistory.Snapshot("asia", "123", lookupTime.AddHours(-8).ToUnixTimeSeconds(),
+            [[0, 0, 4, 2, 100, 4, 40, 11], [321, 0, 4, 2, 100, 5, 40, 11]]);
+        var withPlanes = currentPlayer with { Modes = [after with { Planes = 20 }], Ships = [new("321", after with { Planes = 20 })] };
+        var cloudDelta = SharedHistory.Parse(cloudBaseline, Server.ASIA, withPlanes, lookupTime, 1)?.Report?.Totals;
+        Check(cloudDelta?.Modes.Single() is { Battles: 2, Wins: 1, Damage: 140, Xp: 50, Planes: 9, Frags: 0 } &&
+            cloudDelta.Ships.Single().Stats is { Xp: 50, Planes: 9, Frags: null }, "Shared snapshot computes public counters separately");
+        Check(SharedHistory.Parse(cloudBaseline, Server.EU, withPlanes, lookupTime, 1) == null &&
+            SharedHistory.Parse(cloudBaseline, Server.ASIA, withPlanes with { Hidden = true }, lookupTime, 1) == null &&
+            SharedHistory.Parse(cloudBaseline, Server.ASIA, withPlanes with { Id = "124" }, lookupTime, 1) == null &&
+            SharedHistory.Parse(cloudBaseline, Server.ASIA, withPlanes, lookupTime.AddDays(2), 1) == null &&
+            SharedHistory.Parse(cloudBaseline with { rows = [..cloudBaseline.rows, cloudBaseline.rows[1]] }, Server.ASIA, withPlanes, lookupTime, 1) == null,
+            "Reject unrelated, private, stale and duplicate shared counters");
         PlayerReports.Capture(Server.ASIA, savedPlayer, start, playersDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer, start, playersDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer, start.AddDays(1), playersDb);

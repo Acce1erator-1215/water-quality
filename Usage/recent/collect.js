@@ -1,0 +1,68 @@
+export const realms = {asia: ["asia",21], eu: ["eu",5], na: ["com",10]};
+export const day = 86400;
+const modes = ["pvp","pvp_solo","pvp_div2","pvp_div3"];
+const keys = ["battles_count","wins","damage_dealt","frags","original_exp","planes_killed"];
+const idPattern = /^[1-9][0-9]{0,9}$/;
+
+export function parseRequest(request) {
+  const url = new URL(request.url);
+  const parts = /^\/v1\/(asia|eu|na)\/([1-9][0-9]{0,9})$/.exec(url.pathname);
+  const days = url.searchParams.get("days");
+  if (request.method !== "POST" || !parts || Number(parts[2]) > 4294967295 ||
+      !/^(?:[0-9]|[12][0-9]|30)$/.test(days)) return null;
+  return {region: parts[1], id: parts[2], days: Number(days) || 30};
+}
+
+export function boundary(region, now) {
+  const offset = realms[region][1] * 3600;
+  return Math.floor((now - offset) / day) * day + offset;
+}
+
+async function load(root, suffix, id) {
+  const response = await fetch(root + suffix, {redirect: "manual", signal: AbortSignal.timeout(9000)});
+  if (!response.ok) throw Error("HTTP " + response.status);
+  const body = await response.json();
+  if (body.status === "not_found" || body.data?.hidden_profile === true) return null;
+  const player = body.data?.[id];
+  if (body.status !== "ok" || !player) throw Error("account");
+  if (player.hidden_profile === true) return null;
+  if (!player.statistics) throw Error("statistics");
+  return player.statistics;
+}
+
+export async function collect(region, id, needSnapshot) {
+  const root = "https://vortex.worldofwarships." + realms[region][0] + "/api/accounts/" + id + "/";
+  const current = await load(root, "", id);
+  if (!current) return null;
+  if (!current.pvp) throw Error("missing pvp");
+  if (!needSnapshot) return [];
+  const result = await Promise.all(modes.map(async (mode, index) => {
+    const expected = current[mode];
+    if (!expected || (Object.keys(expected).length && !Number.isSafeInteger(expected.battles_count)))
+      throw Error("missing mode");
+    if (!expected.battles_count) return [];
+    const ships = await load(root, "ships/" + mode + "/", id);
+    if (ships === null) return null;
+    const rows = [];
+    const totals = keys.map(() => 0);
+    for (const [ship, entry] of Object.entries(ships)) {
+      const stats = entry[mode];
+      if (!stats?.battles_count) continue;
+      if (!idPattern.test(ship) || Number(ship) > 4294967295) throw Error("ship");
+      const values = keys.map((key, k) => {
+        const value = stats[key];
+        if (!Number.isSafeInteger(value) || value < 0) throw Error("counter " + key);
+        totals[k] += value;
+        return value;
+      });
+      rows.push([Number(ship),index,...values]);
+    }
+    // A fight may finish during collection. Never save a split baseline.
+    if (keys.some((key,k) => key !== "frags" && totals[k] !== expected[key])) throw Error("inconsistent " + mode);
+    // Some legacy accounts have a different net frag count in their account totals.
+    if (!Number.isSafeInteger(expected.frags)) throw Error("counter frags");
+    rows.unshift([0,index,...keys.map(key => expected[key])]);
+    return rows;
+  }));
+  return result.includes(null) ? null : result.flat();
+}
