@@ -10,7 +10,7 @@ export function parseRequest(request) {
   const days = url.searchParams.get("days");
   if (request.method !== "POST" || !parts || Number(parts[2]) > 4294967295 ||
       !/^(?:[0-9]|[12][0-9]|30)$/.test(days)) return null;
-  return {region: parts[1], id: parts[2], days: Number(days) || 30};
+  return {region: parts[1], id: parts[2], days: Number(days) || 30, watch:url.searchParams.get("watch")==="1"};
 }
 
 export function boundary(region, now) {
@@ -30,12 +30,19 @@ async function load(root, suffix, id) {
   return player.statistics;
 }
 
-export async function collect(region, id, needSnapshot) {
+export async function collect(region, id, needSnapshot, previous) {
   const root = "https://vortex.worldofwarships." + realms[region][0] + "/api/accounts/" + id + "/";
   const current = await load(root, "", id);
   if (!current) return null;
   if (!current.pvp) throw Error("missing pvp");
   if (!needSnapshot) return [];
+  if (previous && modes.every((mode,i) => {
+    const header = previous.find(row => row[0] === 0 && row[1] === i);
+    const stats = current[mode];
+    if (!stats) return false;
+    return header ? keys.every((k,j)=>stats[k] === header[j+2]) :
+      stats.battles_count === 0 || Object.keys(stats).length === 0;
+  })) return previous;
   const result = await Promise.all(modes.map(async (mode, index) => {
     const expected = current[mode];
     if (!expected || (Object.keys(expected).length && !Number.isSafeInteger(expected.battles_count)))

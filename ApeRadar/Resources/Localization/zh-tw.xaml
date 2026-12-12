@@ -709,4 +709,6 @@
     <system:String x:Key="NavLayout">切換上下／左右</system:String>
     <system:String x:Key="NavShot">儲存截圖</system:String>
     <system:String x:Key="NavRefresh">重讀最新對局</system:String>
+    <system:String x:Key="AutoRecordEncounters">自動記錄對局玩家的公開戰績</system:String>
+    <system:String x:Key="AutoRecordEncountersHint">將雙方玩家的伺服器與帳號 ID 送至雲端，每日更新。最後一次查詢或遭遇後保留 31 天。</system:String>
 </ResourceDictionary>

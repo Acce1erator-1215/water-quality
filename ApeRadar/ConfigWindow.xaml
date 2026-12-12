@@ -7,7 +7,7 @@
         xmlns:cvt="clr-namespace:ApeRadar.Utils.Converters"
         xmlns:model="clr-namespace:ApeRadar.Models"
         mc:Ignorable="d"
-        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource InterfaceFont}" TextOptions.TextFormattingMode="Display" Title="{DynamicResource WindowTitleConfig}" Width="940" Height="652" MinWidth="800" UseLayoutRounding="True" MinHeight="430" WindowStartupLocation="CenterOwner" FontSize="14">
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource InterfaceFont}" TextOptions.TextFormattingMode="Display" Title="{DynamicResource WindowTitleConfig}" Width="940" Height="706" MinWidth="800" UseLayoutRounding="True" MinHeight="430" WindowStartupLocation="CenterOwner" FontSize="14">
     <Window.Resources>
         <cvt:ComboBoxSecondaryServerVisibilityConverter x:Key="CvtSecondaryServer"/>
         <Style x:Key="Section" TargetType="Border">
@@ -38,7 +38,7 @@
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Surface}"/></Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Row" Property="Background" Value="{DynamicResource Focus}"/>
-                                <Setter TargetName="Mark" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Mark" Property="Background" Value="{DynamicResource AnalysisAllyInk}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
@@ -61,7 +61,7 @@
                         </DockPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Switch" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Switch" Property="Background" Value="{DynamicResource AnalysisAllyInk}"/>
                                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource Canvas}"/>
                                 <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
                             </Trigger>
@@ -162,6 +162,11 @@
                                 <StackPanel Margin="0,0,0,14">
                                     <CheckBox x:Name="AutoStartWithGame" Content="{DynamicResource AutoStartWithGame}"/>
                                     <TextBlock Text="{DynamicResource AutoStartWithGameHint}" Foreground="{DynamicResource Muted}"
+                                               Margin="43,0,0,0" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,14">
+                                    <CheckBox x:Name="AutoRecordEncounters" Content="{DynamicResource AutoRecordEncounters}"/>
+                                    <TextBlock Text="{DynamicResource AutoRecordEncountersHint}" Foreground="{DynamicResource Muted}"
                                                Margin="43,0,0,0" FontSize="12" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <DockPanel Margin="0,0,0,12">

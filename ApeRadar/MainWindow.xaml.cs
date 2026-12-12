@@ -307,11 +307,13 @@ namespace ApeRadar
                 Interval = TimeSpan.FromSeconds(1)
             };
             timer.Tick += new EventHandler(Timer_Tick);
-            Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); liveRequest?.Cancel(); careerRatingRequest?.Cancel(); };
+            Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); rosterHistory.Cancel(); liveRequest?.Cancel(); careerRatingRequest?.Cancel(); };
             timer.Start();
             LogUtils.WriteInfo("Timer Start");
         }
 
+        private readonly RosterHistory rosterHistory = new();
+        private DateTimeOffset recordNewReplaysFrom = DateTimeOffset.Now;
         private readonly ArenaWatcher arenaWatcher = new();
         private bool checkingArena;
         private CancellationTokenSource? liveRequest;
@@ -340,18 +342,24 @@ namespace ApeRadar
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
             finally { checkingArena = false; }
 
-            if (path != null && activeArchive == null)
-                await ReadPlayersListAndGetDataFromServer(path);
+            if (path == null) return;
+            if (activeArchive == null)
+                await ReadPlayersListAndGetDataFromServer(path, live: true);
+            else if (Properties.Settings.Default.RecordEncounters)
+                await ReadPlayersListAndGetDataFromServer(path, live: true, watchOnly: true);
         }
 
-        private async Task ReadPlayersListAndGetDataFromServer(string filename)
+        private async Task ReadPlayersListAndGetDataFromServer(string filename, bool live = false, bool watchOnly = false)
         {
-            liveRequest?.Cancel();
             using var request = new CancellationTokenSource();
-            liveRequest = request;
+            if (!watchOnly)
+            {
+                liveRequest?.Cancel();
+                liveRequest = request;
+                BtnRefresh.IsEnabled = false;
+                BtnOpen.IsEnabled = false;
+            }
             var token = request.Token;
-            BtnRefresh.IsEnabled = false;
-            BtnOpen.IsEnabled = false;
             try
             {
                 var settings = Properties.Settings.Default;
@@ -366,6 +374,15 @@ namespace ApeRadar
                 if (!DateTimeOffset.TryParseExact((string?)arena["dateTime"], "dd.MM.yyyy HH:mm:ss",
                     CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var start))
                     throw new FileFormatException("FileFormatIncorrect");
+
+                if (watchOnly)
+                {
+                    if (!settings.RecordEncounters || !RosterHistory.IsRecent(start, DateTimeOffset.Now)) return;
+                    var lookup = await replayLookupClient.QueryRoster(roster, server, secondary,
+                        includeShipStats: false, token, background: true);
+                    if (settings.RecordEncounters && IsLoaded) _ = rosterHistory.Record(lookup.Players, start);
+                    return;
+                }
 
                 token.ThrowIfCancellationRequested();
                 NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("NotificationMessageRetrivingData") as string);
@@ -394,6 +411,7 @@ namespace ApeRadar
                 }
 
                 token.ThrowIfCancellationRequested();
+                if (live && settings.RecordEncounters) _ = rosterHistory.Record(players, start);
                 var battle = new Battlefield(matchGroup, start, players);
                 if (!complete)
                 {
@@ -426,6 +444,7 @@ namespace ApeRadar
             {
                 if (token.IsCancellationRequested) return;
                 LogUtils.WriteError("Match lookup", ex);
+                if (watchOnly) return;
                 string key = ex.Message switch
                 {
                     "FileFormatIncorrect" => "NotificationMessageFileError",
@@ -506,8 +525,11 @@ namespace ApeRadar
             var settings = Properties.Settings.Default;
             bool wasShowingDevastatingStrikes = settings.ShowDevastatingStrikes;
             string previousLanguage = settings.Language;
+            bool wasRecording = settings.RecordEncounters;
             bool wasUpdatingAutomatically = settings.AutomaticUpdates;
             if (configWindow.ShowDialog() != true) return;
+            if (!settings.RecordEncounters) rosterHistory.Cancel();
+            else if (!wasRecording) recordNewReplaysFrom = DateTimeOffset.Now;
             if (!wasUpdatingAutomatically && settings.AutomaticUpdates) _ = CheckForUpdate();
             if (previousLanguage != settings.Language)
                 SwitchLanguage(LanguageExt.GetLanguageByName(settings.Language));
@@ -539,7 +561,7 @@ namespace ApeRadar
             }
             if (latestFileName != null)
             {
-                await ReadPlayersListAndGetDataFromServer(latestFileName);
+                await ReadPlayersListAndGetDataFromServer(latestFileName, live: true);
             }
             else if (lastOpenedBattle != null && File.Exists(lastOpenedBattle))
                 await ReadPlayersListAndGetDataFromServer(lastOpenedBattle);

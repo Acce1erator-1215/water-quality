@@ -30,7 +30,7 @@ test("Shared counters, nightly capture, retries, privacy and expiry", async t =>
   t.after(()=>db.close());
   const storage = {
     sql:{exec(query,...params) {
-      const rows = db.prepare(query).all(...params);
+      const rows = db.prepare(query).all(...params.map(v=>v instanceof ArrayBuffer ? new Uint8Array(v) : v));
       return {toArray:()=>rows,one:()=>rows[0]};
     }},
     put(key,value) {this[key]=value;}, get(key) {return this[key];}, delete(key) {delete this[key];},
@@ -55,6 +55,13 @@ test("Shared counters, nightly capture, retries, privacy and expiry", async t =>
   assert.deepEqual(first.rows[0],[0,0,2,1,1000,1,2400,6]);
   assert.equal((await read()).captured,first.captured);
   assert.equal(calls,4);
+  const watched = await instance.fetch(request("asia/123?days=30&watch=1"));
+  assert.equal(watched.status,204);
+  assert.equal(await watched.text(),"");
+  assert.equal(calls,4);
+  // Migrate a real v1 table on the next successful alarm.
+  db.exec("DELETE FROM history");
+  db.prepare("INSERT INTO history VALUES(?,?)").run(first.captured,JSON.stringify(first.rows));
   battles++; now = first.next; skew = 1;
   await instance.alarm();
   assert.equal(storage.next,(now+3600)*1000);
@@ -73,4 +80,33 @@ test("Shared counters, nightly capture, retries, privacy and expiry", async t =>
   await instance.alarm();
   assert.equal(storage.profile,undefined);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM history").get().n,0);
+  const enrollment = await instance.fetch(request("asia/123?days=30&watch=1"));
+  assert.equal(enrollment.status,204);
+  const before = calls;
+  now = storage.next/1000;
+  await instance.alarm();
+  assert.equal(calls,before+1);
+  assert.equal((await read()).rows[0][6],3600);
+});
+
+
+test("Rolling history restores additions, removals and unchanged days without duplicating counters",async () => {
+  const {append,select,pack} = await import("./archive.js");
+  let archive;
+  const days = [];
+  for (let n=1;n<=40;n++) {
+    const rows = [[0,0,100+n],[55,0,1],...(n%2 ? [[56,1,20+n]] : [[57,2,2]])];
+    days[n] = rows;
+    archive = append(archive,n*day,rows);
+  }
+  assert.equal(archive.previous.length,31);
+  for (let n=9;n<=40;n++) {
+    const old = select(archive,n*day);
+    assert.equal(old.captured,n*day);
+    assert.deepEqual(old.rows,days[n]);
+  }
+  assert.equal(select(archive,41*day).captured,null);
+  archive = append(archive,41*day,archive.rows);
+  assert.deepEqual(archive.previous[0][1],[]);
+  assert.ok((await pack(archive)).byteLength < JSON.stringify(archive).length);
 });

@@ -449,6 +449,24 @@ internal static class Program
         var savedPlayer = new ReplayStatsClient.AccountTotals("123", false, [before], [new("321", before)], null, null, null);
         var currentPlayer = savedPlayer with { Modes = [after], Ships = [new("321", after)] };
         var lookupTime = new DateTimeOffset(start.ToDateTime(TimeOnly.MinValue));
+        var encounters = new List<(Server, string)>();
+        var tracker = new RosterHistory((realm, id, _) =>
+        {
+            encounters.Add((realm,id));
+            return Task.FromResult(id != "99" || encounters.Count(row => row.Item2 == id) > 1);
+        }, TimeSpan.Zero);
+        var encounterRoster = Enumerable.Range(1,24).Select(i => new Player($"player{i}", i <= 12 ? Server.ASIA : Server.EU,
+            i == 1 ? "0" : i <= 12 ? "1" : "2", "123") { ID = i.ToString() }).ToList();
+        encounterRoster.AddRange([encounterRoster[0],new Player("hidden", Server.ASIA,"1","123") { ID="777",IsHidden=true },
+            new Player(":bot:",Server.EU,"2","123") { ID="778" },new Player("missing",Server.ASIA,"1","123")]);
+        tracker.Record(encounterRoster,DateTimeOffset.Now.AddDays(-2)).GetAwaiter().GetResult();
+        Check(encounters.Count == 0, "Old archives are not enrolled");
+        tracker.Record(encounterRoster,DateTimeOffset.Now).GetAwaiter().GetResult();
+        tracker.Record(encounterRoster,DateTimeOffset.Now).GetAwaiter().GetResult();
+        Check(encounters.Count == 24 && encounters.Distinct().Count() == 24 &&
+            encounters.Contains((Server.ASIA,"1")) && encounters.Contains((Server.EU,"24")), "Distinct players on both sides, bots and hidden profiles excluded");
+        tracker.Record([new Player("retry",Server.NA,"2","123") { ID="99" }],DateTimeOffset.Now).GetAwaiter().GetResult();
+        Check(encounters.Count == 26, "A failed request gets one retry");
         var cloudBaseline = new SharedHistory.Snapshot("asia", "123", lookupTime.AddHours(-8).ToUnixTimeSeconds(),
             [[0, 0, 4, 2, 100, 4, 40, 11], [321, 0, 4, 2, 100, 5, 40, 11]]);
         var withPlanes = currentPlayer with { Modes = [after with { Planes = 20 }], Ships = [new("321", after with { Planes = 20 })] };

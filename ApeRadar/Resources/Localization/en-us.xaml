@@ -763,4 +763,6 @@
     <system:String x:Key="NavLayout">Toggle layout</system:String>
     <system:String x:Key="NavShot">Save screenshot</system:String>
     <system:String x:Key="NavRefresh">Reload latest</system:String>
+    <system:String x:Key="AutoRecordEncounters">Automatically track public stats for both teams</system:String>
+    <system:String x:Key="AutoRecordEncountersHint">Sends player regions and account IDs to shared history. Updated daily and kept for 31 days after the last lookup or encounter.</system:String>
 </ResourceDictionary>

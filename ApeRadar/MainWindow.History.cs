@@ -612,6 +612,9 @@ namespace ApeRadar
                     player.DevastatingStrikeCount = await replayLookupClient.QueryDevastatingStrikes(player, player.Server)));
 
             var start = new DateTimeOffset(HistoryResults.Timestamp(entry.Stamp) ?? throw new InvalidDataException("Invalid replay date."));
+            // Retry unresolved participants only for games played after opting in this session.
+            if (settings.RecordEncounters && IsLoaded && !entry.Imported && start >= recordNewReplaysFrom)
+                _ = rosterHistory.Record(players, start);
             var language = LanguageExt.GetLanguageByName(settings.ShipNameLanguage);
             foreach (var player in players)
             {

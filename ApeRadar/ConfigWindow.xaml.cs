@@ -38,6 +38,7 @@ namespace ApeRadar
             ComboBoxShipNameLanguage.SelectedValue = settings.ShipNameLanguage;
             ComboBoxAPIType.SelectedValue = settings.APITypeSelection;
             ComboBoxColorStyle.SelectedIndex = settings.ColorStyle;
+            AutoRecordEncounters.IsChecked = settings.RecordEncounters;
             ChkBoxShowDevastatingStrikes.IsChecked = settings.ShowDevastatingStrikes;
             SliderPlayerColumnFontSize.Value = settings.PlayerColumnFontSize;
             SliderStatisticsColumnFontSize.Value = settings.StatisticsColumnFontSize;
@@ -106,6 +107,7 @@ namespace ApeRadar
             settings.ShipNameLanguage = ComboBoxShipNameLanguage.SelectedValue as string ?? settings.ShipNameLanguage;
             settings.APITypeSelection = ComboBoxAPIType.SelectedValue as string ?? settings.APITypeSelection;
             settings.ColorStyle = ComboBoxColorStyle.SelectedIndex;
+            settings.RecordEncounters = AutoRecordEncounters.IsChecked == true;
             settings.ShowDevastatingStrikes = ChkBoxShowDevastatingStrikes.IsChecked == true;
             settings.PlayerColumnFontSize = SliderPlayerColumnFontSize.Value;
             settings.StatisticsColumnFontSize = SliderStatisticsColumnFontSize.Value;
@@ -177,6 +179,14 @@ namespace ApeRadar
         public ConfigWindow()
         {
             InitializeComponent();
+            MaxHeight = Math.Max(MinHeight, SystemParameters.WorkArea.Height - 16);
+            // No wallpaper behind the dialog. Preserve main window tints without either alpha layer.
+            foreach (string key in new[] { "Canvas", "Panel", "Surface", "Rail" })
+                if (TryFindResource(key) is SolidColorBrush brush)
+                {
+                    var rgb = brush.Color;
+                    Resources[key] = new SolidColorBrush(Color.FromRgb(rgb.R, rgb.G, rgb.B));
+                }
             SourceInitialized += (_, _) => App.ThemeCaption(this);
             AppVersion.Text = "v" + ApplicationUpdate.Current;
             AutoDetectGamePath();

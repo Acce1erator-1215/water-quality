@@ -19,3 +19,8 @@ new_sqlite_classes = ["PlayerHistory"]
 name = "QUERIES"
 namespace_id = "2525"
 simple = { limit = 45, period = 60 }
+
+[[ratelimits]]
+name = "ENROLLMENTS"
+namespace_id = "2526"
+simple = { limit = 45, period = 60 }

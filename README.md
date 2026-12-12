@@ -24,6 +24,8 @@ dotnet run --project .\Regression\ApeRadar.Regression.csproj -c Release
 
 專案預設使用 Vortex 取得公開戰績。若選用 Wargaming Public API，可用環境變數 `WATER_QUALITY_WG_APP_ID` 設定自己的 application ID。沒有設定時會使用 Vortex。
 
+「設定 → 通用 → 自動記錄對局玩家的公開戰績」預設關閉。啟用後，程式會在背景逐一送出雙方玩家的伺服器和公開帳號 ID，讓共用戰績服務每日向 Vortex 取得公開累計值。這項功能不會傳送玩家姓名、隊伍、對局編號、聊天或重播檔。停用後停止自動建檔，手動使用「查水表」仍可查詢。紀錄自最後一次查詢或建檔起保留約 31 天，確認戰績已隱藏後清除。首次查詢可取得的期間取決於已有的紀錄。
+
 繁中介面使用 Noto Sans TC 或 Windows 提供的繁中字型。公版的艦名以原始艦名資料及 Windows 繁體轉換顯示。
 
 ## 授權

@@ -21,6 +21,17 @@ namespace ApeRadar.Utils
         internal sealed record Snapshot(string region, string id, long? captured, long[][] rows);
         internal sealed record Result(DateTimeOffset Baseline, PlayerReports.Recent? Report);
 
+        private const string Service = "https://water-quality-recent.water-quality-usage.workers.dev/v1";
+
+        internal static async Task<bool> Watch(Server server, string id, CancellationToken token)
+        {
+            if (!Properties.Settings.Default.RecordEncounters || !WoWsNumbers.IsSupported(server) ||
+                string.IsNullOrEmpty(id) || WoWsNumbers.AccountId(id) != id) return false;
+            using var response = await Client.PostAsync($"{Service}/{server.ToString().ToLowerInvariant()}/{id}?days=30&watch=1",
+                null, token).ConfigureAwait(false);
+            return response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NotFound;
+        }
+
         internal static async Task<Result?> Load(Server server, AccountTotals account, DateTimeOffset observed,
             int days, CancellationToken token)
         {
@@ -30,7 +41,7 @@ namespace ApeRadar.Utils
             {
                 var region = server.ToString().ToLowerInvariant();
                 using var response = await Client.PostAsync(
-                    $"https://water-quality-recent.water-quality-usage.workers.dev/v1/{region}/{account.Id}?days={days}",
+                    $"{Service}/{region}/{account.Id}?days={days}",
                     null, token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode) return null;
                 var payload = await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
