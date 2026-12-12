@@ -34,7 +34,9 @@ export async function fetchJson(url, timeout, prefix="") {
 
 async function load(root, suffix, id) {
   const body = await fetchJson(root+suffix,9000);
-  if (body.status === "not_found" || body.data?.hidden_profile === true) return null;
+  // Temporary missing accounts must not wipe a verified archive.
+  if (body.status === "not_found") throw Error("account");
+  if (body.data?.hidden_profile === true) return null;
   const player = body.data?.[id];
   if (body.status !== "ok" || !player) throw Error("account");
   if (player.hidden_profile === true) return null;

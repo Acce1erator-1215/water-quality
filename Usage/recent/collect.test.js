@@ -10,7 +10,7 @@ const hooks = registerHooks({resolve(specifier,context,next) {
     ? {shortCircuit:true,url:"data:text/javascript,export class DurableObject {}"}
     : next(specifier,context);
 }});
-const {PlayerHistory} = await import("./worker.js");
+const {PlayerHistory,Groups,default:worker} = await import("./worker.js");
 const {Population,target} = await import("./population.js");
 hooks.deregister();
 
@@ -139,70 +139,214 @@ test("Clan seeding only accepts recent public accounts with real PvP battles", a
   ],now),[18,17]);
 });
 
-test("Asia coordinator counts successful unique baselines, stops at target and replaces removals",async t=>{
+// SQLite with real transactions and gzip, mocked only at the network/RPC boundary.
+function memory(t){
   const db=new DatabaseSync(":memory:");
   t.after(()=>db.close());
-  const sql={exec(query,...args) {
-    const values=db.prepare(query).all(...args);
+  return {db,sql:{exec(query,...args){
+    const values=db.prepare(query).all(...args.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v));
     return {one:()=>values[0],toArray:()=>values};
-  }};
-  let now=400*day, throttle=false;
-  t.mock.method(Date,"now",()=>now*1000);
+  }},transactionSync(fn){
+    db.exec("BEGIN");
+    try{const result=fn();db.exec("COMMIT");return result;}
+    catch(e){db.exec("ROLLBACK");throw e;}
+  },getAlarm(){return this.alarm??null;},setAlarm(v){this.alarm=v;},deleteAlarm(){this.alarm=null;},
+  get(k){return this[k];},put(k,v){this[k]=v;},delete(k){delete this[k];}};
+}
+function rowsFor(id,n){
+  const stat=[n,Math.floor(n/2),id*20+n*23000,n-1,n*1251,n*4];
+  return [0,1].flatMap(mode=>[[0,mode,...stat],[id+500,mode,...stat]]);
+}
+function mockNetwork(t,control){
   t.mock.method(globalThis,"fetch",async url=>{
     if(url.includes("vortex.")){
-      const id=url.split("/accounts/")[1].split("/")[0];
-      const pvp={battles_count:1,wins:1,damage_dealt:500,frags:0,original_exp:200,planes_killed:2};
-      const statistics=url.includes("/ships/") ? {555:{pvp}} : {pvp,pvp_solo:{},pvp_div2:{},pvp_div3:{}};
+      if(control.missing) return Response.json({status:"not_found"});
+      const id=Number(url.split("/accounts/")[1].split("/")[0]);
+      if(control.rate) return new Response(null,{status:429});
+      if(control.hide===id) return Response.json({status:"ok",data:{[id]:{hidden_profile:true}}});
+      const [, ,battles_count,wins,damage_dealt,frags,original_exp,planes_killed]=rowsFor(id,control.n)[0];
+      const pvp={battles_count,wins,damage_dealt,frags,original_exp,planes_killed};
+      const mode=url.split("/ships/")[1]?.split("/")[0];
+      const statistics=mode ? {[id+500]:{[mode]:pvp}} : {pvp,pvp_solo:pvp,pvp_div2:{},pvp_div3:{}};
       return Response.json({status:"ok",data:{[id]:{statistics}}});
     }
     return Response.json(url.includes("search") ?
-    {clans:[{id:11,is_hidden_by_account:false,table_fields:{average_battles_daily:4}}]} :
-    {status:"ok",items:Array.from({length:40},(_,i)=>({id:101+i,is_hidden_statistics:false,battles_count:10,last_battle_time:now-10}))});});
-  const stub={async commitDaily(id){return throttle?"throttle":id==="102"?"skip":"ok";}};
-  const env={HISTORY:{getByName(key){assert.match(key,/^v1\/asia\//);return stub;}}};
-  let alarm=null;
-  const storage={sql,getAlarm:()=>alarm,setAlarm:at=>{alarm=at;}};
-  const cohort=new Population({storage},env);
-  await cohort.ensureScheduled();
-  assert.equal(alarm,now*1000+1000);
-  await Promise.all([cohort.alarm(),cohort.tick()]);
-  assert.equal(alarm,now*1000+15000);
-  assert.equal(cohort.status().enrolled,5);
-  now+=60;
-  const restarted=new Population({storage},env);
-  await restarted.tick();
-  assert.equal(restarted.status().enrolled,11);
-  await restarted.remove(101);await restarted.remove(101);
-  assert.equal(restarted.status().enrolled,10);
-  now+=60;throttle=true;await restarted.tick();
-  assert.ok(restarted.status().pausedUntil>now);
-  throttle=false;now+=60;await restarted.tick();
-  assert.equal(restarted.status().enrolled,10);
-  db.prepare("UPDATE progress SET size=?").run(target-1);
-  now+=360;await restarted.tick();
-  assert.equal(restarted.status().enrolled,40000);
-  const last=restarted.status().checked;
-  alarm=null;
-  now+=60;await restarted.alarm();
-  assert.ok(alarm>now*1000);
-  assert.equal(restarted.status().checked,last);
-  now=Math.floor(alarm/1000);
-  await restarted.alarm();
-  assert.equal(restarted.status().refreshed,6);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM blocks").get().n,1);
-  now+=day;
-  await restarted.alarm();
-  assert.equal(restarted.status().refreshed,6);
-  assert.deepEqual(restarted.status().limits,{writes:90000,requests:90000,gbSeconds:11700});
-  for (const [key,value] of Object.entries(restarted.status().limits)) {
-    db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.pausedUntil',null,'$.budget.writes',0,'$.budget.requests',0,'$.budget.gbSeconds',0,?,?)").run("$.budget."+key,value-1);
-    now+=60;
-    await restarted.alarm();
-    assert.equal(restarted.status().refreshed,6);
-    assert.ok(restarted.status().pausedUntil>now);
+      {clans:[{id:11,is_hidden_by_account:false,table_fields:{average_battles_daily:4}}]} :
+      {status:"ok",items:Array.from({length:40},(_,i)=>({id:101+i,is_hidden_statistics:false,battles_count:10,last_battle_time:Date.now()/1000-10}))});
+  });
+}
+
+test("Same-group writers merge different players, reject stale writers and fail closed on corruption",async t=>{
+  const storage=memory(t), g=new Groups({storage},{});
+  const patch=(id,n)=>({id,ts:n*day,base:n===1?null:(n-1)*day,rows:rowsFor(id,n)});
+  await g.apply(1,[patch(1,1),patch(2,1)]);
+  // Both readers must see rev 1 before either writer commits.
+  const read=g.read.bind(g);
+  let release,arrived=0;
+  const barrier=new Promise(r=>{release=r;});
+  g.read=async slot=>{const a=await read(slot);if(++arrived===2)release();await barrier;return a;};
+  await Promise.all([g.apply(1,[patch(1,2)]),g.apply(1,[patch(2,2)])]);
+  const saved=await read(1);
+  assert.equal(saved.rev,3);
+  for(const id of [1,2])assert.deepEqual(saved.players[id].rows,rowsFor(id,2));
+  assert.equal((await g.apply(1,[patch(1,2)]))[1],"retry");
+  assert.equal((await g.apply(1,[{...patch(1,3),rows:rowsFor(1,1)}]))[1],"retry");
+  await assert.rejects(g.apply(1,[{...patch(1,3),same:true,headers:[]}]));
+  await assert.rejects(g.apply(1,[patch(3,1),patch(3,1)]));
+  await assert.rejects(g.apply(1,[{...patch(4,1),seed:saved.players[1]}]));
+  assert.deepEqual(await read(1),saved);
+  storage.db.exec("UPDATE bundles SET data=x'01'");
+  await assert.rejects(g.apply(1,[patch(2,3)]));
+  assert.equal(storage.db.prepare("SELECT rev FROM bundles").get().rev,3);
+});
+
+test("Eight players, 40 days, all 1–30 day lookbacks exactly match independent source rows",async t=>{
+  const {select}=await import("./archive.js");
+  const g=new Groups({storage:memory(t)},{});
+  const ids=Array.from({length:8},(_,i)=>i+1);
+  for(let d=1;d<=40;d++){
+    const patches=ids.map(id=>({id,ts:d*day,base:d===1?null:(d-1)*day,rows:rowsFor(id,d)}));
+    await g.apply(1,patches);
   }
+  const {players}=await g.read(1);
+  for(const id of ids){
+    for(let back=1;back<=30;back++){
+      const d=40-back;
+      assert.deepEqual(select(players[id],d*day),{captured:d*day,rows:rowsFor(id,d)});
+    }
+  }
+});
+
+test("Legacy migration, verified routing, recovery after a lost acknowledgement, limit and daily retries",async t=>{
+  const store=memory(t), old=memory(t), grouped=memory(t);
+  let now=day*400;
+  t.mock.method(Date,"now",()=>now*1000);
+  const net={n:3};
+  mockNetwork(t,net);
+  const legacy=new PlayerHistory({storage:old},{});
+  now-=day;
+  await legacy.commitDaily("1",rowsFor(1,2),now,true);
+  now+=day;
+  const original=await legacy.exportLegacy("1");
+  const g=new Groups({storage:grouped},{HISTORY:{getByName:()=>legacy}});
+  const env={QUERIES:{limit:()=>({success:true})},GROUPS:{getByName:()=>g},
+    HISTORY:{getByName:key=>key==="v1/asia/1"?legacy:{exportLegacy:async()=>null}}};
+  store.db.exec("CREATE TABLE members(id INTEGER PRIMARY KEY);INSERT INTO members VALUES (1)");
+  let runner=new Population({storage:store},env);
+  env.POPULATION={getByName:()=>runner};
+  store.db.exec("UPDATE progress SET size=1");
+  await runner.ensureScheduled();
+  assert.equal(store.alarm,now*1000+1000);
+  const apply=g.apply.bind(g);
+  g.apply=async(...args)=>{await apply(...args);throw Error("lost acknowledgement");};
+  await runner.alarm();
+  assert.equal(runner.route(1),-1);
+  const pending=await worker.fetch(request("asia/1?days=7"),env);
+  assert.deepEqual((await pending.json()).rows,original.rows);
+  now+=360;
+  g.apply=apply;
+  runner=new Population({storage:store},env);
+  await runner.alarm();
+  assert.equal(runner.route(1),1);
+  assert.equal(runner.status().grouped,1);
+  assert.deepEqual(await legacy.exportLegacy("1"),original);
+  const lookup=async(days)=>worker.fetch(request("asia/1?days="+days),env);
+  assert.deepEqual((await (await lookup(7)).json()).rows,original.rows);
+  assert.deepEqual((await (await lookup(1)).json()).rows,rowsFor(1,3));
   now+=60;
-  await restarted.alarm();
-  assert.equal(restarted.status().refreshed,6);
-  assert.ok(restarted.status().pausedUntil>now);
+  await runner.alarm();
+  assert.equal(runner.status().enrolled,8);
+  now+=60;
+  await runner.alarm();
+  assert.equal(runner.status().enrolled,16);
+  assert.equal(runner.route(108),2);
+  net.rate=true;now+=60;await runner.alarm();
+  assert.ok(runner.status().pausedUntil>now);
+  assert.equal(runner.status().enrolled,16);
+  net.rate=false;
+  now+=day;net.n++;
+  await runner.alarm();
+  assert.equal(runner.status().refreshed,8);
+  assert.deepEqual((await g.read(1)).players[1].rows,rowsFor(1,4));
+  now+=60;await runner.alarm();
+  assert.equal(runner.status().refreshed,16);
+  store.db.exec("UPDATE progress SET size=100000");
+  now+=60;await runner.alarm();
+  assert.equal(runner.status().enrolled,target);
+  assert.equal(runner.status().pausedUntil,boundary("asia",now)+day);
+  now+=day;await runner.alarm();
+  assert.equal(runner.status().refreshed,8);
+  assert.deepEqual(runner.status().limits,{writes:90000,requests:90000,gbSeconds:11700});
+  for(const [key,value] of Object.entries(runner.status().limits)){
+    store.db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.pausedUntil',null,'$.budget.writes',0,'$.budget.requests',0,'$.budget.gbSeconds',0,?,?)").run("$.budget."+key,value-1);
+    now+=60;await runner.alarm();
+    assert.equal(runner.status().refreshed,8);
+    assert.ok(runner.status().pausedUntil>now);
+  }
+  net.missing=true;
+  assert.equal((await lookup(7)).status,503);
+  assert.ok((await g.read(1)).players[1]);
+  net.missing=false;
+  net.hide=1;
+  assert.equal((await lookup(7)).status,404);
+  assert.equal((await g.read(1)).players[1],undefined);
+  assert.equal(await legacy.exportLegacy("1"),null);
+  assert.ok((await g.read(1)).players[101]);
+});
+
+
+test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",{
+  skip:process.env.FULL_COHORT!=="1",timeout:600000
+},async t=>{
+  const store=memory(t), storage=memory(t), g=new Groups({storage},{});
+  let now=400*day+21*3600;
+  t.mock.method(Date,"now",()=>now*1000);
+  const net={n:2};
+  mockNetwork(t,net);
+  const runner=new Population({storage:store},{HISTORY:{getByName:()=>null},GROUPS:{getByName:()=>g}});
+  // Establish the directory as a full cohort. Exercise the real scheduler,
+  // SQLite writes, gzip, digests, daily rollover and all account lookups.
+  const add=store.db.prepare("INSERT INTO members VALUES(?,?)");
+  store.db.prepare("UPDATE progress SET size=?,cursor=?").run(target,JSON.stringify({grouped:true,nextSlot:12501,interval:5}));
+  for(let slot=1;slot<=12500;slot++){
+    const patches=Array.from({length:8},(_,i)=>{
+      const id=(slot-1)*8+i+1;
+      add.run(id,slot);
+      return {id,base:null,ts:now-day,rows:rowsFor(id,1)};
+    });
+    await g.apply(slot,patches);
+  }
+  const start=now;
+  const budgets=new Map();
+  for(let cycle=0;cycle<2;cycle++){
+    now=start+cycle*day;
+    net.n=cycle+2;
+    for(let i=1;i<=12500;i++){
+      await runner.alarm();
+      const status=runner.status();
+      if(status.pausedUntil){
+        assert.equal(status.pausedUntil%day,0);
+        assert.ok(status.pausedUntil-now<=45);
+        now=status.pausedUntil;
+        i--;continue;
+      }
+      assert.equal(status.refreshed,i*8);
+      assert.equal(status.failures,0);
+      const b=status.budget;
+      budgets.set(b.date,b);
+      now=Math.floor(store.alarm/1000);
+    }
+    assert.ok(now<start+(cycle+1)*day);
+  }
+  const {select}=await import("./archive.js");
+  for(let slot=1;slot<=12500;slot++){
+    const {players}=await g.read(slot);
+    for(let i=1;i<=8;i++){
+      const id=(slot-1)*8+i;
+      assert.deepEqual(players[id].rows,rowsFor(id,3));
+      assert.deepEqual(select(players[id],start).rows,rowsFor(id,2));
+      assert.deepEqual(select(players[id],start-day).rows,rowsFor(id,1));
+    }
+  }
+  console.log("Simulated UTC budgets (mock network, no real duration):",Array.from(budgets.values()));
 });

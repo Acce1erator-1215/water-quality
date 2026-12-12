@@ -2,8 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import { candidates } from "./candidates.js";
 import { boundary, collect, day, fetchJson } from "./collect.js";
 
-export const target = 40000;
-const batch = 6;
+import {shard,width as batch} from "./groups.js";
+export const target = 100000;
 // Keep ten percent outside the estimated background budget.
 const limits = {writes:90000, requests:90000, gbSeconds:11700};
 const utcDay = t=>Math.floor(t/day);
@@ -17,11 +17,15 @@ const get = path=>fetchJson(base+path,12000,"roster ");
 export class Population extends DurableObject {
   constructor(ctx,env) {
     super(ctx,env);
+    this.envRef=env;
     this.history = env.HISTORY;
     this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
-    this.sql.exec("CREATE TABLE IF NOT EXISTS blocks (slot INTEGER PRIMARY KEY, headers TEXT)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS members (id INTEGER PRIMARY KEY)");
+
+    this.sql.exec("CREATE TABLE IF NOT EXISTS members (id INTEGER PRIMARY KEY,slot INTEGER NOT NULL DEFAULT 0)");
+    if(!this.sql.exec("PRAGMA table_info(members)").toArray().some(c=>c.name==="slot"))
+      this.sql.exec("ALTER TABLE members ADD COLUMN slot INTEGER NOT NULL DEFAULT 0");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS by_slot ON members(slot)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS progress (id INTEGER PRIMARY KEY, size INTEGER, cursor TEXT)");
     this.sql.exec("INSERT OR IGNORE INTO progress VALUES(1,0,'{}')");
     if (ctx.blockConcurrencyWhile) ctx.blockConcurrencyWhile(() => this.ensureScheduled());
@@ -33,25 +37,33 @@ export class Population extends DurableObject {
   async alarm() {
     // On an exception the platform retries the alarm. Cron repairs missing alarms.
     await this.tick();
-    const state=this.status();
-    const delay=state.pausedUntil ? Math.max(15,state.pausedUntil-now()) : state.interval;
+    const state=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor);
+    const delay=state.pausedUntil ? Math.max(15,state.pausedUntil-now()) : (state.interval || 6);
     await this.storage.setAlarm(Date.now()+(state.pausedUntil ? delay*1000 : Math.max(1000,delay*1000-(Date.now()-state.updated*1000))));
+  }
+  route(id) {
+    const moving=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor).transfer;
+    if(moving?.ids.includes(id)) return -1;
+    return this.sql.exec("SELECT slot FROM members WHERE id=?",id).toArray()[0]?.slot ?? 0;
   }
   status() {
     const {size,cursor} = this.sql.exec("SELECT size,cursor FROM progress WHERE id=1").one();
-    const {checked,updated,pausedUntil,failures,reason,budget,interval,refreshed,scanning,samples=[],pace} = JSON.parse(cursor);
+    const {checked,updated,pausedUntil,failures,reason,budget,interval,refreshed,scanning,missed,samples=[],pace} = JSON.parse(cursor);
     const at=now();
     const recent=samples.filter(([ts])=>ts>=at-300);
     const elapsed=Math.min(300,at-(recent[0]?.[0] ?? at));
     const added=recent.slice(1).reduce((total,row)=>total+row[1],0);
     const speed=elapsed>=30 ? Math.round(added*3600/elapsed) : null;
-    return {region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
+    const migrated=this.sql.exec("SELECT count(*) AS n FROM members WHERE slot=0").one().n;
+    const {groupBytes,grouped,legacyAfter}=JSON.parse(cursor);
+    const migrating=!!grouped && !!this.sql.exec("SELECT 1 FROM members WHERE slot=0 AND id>? LIMIT 1",legacyAfter??0).toArray().length;
+    return {grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
       at,scanning:!!scanning,speed,elapsed,pace,batch,
       budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
       pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
   }
   async remove(id) {
-    if (this.sql.exec("DELETE FROM members WHERE id=? RETURNING id",id).toArray().length)
+    if (this.sql.exec("DELETE FROM members WHERE id=? AND slot=0 RETURNING id",id).toArray().length)
       this.sql.exec("UPDATE progress SET size=size-1 WHERE id=1");
     if (this.storage.getAlarm) await this.ensureScheduled();
   }
@@ -60,54 +72,10 @@ export class Population extends DurableObject {
     this.running=true;
     try { await this.advance(); } finally { this.running=false; }
   }
-  async advance() {
-    const t=now();
-    const {size,cursor} = this.sql.exec("SELECT size,cursor FROM progress WHERE id=1").one();
-    const s = {offset:0, clans:[], queue:[], checked:0, failures:0, ...JSON.parse(cursor)};
-    if (s.pausedUntil > t || s.updated >= t-5) return;
-    if (s.budget?.date!==utcDay(t))
-      s.budget={date:utcDay(t),writes:0,requests:0,gbSeconds:0};
-    const budget=s.budget;
-    const reset=(utcDay(t)+1)*day;
-    const cycle=boundary("asia",t);
-    if (s.cycle!==cycle) {
-      s.cycle=cycle; s.slot=0; s.lastId=0; s.refreshed=0; s.retries=[];
-      // Existing objects still have alarms on the migration day.
-      s.scanning=!!s.initialized;
-      s.initialized=true;
-    }
-    const due=s.scanning ? this.sql.exec("SELECT id FROM members WHERE id>? ORDER BY id LIMIT ?",s.lastId,batch).toArray().map(r=>r.id) : [];
-    if (!due.length) s.scanning=false;
-    const retrying=!due.length && s.retries.length>0;
-    if (retrying) due.push(...s.retries.splice(0,batch));
-    const fresh=!due.length;
-    s.updated=t;
-    s.pausedUntil=null;
-    s.interval=s.interval || 15;
-    const persist=added=>this.sql.exec("UPDATE progress SET size=size+?,cursor=? WHERE id=1",added,JSON.stringify(s));
-    // Persist reservation before fan-out. Leave headroom for the interactive APIs,
-    // migrations, alarm retries and the separate usage service.
-    const cost=fresh ? 3*batch+4 : batch+4;
-    if (budget.writes+cost+4*batch>limits.writes || budget.requests+8>limits.requests ||
-        budget.gbSeconds+6>limits.gbSeconds || reset-t<45 || cycle+day-t<45) {
-      if (retrying) s.retries.unshift(...due);
-      s.pausedUntil=Math.min(reset,cycle+day);
-      s.reason="budget or day boundary";
-      persist(0);return;
-    }
-    if (fresh && size>=target) {
-      s.pausedUntil=cycle+day;s.reason=null;persist(0);return;
-    }
-    budget.writes+=cost;budget.requests+=8;budget.gbSeconds+=6;
-    if (retrying) s.retries.unshift(...due);
-    persist(0);
-    if (retrying) s.retries.splice(0,due.length);
-    const accepted=[];
-    const started=Date.now();
-    try {
+  async fillQueue(s,t) {
       // Work through the most active clans on each page first. Keep the candidate queue short-lived.
       s.queue=s.queue.filter(([id,seen])=>seen>=t-30*day);
-      for (let i=0; fresh && i<2 && s.queue.length<batch; i++) {
+      for (let i=0; i<2 && s.queue.length<batch; i++) {
         if (!s.clans.length) {
           const page=await get("search/clans/?search=&limit=100&battle_type=pvp&offset="+s.offset);
           if (!Array.isArray(page.clans)) throw Error("clans");
@@ -127,80 +95,202 @@ export class Population extends DurableObject {
         s.queue.sort((a,b)=>b[1]-a[1]);
         s.clans.shift();
       }
+  }
+
+  async advance() {
+    const t=now();
+    const {size,cursor}=this.sql.exec("SELECT size,cursor FROM progress WHERE id=1").one();
+    const s={offset:0,clans:[],queue:[],checked:0,failures:0,nextSlot:1,free:[],...JSON.parse(cursor)};
+    if(s.pausedUntil>t || s.updated>=t-3) return;
+    if(s.budget?.date!==utcDay(t)) s.budget={date:utcDay(t),writes:0,requests:0,gbSeconds:0};
+    const budget=s.budget;
+    if(!s.grouped){
+      // Allow for the one-time directory index and pre-deploy background usage.
+      budget.writes+=size+10000;
+      budget.requests+=3000;
+      budget.gbSeconds+=1800;
+      s.grouped=true;s.pace=null;s.samples=[];s.interval=6;
+      s.legacyAfter=0;s.scanAfter=0;s.retrySlots=[];s.scanning=true;s.refreshed=0;
+      delete s.retries;
+    }
+    const cycle=boundary("asia",t);
+    const reset=(utcDay(t)+1)*day;
+    if(s.cycle!==cycle) {
+      s.cycle=cycle;s.refreshed=0;s.scanAfter=0;s.scanning=true;s.retrySlots=[];
+      s.legacyAfter=0;s.missed=0;
+    }
+    const persist=(delta=0)=>this.sql.exec("UPDATE progress SET size=size+?,cursor=? WHERE id=1",delta,JSON.stringify(s));
+    const one=(query,...args)=>this.sql.exec(query,...args).toArray()[0];
+    const list=(query,...args)=>this.sql.exec(query,...args).toArray().map(r=>r.id);
+    const next=()=>one("SELECT slot FROM members WHERE slot>? ORDER BY slot LIMIT 1",s.scanAfter)?.slot;
+    const members=slot=>list("SELECT id FROM members WHERE slot=?",slot);
+    const legacyIds=()=>list("SELECT id FROM members WHERE slot=0 AND id>? ORDER BY id LIMIT ?",s.legacyAfter,batch);
+    const vacancies=(slot,count)=>{
+      s.free=s.free.filter(n=>n!==slot);
+      if(count<batch && s.free.length<12000) s.free.push(slot);
+    };
+    const adopt=(slot,ids,legacy)=>{
+      let delta=0;
+      for(const id of ids){
+        if(legacy) this.sql.exec("UPDATE members SET slot=? WHERE id=? AND slot=0",slot,id);
+        else delta+=this.sql.exec("INSERT OR IGNORE INTO members(id,slot) VALUES(?,?) RETURNING id",id,slot).toArray().length;
+      }
+      vacancies(slot,members(slot).length);
+      delete s.transfer;
+      return delta;
+    };
+    // A failed RPC can have committed remotely. Reconstruct routing from the
+    // verified bundle before reusing any slot, even after a scheduler restart.
+    if(s.transfer){
+      const {slot,ids,legacy}=s.transfer;
+      const {accounts}=await shard(this.envRef,slot).summary(slot);
+      s.updated=t;s.pausedUntil=null;s.interval=6;
+      this.storage.transactionSync(()=>persist(adopt(slot,ids.filter(id=>accounts[id]),legacy)));
+      return;
+    }
+    let slot=s.scanning ? next() : null;
+    const retry=!slot && s.retrySlots.length>0;
+    if(retry) slot=s.retrySlots[0];
+    if(!slot) s.scanning=false;
+    const importing=!slot;
+    let ids=slot ? members(slot) : legacyIds();
+    const legacy=importing && !!ids.length;
+    const fresh=importing && !legacy;
+    s.updated=t;s.pausedUntil=null;
+    // Reserve both index writes for each directory change, plus journal,
+    // group, progress and alarm. Ordinary daily updates use five writes.
+    const writes=importing ? batch*2+9 : 5;
+    const requests=importing ? batch+4 : 3;
+    const stop=Math.min(cycle+day,reset);
+    if(budget.writes+writes+batch*6>limits.writes || budget.requests+requests+batch>limits.requests ||
+       budget.gbSeconds+12>limits.gbSeconds || stop-t<45) {
+      s.pausedUntil=stop;s.reason="budget or day boundary";persist();return;
+    }
+    // Keep SQLite headroom for older individual histories, indexes and growth.
+    if(s.groupBytes>=4250000000 || (fresh && s.groupBytes>=3900000000)){
+      s.pausedUntil=stop;s.reason="storage";persist();return;
+    }
+    if(fresh && size>=target) {
+      s.pausedUntil=cycle+day;s.reason=null;persist();return;
+    }
+    budget.writes+=writes;budget.requests+=requests;budget.gbSeconds+=12;
+    persist();
+    const started=Date.now();
+    let added=0;
+    try {
       const selected=[];
-      const ids=[...due];
-      while (fresh && s.queue.length && ids.length<Math.min(batch,target-size)) {
-        const row=s.queue.shift();
-        const [id]=row;
-        if (!ids.includes(id) && !this.sql.exec("SELECT 1 FROM members WHERE id=?",id).toArray().length)
-          { ids.push(id); selected.push(row); }
-      }
-      // Fixed number of slots. Always key by account as membership may shift.
-      const cacheable=!fresh && !retrying;
-      const slot=s.slot || 0;
-      const cache=cacheable ? this.sql.exec("SELECT headers FROM blocks WHERE slot=?",slot).toArray()[0] : null;
-      const prior=JSON.parse(cache?.headers || "{}");
-      const headersById={};
-      const results=await Promise.all(ids.map(async id=>{
-        try {
-          const obj=this.history.getByName("v1/asia/"+id);
-          const headers=prior[id];
-          const rows=await collect("asia",String(id),true,headers);
-          const same=rows && rows===headers;
-          const result=await obj.commitDaily(String(id),same ? "same" : rows,t,fresh,same ? headers : null);
-          if (result==="ok" && cacheable) headersById[id]=rows.filter(row=>row[0]===0);
-          return result;
-        } catch (e) { return e.message==="HTTP 429" ? "throttle" : "retry"; }
-      }));
-      if (cacheable) {
-        const encoded=JSON.stringify(headersById);
-        if (encoded!==cache?.headers)
-          this.sql.exec("INSERT INTO blocks VALUES(?,?) ON CONFLICT(slot) DO UPDATE SET headers=excluded.headers",slot,encoded);
-        s.slot=slot+1;
-      }
-      if (fresh) s.checked+=ids.length;
-      else if (!retrying) s.lastId=ids.at(-1);
-      let failed=0;
-      for (const [i,result] of results.entries()) {
-        if (result==="ok") {
-          if (fresh) accepted.push(ids[i]); else s.refreshed++;
-        } else if (result==="skip") {
-          if (!fresh) {await this.remove(ids[i]); budget.writes+=4;}
-        } else {
-          failed++;
-          if (!fresh && (!retrying || results.includes("throttle"))) s.retries.push(ids[i]);
-          if (fresh && result==="throttle") s.queue.unshift(selected[i]);
+      if(importing){
+        slot=s.free[0] ?? s.nextSlot++;
+        const space=batch-members(slot).length;
+        if(legacy) ids=ids.slice(0,space);
+        else {
+          await this.fillQueue(s,t);
+          while(s.queue.length && ids.length<Math.min(space,target-size)){
+            const row=s.queue.shift();
+            if(!ids.includes(row[0]) && !one("SELECT 1 FROM members WHERE id=?",row[0])){
+              ids.push(row[0]);selected.push(row);
+            }
+          }
+        }
+        if(ids.length){
+          s.transfer={slot,ids,legacy};
+          persist();
         }
       }
-      if (results.includes("throttle") || failed>=4) throw Error("upstream");
-      s.good=failed ? 0 : (s.good||0)+1;
-      if (failed) s.interval=Math.max(15,s.interval);
-      else if (s.good>=5) s.interval=8;
-      s.failures=0;
-      s.reason=null;
-    } catch (error) {
-      s.reason=/^(roster HTTP [0-9]+|clans|members|response type|upstream|Invalid roster)$/.test(error.message)
+      const group=shard(this.envRef,slot);
+      const {accounts,removed,bytes}=await group.summary(slot);
+      s.shardBytes??={};
+      s.shardBytes[slot%64]=bytes;
+      s.groupBytes=Object.values(s.shardBytes).reduce((a,b)=>a+b,0);
+      const info=await Promise.all(ids.map(async id=>{
+        try {
+          const old=this.history.getByName("v1/asia/"+id);
+          const seed=importing ? await old.exportLegacy(String(id)) : null;
+          const h=accounts[id];
+          if(importing && h) throw Error("route");
+          if(!importing && !h) return removed.includes(String(id)) ? {id,skip:true} : {id,error:"retry"};
+          if(legacy && !seed) throw Error("missing legacy archive");
+          const base=h?.captured ?? null;
+          const last=h?.captured ?? seed?.captured;
+          const previous=h?.headers ?? seed?.rows.filter(r=>r[0]===0);
+          const keep=last>=cycle;
+          const rows=await collect("asia",String(id),!keep,previous);
+          if(boundary("asia",now())!==cycle) throw Error("rollover");
+          const oldBattles=previous?.find(r=>r[1]===0)?.[2];
+          const current=rows?.find(r=>r[0]===0 && r[1]===0)?.[2];
+          const expired=h && !keep && current===oldBattles && h.requested+31*day<=t;
+          if(rows===null || expired){
+            if(seed || h?.legacy){
+              budget.requests++;budget.writes+=4;
+              await old.purgeLegacy();
+            }
+            return importing ? {id,skip:true} : {id,base,ts:t,drop:true};
+          }
+          if(!keep && !rows.length) return (h || seed) ? {id,error:"retry"} : {id,skip:true};
+          if(keep && !importing) return {id,current:true};
+          const same=rows===previous;
+          return {id,base,seed,ts:t,keep,same,headers:same ? previous : null,rows:same ? null : rows};
+        }catch(e){return {id,error:e.message==="HTTP 429"?"throttle":"retry"};}
+      }));
+      const patches=info.filter(r=>!r.skip && !r.error && !r.current);
+      const results=patches.length ? await group.apply(slot,patches) : {};
+      const ok=[],skipped=[],failed=[];
+      for(const item of info) {
+        const result=item.error ?? (item.skip?"skip":item.current?"ok":results[item.id]);
+        (result==="ok"?ok:result==="skip"?skipped:failed).push(item.id);
+      }
+      const throttled=info.some(r=>r.error==="throttle");
+      if(fresh){
+        s.checked+=ids.length;
+        if(throttled) s.queue.unshift(...selected.filter(([id])=>failed.includes(id)));
+      }
+      if(legacy && ids.length && !throttled && failed.length<4){
+        s.legacyAfter=ids.at(-1);
+        s.missed=(s.missed||0)+failed.length;
+      }
+      if(!importing){
+        if(retry) s.retrySlots.shift();
+        else s.scanAfter=slot;
+        if(failed.length){
+          if(!retry || throttled) s.retrySlots.push(slot);
+          else s.missed=(s.missed||0)+failed.length;
+        }
+        // Count successful players once even when retrying a partially failed group.
+        s.refreshed+=ok.filter(id=>!retry || results[id]==="ok").length;
+      }
+      if(legacy) s.refreshed+=ok.length;
+      if(!fresh) budget.writes+=2*skipped.length;
+      this.storage.transactionSync(()=>{
+        if(!fresh) for(const id of skipped)
+          added-=this.sql.exec("DELETE FROM members WHERE id=? AND slot=? RETURNING id",id,legacy?0:slot).toArray().length;
+        if(importing) added+=adopt(slot,ok,legacy);
+        else if(skipped.length) vacancies(slot,members(slot).length);
+        persist(added);
+      });
+      if(throttled || failed.length>=4) throw Error("upstream");
+      s.good=failed.length ? 0 : (s.good||0)+1;
+      if(failed.length) s.interval=Math.max(8,s.interval);
+      else if(s.good>=5) s.interval=fresh ? 6 : 5;
+      s.failures=0;s.reason=null;
+    }catch(error){
+      s.reason=/^(roster HTTP [0-9]+|clans|members|response type|upstream|Invalid roster|invalid group|busy)$/.test(error.message)
         ? error.message : ["AbortError","TimeoutError"].includes(error.name) ? "timeout" : "unavailable";
-      s.interval=30;s.good=0;s.failures++;
+      s.interval=30;s.good=0;s.failures=(s.failures||0)+1;
       s.pausedUntil=t+Math.min(3600,300*2**Math.min(s.failures-1,4));
-      if (s.failures>=3 && fresh && s.reason!=="upstream") s.clans.shift();
+      if(s.failures>=3 && fresh && s.reason.startsWith("roster")) s.clans.shift();
     }
-    let added=0;
-    for (const id of accepted)
-      added+=this.sql.exec("INSERT OR IGNORE INTO members VALUES(?) RETURNING id",id).toArray().length;
-    if (size+added>=target) { s.clans=[]; s.queue=[]; }
-    budget.gbSeconds+=Math.ceil((Date.now()-started)*0.014)/100+0.12-6;
+    budget.gbSeconds+=Math.ceil((Date.now()-started)*0.015)/100+0.2-12;
     budget.gbSeconds=Math.ceil(budget.gbSeconds*100)/100;
     // Reuse the progress write. Count successful inserts, not HTTP attempts.
     const finished=now();
     s.samples=(s.samples || []).filter(([ts])=>ts>=finished-300);
-    s.samples.push([finished,added]);
-    if (fresh && !s.failures && added) {
+    s.samples.push([finished,Math.max(0,added)]);
+    if (fresh && !s.failures && added>0) {
       const weight=s.pace ? 0.1 : 1;
       const blend=(key,value)=>Math.round(((s.pace?.[key]||0)*(1-weight)+value*weight)*100)/100;
       s.pace={seconds:blend("seconds",Math.max(s.interval,finished-t+1)),
-        added:blend("added",added),gb:blend("gb",(Date.now()-started)*0.00014+0.12)};
+        added:blend("added",added),gb:blend("gb",(Date.now()-started)*0.00015+0.2)};
     }
-    persist(added);
+    persist();
   }
 }

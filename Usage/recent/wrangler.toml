@@ -35,3 +35,11 @@ new_sqlite_classes = ["Population"]
 
 [triggers]
 crons = ["7 * * * *"]
+
+[[durable_objects.bindings]]
+name = "GROUPS"
+class_name = "Groups"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Groups"]

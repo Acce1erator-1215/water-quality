@@ -173,7 +173,7 @@ refresh();
 
 // Forecast by batches, including the Asia rollover (21 UTC) and daily budget reset (00 UTC).
 function completion(d) {
-  if (!d.pace || !d.batch || d.enrolled>=d.target) return null;
+  if (d.migrating || d.reason==="storage" || !d.pace || !d.batch || d.enrolled>=d.target) return null;
   let t=d.at, n=d.enrolled, due=d.scanning ? Math.max(0,n-d.refreshed) : 0;
   let used={writes:0,requests:0,gbSeconds:0,...d.budget};
   const day=86400;
@@ -181,15 +181,17 @@ function completion(d) {
   for (let i=0;i<250000 && t<d.at+day*45;i++) {
     const reset=(Math.floor(t/day)+1)*day, rollover=(cycle(t)+1)*day-10800;
     const start=t, boundary=Math.min(reset,rollover);
-    const writes=due>0 ? d.batch+4 : 3*d.batch+4;
+    const grouped=d.grouped!=null;
+    const writes=grouped ? (due>0 ? 5 : 2*d.batch+9) : (due>0 ? d.batch+4 : 3*d.batch+4);
+    const requests=grouped ? (due>0 ? 3 : d.batch+4) : 8;
     if (d.pausedUntil>t) t=Math.min(boundary,d.pausedUntil);
-    else if (t+45>=boundary || used.writes+writes>d.limits.writes ||
-             used.requests+8>d.limits.requests || used.gbSeconds+6>d.limits.gbSeconds) t=boundary;
+    else if (t+45>=boundary || used.writes+writes+(grouped ? d.batch*6 : 0)>d.limits.writes ||
+             used.requests+requests+(grouped ? d.batch : 0)>d.limits.requests || used.gbSeconds+(grouped ? 12 : 6)>d.limits.gbSeconds) t=boundary;
     else {
-      used.writes+=writes; used.requests+=8; used.gbSeconds+=d.pace.gb;
+      used.writes+=writes; used.requests+=requests; used.gbSeconds+=d.pace.gb;
+      t+=grouped && due>0 ? 5 : d.pace.seconds;
       if (due>0) due=Math.max(0,due-d.batch);
       else n+=d.pace.added;
-      t+=d.pace.seconds;
       if (n>=d.target) return t;
     }
     if (t>=reset) used={writes:0,requests:0,gbSeconds:0};
@@ -210,10 +212,11 @@ async function refreshCloud(signal) {
     if (!d.target || signal.aborted) throw Error();
     d.at ??= Math.floor(Date.now()/1000);
     const done=d.enrolled>=d.target, paused=d.pausedUntil>d.at, stale=!paused && d.at-d.updated>180;
-    state.dataset.mode=stale || (paused && !done) ? "paused":"active";
-    state.textContent=stale ? "排程延遲" : paused && !done ?
-      (d.failures ? "來源重試中" : "等待額度或換日")+" · "+when(d.pausedUntil)+" 恢復" :
-      d.scanning ? "更新既有玩家" : done ? "已達目標" : "建檔中";
+    const blocked=paused && (!done || d.reason);
+    state.dataset.mode=stale || blocked ? "paused":"active";
+    state.textContent=stale ? "排程延遲" : blocked ?
+      (d.reason==="storage" ? "儲存空間保護" : d.failures ? "排程重試中" : "等待額度或換日")+" · "+when(d.pausedUntil)+" 再檢查" :
+      d.scanning ? "更新既有玩家" : d.migrating ? "移轉既有戰績中" : done ? "已達目標" : "建檔中";
     el("cloud-total").textContent=fmt(d.enrolled)+" / "+fmt(d.target)+" 人 · "+(100*d.enrolled/d.target).toFixed(2)+"%";
     el("cloud-progress").max=d.target;
     el("cloud-progress").value=d.enrolled;
@@ -221,7 +224,7 @@ async function refreshCloud(signal) {
     el("cloud-speed").textContent=stale ? "—" : d.speed==null ? (paused || done ? "0 人／分":"採樣中") : fmt(Math.round(d.speed/6)/10)+" 人／分";
     el("cloud-hour").textContent=d.speed==null || stale ? "近 5 分鐘" : "近 "+Math.ceil(d.elapsed/60)+" 分鐘 · 約 "+fmt(d.speed)+" 人／時";
     const eta=stale ? null : completion(d);
-    el("cloud-eta").textContent=done ? "已達目標" : eta ? "約 "+when(eta) : "暫無估計";
+    el("cloud-eta").textContent=done ? "已達目標" : eta ? "約 "+when(eta) : d.migrating ? "移轉後估算" : "暫無估計";
     el("cloud-remaining").textContent="剩餘 "+fmt(Math.max(0,d.target-d.enrolled))+" 人";
     const rows=[["writes","寫入"," 次"],["requests","物件請求"," 次"],["gbSeconds","運算時間"," GB 秒"]];
     el("quotas").replaceChildren(...rows.map(([key,title,unit])=>{
@@ -237,7 +240,9 @@ async function refreshCloud(signal) {
       row.append(title,meter,amount,percent);
       return row;
     }));
-    el("cloud-last").textContent="最近批次 "+when(d.updated)+" · 本日已更新 "+fmt(d.refreshed)+" 人 · 累計檢查 "+fmt(d.checked)+" 次";
+    el("cloud-last").textContent="最近批次 "+when(d.updated)+" · 本日已更新 "+fmt(d.refreshed)+" 人 · 累計檢查 "+fmt(d.checked)+" 次"
+      +(d.grouped==null ? "" : " · 已分組 "+fmt(d.grouped)+" 人")
+      +(d.missed ? " · 本輪未更新 "+fmt(d.missed)+" 人" : "");
     document.querySelector(".cloud-data").hidden=false;
   } catch {
     if (signal.aborted) return;

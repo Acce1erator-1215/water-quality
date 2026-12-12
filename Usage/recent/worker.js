@@ -6,6 +6,8 @@ const seconds = () => Math.floor(Date.now()/1000);
 const reply = (body,status = 200) => Response.json(body, {status, headers:{"Cache-Control":"private, no-store"}});
 
 import { population } from "./population.js";
+import {shard} from "./groups.js";
+export {Groups} from "./groups.js";
 export { Population } from "./population.js";
 
 export default {
@@ -23,6 +25,24 @@ export default {
     const limiter = query.watch ? env.ENROLLMENTS : env.QUERIES;
     const {success} = await limiter.limit({key:request.headers.get("CF-Connecting-IP") || "unknown"});
     if (!success) return reply({error:"rate"},429);
+    if(query.region==="asia"){
+      try {
+        const slot=await population(env).route(Number(query.id));
+        // During the short handover, serve only a verified existing snapshot.
+        if(slot<0){
+          const legacy=await env.HISTORY.getByName("v1/asia/"+query.id).exportLegacy(query.id);
+          if(!legacy) return reply({error:"migrating"},503);
+          if(!await collect("asia",query.id,false)) return reply({error:"unavailable"},404);
+          if(query.watch) return new Response(null,{status:204});
+          return reply({region:"asia",id:query.id,...select(legacy,seconds()-query.days*day),next:seconds()+60});
+        }
+        if(slot>0){
+          const data=await shard(env,slot).lookup(slot,query.id,query.days,query.watch);
+          if(!data) return reply({error:"unavailable"},404);
+          return query.watch ? new Response(null,{status:204}) : reply(data);
+        }
+      } catch { return reply({error:"upstream"},503); }
+    }
     const object = env.HISTORY.getByName("v1/" + query.region + "/" + query.id);
     return object.fetch(request);
   }
@@ -34,7 +54,30 @@ export class PlayerHistory extends DurableObject {
     this.store = ctx.storage;
     this.bindings = env;
     this.sql = ctx.storage.sql;
+  }
+
+  init() {
     this.sql.exec("CREATE TABLE IF NOT EXISTS history (captured INTEGER PRIMARY KEY, counters TEXT NOT NULL)");
+  }
+
+  // Internal RPC. Never create a SQLite table for a previously unseen account.
+  async exportLegacy(id) {
+    if (this.pending) await this.pending;
+    if (!this.sql.exec("PRAGMA table_info(history)").toArray().length) return null;
+    const a=await readArchive(this.sql);
+    if(!a) return null;
+    const profile=a.profile ?? await this.store.get("profile");
+    if(profile && (String(profile.id)!==id || profile.region!=="asia")) throw Error("identity");
+    a.profile={...profile,region:"asia",id,captured:a.captured,requested:profile?.requested ?? a.captured};
+    return a;
+  }
+
+  async purgeLegacy() {
+    if (this.pending) await this.pending;
+    if (this.sql.exec("PRAGMA table_info(history)").toArray().length)
+      this.sql.exec("DELETE FROM history");
+    await this.store.delete("profile");
+    await this.store.deleteAlarm();
   }
 
   // Internal only. The scheduler does remote I/O once for the whole batch.
@@ -46,6 +89,10 @@ export class PlayerHistory extends DurableObject {
   }
 
   async refresh(region,id,requested,enrolling=false,job=null) {
+    // A request may have resolved the old route before migration started.
+    if (!job && region==="asia" && this.bindings.GROUPS && await population(this.bindings).route(+id)!==0)
+      throw Error("migrating");
+    this.init();
     const now = seconds();
     const cutoff = boundary(region,now);
     const archive = await readArchive(this.sql);
@@ -106,6 +153,7 @@ export class PlayerHistory extends DurableObject {
 
   async fetch(request) {
     const {region,id,days,watch} = parseRequest(request);
+    this.init();
     this.lastLookup = seconds();
     try {
       // A second client can encounter the same player. This write-only path never
@@ -138,6 +186,11 @@ export class PlayerHistory extends DurableObject {
       return;
     }
     const {region,id,requested} = profile;
+    if(region==="asia" && this.bindings.GROUPS){
+      const slot=await population(this.bindings).route(+id);
+      if(slot>0) return;
+      if(slot<0) {await this.store.setAlarm((seconds()+300)*1000);return;}
+    }
     if (seconds() >= requested + 31 * day) {
       if (profile.managed) await population(this.bindings).remove(Number(id));
       this.sql.exec("DELETE FROM history");
