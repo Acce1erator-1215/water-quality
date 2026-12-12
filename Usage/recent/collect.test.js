@@ -110,3 +110,15 @@ test("Rolling history restores additions, removals and unchanged days without du
   assert.deepEqual(archive.previous[0][1],[]);
   assert.ok((await pack(archive)).byteLength < JSON.stringify(archive).length);
 });
+
+test("Clan seeding only accepts recent public accounts with real PvP battles", async () => {
+  const {candidates} = await import("./enroll.mjs");
+  const now = day * 400;
+  const row = {id:17,last_battle_time:now-day,is_hidden_statistics:false,battles_count:1};
+  assert.deepEqual(candidates([
+    row, {...row,id:18,last_battle_time:now},
+    {...row,is_hidden_statistics:true}, {...row,is_hidden_statistics:undefined},
+    {...row,last_battle_time:now-31*day}, {...row,last_battle_time:now+1},
+    {...row,id:0}, {...row,is_press:true}, {...row,is_banned:true}, {...row,battles_count:0}
+  ],now),[18,17]);
+});
