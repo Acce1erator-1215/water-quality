@@ -576,6 +576,7 @@
     <system:String x:Key="PersonalOnlineMissingFields">Fractions show battles with data / total battles. — means the source lacks verified results for this period.</system:String>
     <system:String x:Key="PersonalLaterBattles">Includes {0} later battles verified by account snapshots.</system:String>
     <system:String x:Key="PersonalNoVerifiedCounters">This history lacks BXP and aircraft kills. No matching replay results or snapshot differences are available for these battles.</system:String>
+    <system:String x:Key="PersonalPublicBattles">Yuyuko · {0} battles since {1} + {2} earlier recorded battles · Partial history</system:String>
     <system:String x:Key="PersonalReplayOnly">Local replays only · These are the recorded Random Battles for this player. Other battles may be missing.</system:String>
     <system:String x:Key="PersonalVerifiedBaseXp">Verified base XP</system:String>
     <system:String x:Key="PersonalAverageBxp">Average BXP {0}</system:String>
@@ -741,6 +742,15 @@
     <system:String x:Key="BattleReportReplayVersionMissing">This replay requires game build {0}. That build is unavailable in the current installation. You can still view the report or reveal the file.</system:String>
     <system:String x:Key="RosterCareerPR">Career Random Battles PR (WoWS Numbers)</system:String>
     <system:String x:Key="NavMatch">Current battle</system:String>
+    <system:String x:Key="NavPlayerStats">Player stats</system:String>
+    <system:String x:Key="NavPlayerStatsHint">View recent and overall stats</system:String>
+    <system:String x:Key="SettingsGame">Game and connection</system:String>
+    <system:String x:Key="SettingsLanguage">Language</system:String>
+    <system:String x:Key="SettingsTable">Team table</system:String>
+    <system:String x:Key="SettingsBackdrop">Background</system:String>
+    <system:String x:Key="SettingsSupport">Updates and help</system:String>
+    <system:String x:Key="SettingsUpdate">App updates</system:String>
+    <system:String x:Key="SettingsImage">Image and transparency</system:String>
     <system:String x:Key="NavLookup">Statistics</system:String>
     <system:String x:Key="NavTools">View &amp; export</system:String>
     <system:String x:Key="NavReport">Battle report</system:String>

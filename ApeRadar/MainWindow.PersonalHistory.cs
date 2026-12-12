@@ -164,6 +164,7 @@ namespace ApeRadar
             DateTimeOffset onlineObservedAt = default;
             string onlineStatus = "PersonalQueryHint";
             OnlineRecent.Mode[]? onlineHistory = null;
+            YuyukoHistory.Period[] publicPeriods = [];
             CancellationTokenSource? historyRequest = null;
             CancellationTokenSource? replayExperienceRequest = null;
             (string Account, int Days, int Matches)? replayExperienceKey = null;
@@ -254,7 +255,38 @@ namespace ApeRadar
                         DateOnly.FromDateTime(time.LocalDateTime) >= firstDay).ToArray();
                     var snapshotCount = report?.Totals.Modes.First(mode => mode.Mode == "pvp").Battles ?? 0;
                     var tail = remote != null && OnlineRecent.CanAppend(remote, report) ? report : null;
-                    if (remote != null && remote.Modes.Any(mode => mode.Battles > 0) &&
+                    var supplement = YuyukoHistory.Select(publicPeriods, firstDay, onlineObservedAt, onlineTotals);
+                    OnlineRecent.Summary? earlier = null;
+                    if (supplement != null && onlineHistory != null)
+                    {
+                        earlier = OnlineRecent.EarlierHistory(onlineHistory, todayLocal, otherDays, supplement.Start);
+                        long combined = (earlier?.Modes.Sum(row => row.Battles) ?? 0) + supplement.Ships.Sum(row => row.Stats.Battles);
+                        long existing = (remote?.Modes.Sum(row => row.Battles) ?? 0) + (tail == null ? 0 : snapshotCount);
+                        var byMode = supplement.Ships.ToLookup(ship => ship.Stats.Mode);
+                        var losesMode = remote?.Modes.Any(mode => mode.Battles >
+                            (earlier?.Modes.FirstOrDefault(row => row.Mode == mode.Mode)?.Battles ?? 0) +
+                            byMode[mode.Mode].Sum(ship => ship.Stats.Battles)) == true;
+                        if (losesMode || combined < existing || combined <= snapshotCount || combined < localSamples.Length ||
+                            localSamples.Where(row => row.PlayedAt >= supplement.Start).GroupBy(row => (row.ShipId, row.Mode))
+                                .Any(group => !byMode[group.Key.Mode!].Any(ship => ship.ShipId == group.Key.ShipId &&
+                                    ship.Stats.Battles >= group.LongCount())))
+                            supplement = null;
+                    }
+                    if (supplement != null)
+                    {
+                        var prior = localSamples.Where(row => row.PlayedAt < supplement.Start).ToArray();
+                        var extra = earlier == null ? prior.DistinctBy(row => row.ArenaId).ToArray() : OnlineRecent.Outside(earlier, prior);
+                        var from = earlier?.From ?? DateOnly.FromDateTime(supplement.Start.LocalDateTime);
+                        foreach (var row in extra)
+                        {
+                            var day = DateOnly.FromDateTime(row.PlayedAt!.Value.LocalDateTime);
+                            if (day < from) from = day;
+                        }
+                        dateRange.Text = ReportDates(from, todayLocal);
+                        RenderOnlineRecent(recentReport, earlier, expected, otherDays, replayExperience, extra,
+                            onlineTotals, supplement: supplement);
+                    }
+                    else if (remote != null && remote.Modes.Any(mode => mode.Battles > 0) &&
                         (tail != null || OnlineRecent.PreferOnline(report, remote) ||
                          otherDays == 0 && remote.Modes.Sum(row => row.Battles) > snapshotCount))
                     {
@@ -378,15 +410,25 @@ namespace ApeRadar
                 using var request = new CancellationTokenSource();
                 historyRequest = request;
                 var today = DateOnly.FromDateTime(onlineObservedAt.LocalDateTime);
+                var region = other.Region;
                 try
                 {
                     await Task.Yield();
+                    var publicTask = YuyukoHistory.Load(region, accountId, request.Token);
                     var reports = await OnlineRecent.Load(accountId, today, request.Token, includeShips: false);
                     if (request.IsCancellationRequested || !window.IsLoaded) return;
                     onlineHistory = reports;
                     RenderRecent();
-                    var detailed = await OnlineRecent.LoadShips(accountId, reports, today, request.Token);
-                    if (!request.IsCancellationRequested && window.IsLoaded) onlineHistory = detailed;
+                    var shipTask = OnlineRecent.LoadShips(accountId, reports, today, request.Token);
+                    var first = await Task.WhenAny(publicTask, shipTask);
+                    if (request.IsCancellationRequested || !window.IsLoaded) return;
+                    if (first == publicTask) publicPeriods = await publicTask;
+                    else onlineHistory = await shipTask;
+                    RenderRecent();
+                    await Task.WhenAll(publicTask, shipTask);
+                    if (request.IsCancellationRequested || !window.IsLoaded) return;
+                    publicPeriods = await publicTask;
+                    onlineHistory = await shipTask;
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 catch (System.Text.RegularExpressions.RegexMatchTimeoutException ex)
@@ -458,6 +500,7 @@ namespace ApeRadar
                 historyRequest?.Cancel();
                 historyRequest = null;
                 onlineHistory = null;
+                publicPeriods = [];
                 replayExperienceRequest?.Cancel();
                 replayExperienceRequest = null;
                 replayExperienceKey = null;
@@ -703,7 +746,10 @@ namespace ApeRadar
             {
                 if (args.Source != tabs) return;
                 if (tabs.SelectedItem is TabItem { Header: string heading })
+                {
+                    if (tabs.SelectedItem == recent || tabs.SelectedItem == overall) heading = T("NavPlayerStats");
                     window.Title = $"{heading} · 水質檢測器";
+                }
                 playerBar.Visibility = tabs.SelectedItem == recent || tabs.SelectedItem == overall ? Visibility.Visible : Visibility.Collapsed;
                 if (tabs.SelectedItem == recent || tabs.SelectedItem == overall) tabs.Background = ReportCanvas;
                 else tabs.SetResourceReference(Control.BackgroundProperty, "Panel");
@@ -757,11 +803,12 @@ namespace ApeRadar
 
         internal static void RenderOnlineRecent(StackPanel report, OnlineRecent.Summary? recent, JObject? expected, int requestedDays,
             ReplayPostBattle.ParticipantExperience[] replays, ReplayPostBattle.ParticipantExperience[]? outside = null,
-            ReplayStatsClient.AccountTotals? account = null, PlayerReports.Recent? tail = null)
+            ReplayStatsClient.AccountTotals? account = null, PlayerReports.Recent? tail = null,
+            YuyukoHistory.Period? supplement = null)
         {
             var experience = recent == null ? null : OnlineRecent.ReplayExperience(recent, replays);
-            var extra = recent == null ? replays.DistinctBy(row => row.ArenaId).ToArray() :
-                outside ?? OnlineRecent.Outside(recent, replays);
+            var extra = outside ?? (recent == null ? replays.DistinctBy(row => row.ArenaId).ToArray() :
+                OnlineRecent.Outside(recent, replays));
             var online = recent?.Modes.Where(mode => mode.Battles > 0).ToArray() ?? [];
             long onlineCount = online.Sum(mode => mode.Battles);
             var ships = recent?.Ships ?? [];
@@ -774,7 +821,8 @@ namespace ApeRadar
                 var stats = ship.Stats;
                 var key = (stats.Mode, ship.ShipId);
                 // A lifetime counter belongs to this period only if every battle for this ship and mode is present.
-                if (lifetime?.GetValueOrDefault(key)?.Stats is { } all && all.Battles == stats.Battles &&
+                if (supplement?.Ships.Any(item => item.ShipId == ship.ShipId && item.Stats.Mode == stats.Mode) != true &&
+                    lifetime?.GetValueOrDefault(key)?.Stats is { } all && all.Battles == stats.Battles &&
                     all.Wins == stats.Wins && all.Damage is long damage && stats.Damage is long recorded &&
                     Math.Abs(damage - recorded) <= stats.Battles && (stats.Frags == null || all.Frags == stats.Frags))
                     stats = all;
@@ -786,12 +834,22 @@ namespace ApeRadar
                     row.Damage, row.Frags, row.Experience, row.Planes));
 
             var laterShips = tail?.Totals.Ships.Where(ship => ship.Stats.Mode != "pvp").ToArray() ?? [];
-            var added = extra.Select(ReplayRow).Concat(laterShips).ToArray();
+            var added = extra.Select(ReplayRow).Concat(laterShips).Concat(supplement?.Ships ?? []).ToArray();
             var totals = online.Concat(added.Select(ship => ship.Stats)).ToArray();
             var allShips = details.Concat(added).ToArray();
             var rated = new List<ReplayStatsClient.ShipMode>(added);
             var air = new List<ReplayStatsClient.ShipMode>(added);
             var xp = new List<ReplayStatsClient.ShipMode>(added);
+            if (supplement != null)
+            {
+                var newer = replays.Where(row => row.PlayedAt >= supplement.Start).DistinctBy(row => row.ArenaId)
+                    .ToLookup(row => (row.ShipId, row.Mode));
+                foreach (var ship in supplement.Ships.Where(row => !row.Stats.Xp.HasValue))
+                {
+                    var scores = newer[(ship.ShipId, ship.Stats.Mode)];
+                    if (scores.Count() <= ship.Stats.Battles) xp.AddRange(scores.Select(ReplayRow));
+                }
+            }
             foreach (var ship in details)
             {
                 var row = ship.Stats;
@@ -836,11 +894,15 @@ namespace ApeRadar
             var overall = Metrics(totals, _ => true);
             long battles = totals.Sum(row => row.Battles);
             RatingStrip(report, overall.Rating);
-            string battleCount = recent == null || extra.Length == 0 || tail != null ? battles.ToString() :
+            string battleCount = recent == null || extra.Length == 0 || tail != null || supplement != null ? battles.ToString() :
                 $"{battles} ({onlineCount} online + {extra.Length} replay)";
             ReportMetrics(report, battleCount, overall.Wins, overall.Damage, overall.Frags, overall.Planes);
             if (overall.Xp != "—") ReportText(report, string.Format(R("PersonalAverageBxp"), overall.Xp), 14);
-            if (recent == null)
+            if (supplement != null)
+                ReportText(report, string.Format(R("PersonalPublicBattles"),
+                    supplement.Ships.Sum(ship => ship.Stats.Battles), supplement.Start.LocalDateTime.ToString(HistoryResults.DateFormat),
+                    battles - supplement.Ships.Sum(ship => ship.Stats.Battles)), 13, "Muted");
+            else if (recent == null)
                 ReportText(report, R("PersonalReplayOnly"), 13, "Muted");
             else if (overall.Xp == "—" && overall.Planes == "—")
                 ReportText(report, R("PersonalNoVerifiedCounters"), 13, "Muted");
@@ -875,7 +937,8 @@ namespace ApeRadar
                 long covered = allShips.Sum(ship => ship.Stats.Battles);
                 if (covered < battles) ReportText(report, string.Format(R("PersonalOnlineShipCoverage"), covered, battles), 12, "Muted");
             }
-            if (recent != null)
+            if (supplement != null) ReportText(report, R("PersonalOnlineMissingFields"), 12, "Muted");
+            else if (recent != null)
             {
                 ReportText(report, recent.Partial && requestedDays > 0
                     ? string.Format(R("PersonalOnlineDayCoverage"), recent.CompleteDays, requestedDays) :

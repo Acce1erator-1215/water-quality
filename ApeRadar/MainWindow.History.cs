@@ -792,19 +792,16 @@ namespace ApeRadar
 
         private void PlayerTracker_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Tracker);
 
-        private enum HistoryPage { Matches, Tracker, Recent, Overall }
+        private enum HistoryPage { Matches, Tracker, Recent }
 
         private void Recent_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Recent);
-
-        private void Overall_Click(object sender, RoutedEventArgs e) => ShowHistory(HistoryPage.Overall);
 
         private void ShowHistory(HistoryPage page)
         {
             var titleKey = page switch
             {
                 HistoryPage.Tracker => "PlayerTracker",
-                HistoryPage.Recent => "PersonalRecent",
-                HistoryPage.Overall => "PersonalOverall",
+                HistoryPage.Recent => "NavPlayerStats",
                 _ => "History"
             };
             var win = new Window
@@ -855,7 +852,6 @@ namespace ApeRadar
             {
                 HistoryPage.Tracker => encountersTab,
                 HistoryPage.Recent => recentTab,
-                HistoryPage.Overall => overallTab,
                 _ => matchesTab
             };
             var toolbar=new DockPanel {Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(toolbar,Dock.Top);body.Children.Add(toolbar);

@@ -122,7 +122,7 @@
     <system:String x:Key="AutoStartGameFolderRequired">請先選擇含有 WorldOfWarships.exe 的遊戲安裝資料夾。</system:String>
     <system:String x:Key="AutoStartSaveFailed">無法更新自動啟動設定。</system:String>
     <system:String x:Key="AutoStartPathTooLong">程式和遊戲的完整路徑太長。請將其中一個移到路徑較短的資料夾。</system:String>
-    <system:String x:Key="LabelGamePath">游戲路徑</system:String>
+    <system:String x:Key="LabelGamePath">遊戲路徑</system:String>
     <system:String x:Key="LabelInterfaceLanguage">介面語言</system:String>
     <system:String x:Key="ShipNamesFollowInterface">跟隨介面語言</system:String>
     <system:String x:Key="LabelShipNameLanguage">船名顯示語言</system:String>
@@ -146,8 +146,8 @@
     <system:String x:Key="LabelColumnVisibilityShipAvgDmg">單艦平均傷害</system:String>
     <system:String x:Key="LabelColumnVisibilityTag">成分</system:String>
     <system:String x:Key="LabelFontSize">字型大小</system:String>
-    <system:String x:Key="LabelFontSizePlayerColumn">玩家欄</system:String>
-    <system:String x:Key="LabelFontSizeStatisticsColumn">資料欄</system:String>
+    <system:String x:Key="LabelFontSizePlayerColumn">玩家欄字級</system:String>
+    <system:String x:Key="LabelFontSizeStatisticsColumn">資料欄字級</system:String>
     <system:String x:Key="LabelFontSizeDetailedStatistics">詳細資料</system:String>
     <system:String x:Key="LabelFontSizeOutputText">輸出文字</system:String>
     <system:String x:Key="LabelOutputTextTemplateGeneralStatistics">輸出文字模板（全場戰績）</system:String>
@@ -202,9 +202,9 @@
 
     <ToolTip x:Key="ToolTipGamePath">
         <TextBlock>
-            建議使用右側下拉按鈕選擇自動檢測到的游戲路徑。
+            建議使用右側下拉按鈕選擇自動檢測到的遊戲路徑。
             <LineBreak/>
-            如果手動選擇，請選擇游戲根目錄（WorldOfWarships.exe所在的資料夾），不要選擇replay資料夾。
+            如果手動選擇，請選擇遊戲根目錄（WorldOfWarships.exe所在的資料夾），不要選擇replay資料夾。
         </TextBlock>
     </ToolTip>
 
@@ -387,7 +387,7 @@
     <system:String x:Key="ListItemShipWinrate">單艦勝率</system:String>
     <system:String x:Key="ListItemShipAvgDmg">單艦平均</system:String>
 
-    <system:String x:Key="ChkBoxSecondaryServerEnabled">所有玩家來自不同的伺服器（跨服CW專用）</system:String>
+    <system:String x:Key="ChkBoxSecondaryServerEnabled">敵方來自其他伺服器（跨服公會戰）</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">軟體啟動時自動檢查更新</system:String>
     <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">僅當存在重復船時附帶玩家名稱</system:String>
     <system:String x:Key="ChkBoxExcludeYourself">輸出文字中排除自己</system:String>
@@ -418,7 +418,7 @@
 
     <system:String x:Key="MsgBoxError">錯誤</system:String>
     <system:String x:Key="MsgBoxInputError">輸入的值不正確。</system:String>
-    <system:String x:Key="MsgBoxGamePathErrorConfirmation">在選擇的資料夾中未找到WorldOfWarships.exe。游戲路徑設定很可能不正確。（例如，您選擇了\replay子資料夾而不是游戲根目錄。）仍然選擇此路徑嗎？</system:String>
+    <system:String x:Key="MsgBoxGamePathErrorConfirmation">在選擇的資料夾中未找到WorldOfWarships.exe。遊戲路徑設定很可能不正確。（例如，您選擇了\replay子資料夾而不是遊戲根目錄。）仍然選擇此路徑嗎？</system:String>
     <system:String x:Key="MsgBoxConfirmation">確認</system:String>
     <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">我保證我不會在游戲內公共頻道發送任何違反最終用戶許可協議和/或戰艦世界游戲和戰隊規則的內容。</system:String>
     <system:String x:Key="MsgBoxUpdate">更新</system:String>
@@ -462,7 +462,7 @@
     <system:String x:Key="TeamWeighted">加權勝率</system:String>
     <system:String x:Key="TeamBattles">平均場數</system:String>
     <system:String x:Key="LanguageLabel">介面語言</system:String>
-    <system:String x:Key="History">對戰歷史</system:String>
+    <system:String x:Key="History">歷史對局</system:String>
     <system:String x:Key="Export">匯出 CSV</system:String>
     <system:String x:Key="Layout">切換左右／上下排列</system:String>
     <system:String x:Key="SearchMatches">搜尋日期、地圖或艦名</system:String>
@@ -478,7 +478,7 @@
     <system:String x:Key="HistoryBattleDamage">戰鬥傷害</system:String>
     <system:String x:Key="HistoryBattleFrags">擊沉數</system:String>
     <system:String x:Key="HistoryBattlePlanes">擊落數</system:String>
-    <system:String x:Key="HistoryExportFailed">無法儲存對戰歷史 CSV。</system:String>
+    <system:String x:Key="HistoryExportFailed">無法儲存歷史對局 CSV。</system:String>
     <system:String x:Key="HistoryDailyAllRandom">每日摘要計入當天所有隨機戰鬥</system:String>
     <system:String x:Key="AnalysisShipComparison">艦種對照</system:String>
     <system:String x:Key="AnalysisShipClass">艦種</system:String>
@@ -605,7 +605,7 @@
     <system:String x:Key="ReportHeaderPersonalFrags">擊沉</system:String>
     <system:String x:Key="ReportHeaderPersonalPlanes">擊落</system:String>
     <system:String x:Key="HistoryRandomRate">日期摘要只計隨機戰鬥</system:String>
-    <system:String x:Key="AnalysisNoBattle">開啟一場回放或從對戰歷史選擇對局，即可查看兩隊戰績。</system:String>
+    <system:String x:Key="AnalysisNoBattle">開啟一場重播或從「歷史對局」選取一場戰鬥，即可查看兩隊戰績。</system:String>
     <system:String x:Key="AnalysisNoRates">這場對戰目前沒有可用的玩家勝率。</system:String>
     <system:String x:Key="AnalysisLiveRoster">目前隊伍名單</system:String>
     <system:String x:Key="AnalysisDistribution">玩家勝率分布</system:String>
@@ -685,11 +685,20 @@
     <system:String x:Key="BattleReportLocate">顯示重播檔</system:String>
     <system:String x:Key="BattleReportMoreStats">顯示詳細欄位</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} 平均 PR　·　{1} 平均基礎經驗　·　{2} 總傷害</system:String>
-    <system:String x:Key="BattleReportNoLinkedReplay">找不到目前對局的本機重播。可從「對戰歷史」選取一場對局，或用「匯入其他重播」開啟獨立檔案。</system:String>
+    <system:String x:Key="BattleReportNoLinkedReplay">找不到目前對局的本機重播。可從「歷史對局」選取一場對局，或用「匯入其他重播」開啟獨立檔案。</system:String>
     <system:String x:Key="BattleReportPlayFailed">無法啟動遊戲播放。請確認遊戲路徑與重播版本，仍可查看戰報或顯示重播檔。</system:String>
     <system:String x:Key="BattleReportReplayVersionMissing">這場重播需要遊戲版本 {0}。目前遊戲資料夾找不到該版本，可繼續查看戰報或顯示重播檔。</system:String>
     <system:String x:Key="RosterCareerPR">隨機戰鬥生涯 PR（WoWS Numbers）</system:String>
     <system:String x:Key="NavMatch">目前對局</system:String>
+    <system:String x:Key="NavPlayerStats">查水表</system:String>
+    <system:String x:Key="NavPlayerStatsHint">查看近期戰績與帳號總戰績</system:String>
+    <system:String x:Key="SettingsGame">遊戲與連線</system:String>
+    <system:String x:Key="SettingsLanguage">語言</system:String>
+    <system:String x:Key="SettingsTable">戰績表格</system:String>
+    <system:String x:Key="SettingsBackdrop">背景</system:String>
+    <system:String x:Key="SettingsSupport">更新與支援</system:String>
+    <system:String x:Key="SettingsUpdate">版本更新</system:String>
+    <system:String x:Key="SettingsImage">背景圖片與透明度</system:String>
     <system:String x:Key="NavLookup">戰績查詢</system:String>
     <system:String x:Key="NavTools">畫面與匯出</system:String>
     <system:String x:Key="NavReport">本場戰報</system:String>

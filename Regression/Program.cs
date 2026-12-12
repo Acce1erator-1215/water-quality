@@ -172,6 +172,41 @@ internal static class Program
             recentOnline.Modes.Single() is { Battles: 2, Wins: 1, Damage: 80246 },
             "Online Recent parses interval values across New Year and labels partial coverage");
         var week = new OnlineRecent.Bucket(new DateOnly(2025, 12, 28), new DateOnly(2026, 1, 3), 4, 50, 50000);
+        var publicStart = new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        var earlierOnly = OnlineRecent.EarlierHistory([new("pvp_solo", chartData, [week])], onlineDay.AddDays(2), 20, publicStart);
+        Check(earlierOnly?.Modes.Single().Battles == 2 && earlierOnly.To == new DateOnly(2025, 12, 31),
+            "Drop a week overlapping a public baseline but keep independent earlier days");
+        var publicMode = JObject.Parse("""
+            {"battleInfo":{"battleInfo":{"battle":2,"wins":1,"damageDealt":429338,"planesKilled":21,"xp":6500,"basicXp":0},
+              "fragsInfo":{"frags":5}}}
+            """);
+        var publicRecord = new JObject {
+            ["recordTime"] = publicStart.ToUnixTimeMilliseconds(),
+            ["battleTypeInfoList"] = new JObject { ["PVP"] = publicMode },
+            ["shipInfoBattleList"] = new JArray(new JObject {
+                ["shipInfo"] = new JObject { ["shipId"] = 3539940816L },
+                ["typeInfo"] = new JObject { ["PVP_SOLO"] = publicMode, ["RANK"] = publicMode } })
+        };
+        var publicData = new JObject {
+            ["userInfo"] = new JObject { ["server"] = "asia", ["accountId"] = 123 },
+            ["recentInfo"] = new JArray(publicRecord, publicRecord.DeepClone())
+        };
+        var periods = YuyukoHistory.Parse(publicData, "asia", "123");
+        Check(periods.Length == 1 && periods.Single().Ships.Single().Stats is { Planes: 21, Xp: null } &&
+            YuyukoHistory.Parse(publicData, "asia", "124").Length == 0 &&
+            YuyukoHistory.Parse(publicData, "eu", "123").Length == 0,
+            "Public battles exclude duplicates, wrong profiles, non-random modes and premium XP");
+        var totalsForShip = new ReplayStatsClient.AccountMode("pvp_solo", 2, 1, 429338, 5, 4270, 21);
+        ReplayStatsClient.AccountTotals Career(ReplayStatsClient.AccountMode mode) =>
+            new("123", false, [], [new("3539940816", mode)], null, null, null);
+        Check(YuyukoHistory.Select(periods, onlineDay.AddDays(-1), publicStart, Career(totalsForShip))?.Ships.Single().Stats.Xp == 4270 &&
+            YuyukoHistory.Select(periods, onlineDay.AddDays(-1), publicStart, Career(totalsForShip with { Planes = 20 }))?.Ships.Single().Stats.Xp == null &&
+            YuyukoHistory.Select(periods, onlineDay.AddDays(2), publicStart.AddDays(3), null) == null &&
+            YuyukoHistory.Select(periods, onlineDay.AddDays(-1), publicStart.AddHours(-1), null) == null,
+            "Only exact ship counters in range can supply missing base XP");
+        publicRecord["battleTypeInfoList"]!["PVP"]!["battleInfo"]!["battleInfo"]!["wins"] = 2;
+        publicData["recentInfo"] = new JArray(publicRecord);
+        Check(YuyukoHistory.Parse(publicData, "asia", "123").Length == 0, "Reject conflicting public ship totals");
         var longRecent = OnlineRecent.Select([new("pvp_solo", chartData, [week])], onlineDay.AddDays(2), 20);
         Check(longRecent?.Modes.Single().Battles == 4, "Online Recent does not count a covered day again inside a weekly bucket");
         var shipTable = OnlineRecent.ParseShips("""

@@ -7,228 +7,306 @@
         xmlns:cvt="clr-namespace:ApeRadar.Utils.Converters"
         xmlns:model="clr-namespace:ApeRadar.Models"
         mc:Ignorable="d"
-        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource InterfaceFont}" TextOptions.TextFormattingMode="Display" Title="{DynamicResource WindowTitleConfig}" Width="960" Height="722" MinWidth="700" MinHeight="430" WindowStartupLocation="CenterOwner" FontSize="13">
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource InterfaceFont}" TextOptions.TextFormattingMode="Display" Title="{DynamicResource WindowTitleConfig}" Width="820" Height="656" MinWidth="700" MinHeight="430" WindowStartupLocation="CenterOwner" FontSize="13">
     <Window.Resources>
         <cvt:ComboBoxSecondaryServerVisibilityConverter x:Key="CvtSecondaryServer"/>
+        <Style x:Key="Section" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="18,14,18,8"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+        <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Padding" Value="18,8"/>
+        </Style>
     </Window.Resources>
-    <DockPanel Margin="22,18,22,18">
+    <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="{DynamicResource BtnCancel}" MinWidth="80" Margin="0,0,8,0" IsCancel="True"/>
             <Button Content="{DynamicResource BtnSave}" MinWidth="88" IsDefault="True" Click="BtnSave_Click"
                     BorderBrush="{DynamicResource Accent}" FontWeight="SemiBold"/>
         </StackPanel>
-        <TabControl>
-            <TabItem Header="{DynamicResource TabHeaderGeneral}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="18,20">
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="148" Content="{DynamicResource LabelGamePath}" VerticalAlignment="Center"/>
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="{DynamicResource BtnBrowse}" Click="BtnBrowse_Click" Margin="8,0,0,0"/>
-                                <ComboBox x:Name="ComboBoxGamePath" IsEditable="True" IsTextSearchEnabled="False" Height="31"
-                                          SelectionChanged="GamePath_SelectionChanged"/>
-                            </DockPanel>
-                        </DockPanel>
-                        <StackPanel Margin="148,0,0,16">
-                            <CheckBox x:Name="AutoStartWithGame" Content="{DynamicResource AutoStartWithGame}"/>
-                            <TextBlock Text="{DynamicResource AutoStartWithGameHint}" Foreground="{DynamicResource Muted}"
-                                       Margin="0,4,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="148" Content="{DynamicResource LabelServer}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ComboBoxServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="230" Height="31" HorizontalAlignment="Left" >
-                                <model:ListItem Content="{DynamicResource ComboBoxItemServerAuto}" Value="AUTO"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
-                                    <model:ListItem Content="{DynamicResource ComboBoxItemServerCN}" Value="CN"/>
-                            </ComboBox>
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="148,0,0,14">
-                            <CheckBox x:Name="ChkBoxSecondaryServerEnabled" Content="{DynamicResource ChkBoxSecondaryServerEnabled}" Margin="0,0,12,0"/>
-                            <ComboBox x:Name="ComboBoxSecondaryServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="120" Height="31" HorizontalAlignment="Left" Visibility="{Binding IsChecked, Converter={StaticResource CvtSecondaryServer}, ElementName=ChkBoxSecondaryServerEnabled}">
-                                <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
-                            </ComboBox>
-                        </StackPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="148" Content="{DynamicResource LabelInterfaceLanguage}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ComboBoxInterfaceLanguage" AutomationProperties.Name="{DynamicResource LabelInterfaceLanguage}"
-                                      DisplayMemberPath="Content" SelectedValuePath="Value" Width="230" Height="31" HorizontalAlignment="Left">
-                                <model:ListItem Content="{DynamicResource ComboBoxItemLanguageAuto}" Value="AUTO"/>
-                                <model:ListItem Content="English" Value="EN_US"/>
-                                <model:ListItem Content="繁體中文" Value="ZH_TW"/>
-                                <model:ListItem Content="简体中文" Value="ZH_CN"/>
-                            </ComboBox>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="148" Content="{DynamicResource LabelShipNameLanguage}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ComboBoxShipNameLanguage" AutomationProperties.Name="{DynamicResource LabelShipNameLanguage}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="230" Height="31" HorizontalAlignment="Left" >
-                                <model:ListItem Content="{DynamicResource ShipNamesFollowInterface}" Value="AUTO"/>
-                                <model:ListItem Content="English" Value="EN_US"/>
-                                <model:ListItem Content="繁體中文" Value="ZH_TW"/>
-                                <model:ListItem Content="简体中文" Value="ZH_CN"/>
-                            </ComboBox>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="148" Content="{DynamicResource LabelAPIType}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ComboBoxAPIType" DisplayMemberPath="Content" SelectedValuePath="Value" Width="330" Height="31" HorizontalAlignment="Left" >
-                                <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeVortex}" Value="VORTEX"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublic}" Value="WG_PUBLIC"/>
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublicWithYuyukoProxy}" Value="WG_PUBLIC_WITH_YUYUKO_PROXY"/>
-                            </ComboBox>
-                        </DockPanel>
-                        <StackPanel Margin="148,0,0,12">
-                            <CheckBox x:Name="AutomaticUpdates" Content="{DynamicResource AutomaticUpdates}" Margin="0,4,0,8"/>
-                            <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
-                                    HorizontalAlignment="Left" Padding="12,5"/>
-                        </StackPanel>
-                        <StackPanel Margin="148,2,0,0">
-                            <WrapPanel>
-                                <Button x:Name="ReportIssueButton" Content="{DynamicResource ReportIssue}" Click="ReportIssue_Click"
-                                        Padding="12,5" Margin="0,0,8,4"/>
-                                <Button Content="{DynamicResource OpenIssueLog}" Click="OpenIssueLog_Click"
-                                        Padding="12,5" Margin="0,0,0,4"/>
-                            </WrapPanel>
-                            <TextBlock Text="{DynamicResource ReportIssueHint}" Foreground="{DynamicResource Muted}"
-                                       TextWrapping="Wrap" Margin="0,4,0,0"/>
-                        </StackPanel>
+        <TabControl x:Name="SettingsTabs" Background="Transparent" BorderThickness="0" Padding="0,10,0,0">
+            <TabItem x:Name="GeneralTab" Header="{DynamicResource TabHeaderGeneral}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource SettingsGame}"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelGamePath}" VerticalAlignment="Center"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{DynamicResource BtnBrowse}" Click="BtnBrowse_Click" Margin="8,0,0,0"/>
+                                        <ComboBox x:Name="ComboBoxGamePath" IsEditable="True" IsTextSearchEnabled="False" Height="38"
+                                                  SelectionChanged="GamePath_SelectionChanged">
+                                            <ComboBox.Resources>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="Padding" Value="5,0"/>
+                                                </Style>
+                                            </ComboBox.Resources>
+                                        </ComboBox>
+                                    </DockPanel>
+                                </DockPanel>
+                                <StackPanel Margin="176,0,0,16">
+                                    <CheckBox x:Name="AutoStartWithGame" Content="{DynamicResource AutoStartWithGame}"/>
+                                    <TextBlock Text="{DynamicResource AutoStartWithGameHint}" Foreground="{DynamicResource Muted}"
+                                               Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelServer}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ComboBoxServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="288" Height="31" HorizontalAlignment="Left" >
+                                        <model:ListItem Content="{DynamicResource ComboBoxItemServerAuto}" Value="AUTO"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
+                                            <model:ListItem Content="{DynamicResource ComboBoxItemServerCN}" Value="CN"/>
+                                    </ComboBox>
+                                </DockPanel>
+                                <WrapPanel Margin="176,0,0,14">
+                                    <CheckBox x:Name="ChkBoxSecondaryServerEnabled" Content="{DynamicResource ChkBoxSecondaryServerEnabled}" Margin="0,0,12,0"/>
+                                    <ComboBox x:Name="ComboBoxSecondaryServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="120" Height="31" HorizontalAlignment="Left" Visibility="{Binding IsChecked, Converter={StaticResource CvtSecondaryServer}, ElementName=ChkBoxSecondaryServerEnabled}">
+                                        <model:ListItem Content="{DynamicResource ComboBoxItemServerRU}" Value="RU"/>
+                                                <model:ListItem Content="{DynamicResource ComboBoxItemServerEU}" Value="EU"/>
+                                                <model:ListItem Content="{DynamicResource ComboBoxItemServerNA}" Value="NA"/>
+                                                <model:ListItem Content="{DynamicResource ComboBoxItemServerASIA}" Value="ASIA"/>
+                                    </ComboBox>
+                                </WrapPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelAPIType}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ComboBoxAPIType" DisplayMemberPath="Content" SelectedValuePath="Value" Width="330" Height="31" HorizontalAlignment="Left" >
+                                        <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeVortex}" Value="VORTEX"/>
+                                                <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublic}" Value="WG_PUBLIC"/>
+                                                <model:ListItem Content="{DynamicResource ComboBoxItemAPITypeWGPublicWithYuyukoProxy}" Value="WG_PUBLIC_WITH_YUYUKO_PROXY"/>
+                                    </ComboBox>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource SettingsLanguage}"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelInterfaceLanguage}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ComboBoxInterfaceLanguage" AutomationProperties.Name="{DynamicResource LabelInterfaceLanguage}"
+                                              DisplayMemberPath="Content" SelectedValuePath="Value" Width="288" Height="31" HorizontalAlignment="Left">
+                                        <model:ListItem Content="{DynamicResource ComboBoxItemLanguageAuto}" Value="AUTO"/>
+                                        <model:ListItem Content="English" Value="EN_US"/>
+                                        <model:ListItem Content="繁體中文" Value="ZH_TW"/>
+                                        <model:ListItem Content="简体中文" Value="ZH_CN"/>
+                                    </ComboBox>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelShipNameLanguage}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ComboBoxShipNameLanguage" AutomationProperties.Name="{DynamicResource LabelShipNameLanguage}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="288" Height="31" HorizontalAlignment="Left" >
+                                        <model:ListItem Content="{DynamicResource ShipNamesFollowInterface}" Value="AUTO"/>
+                                        <model:ListItem Content="English" Value="EN_US"/>
+                                        <model:ListItem Content="繁體中文" Value="ZH_TW"/>
+                                        <model:ListItem Content="简体中文" Value="ZH_CN"/>
+                                    </ComboBox>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="{DynamicResource TabHeaderAppearance}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="18,20">
-                        <TextBlock Text="{DynamicResource AppearanceTypography}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                        <DockPanel Margin="0,0,0,8">
-                            <CheckBox x:Name="CustomFontEnabled" DockPanel.Dock="Left" Width="166"
-                                      VerticalAlignment="Center" Content="{DynamicResource UseCustomFont}"/>
-                            <WrapPanel IsEnabled="{Binding IsChecked, ElementName=CustomFontEnabled}">
-                                <ComboBox x:Name="FontChoice" Width="245" Height="31"
-                                          AutomationProperties.Name="{DynamicResource FeaturedFonts}"
-                                          SelectionChanged="FontChoice_SelectionChanged"/>
-                                <CheckBox x:Name="ShowAllFonts" VerticalAlignment="Center" Margin="10,0,0,0"
-                                          Content="{DynamicResource ShowAllFonts}" Click="ShowAllFonts_Click"/>
-                            </WrapPanel>
-                        </DockPanel>
-                        <Border Margin="166,0,0,14" CornerRadius="6" Padding="10,5" HorizontalAlignment="Left"
-                                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
-                            <TextBlock x:Name="FontPreview" Text="{DynamicResource FontSample}" Foreground="{DynamicResource Ink}"
-                                       FontSize="16" TextWrapping="Wrap"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource AppearanceTypography}"/>
+                                <DockPanel Margin="0,0,0,8">
+                                    <CheckBox x:Name="CustomFontEnabled" DockPanel.Dock="Left" Width="176"
+                                              VerticalAlignment="Center" Content="{DynamicResource UseCustomFont}"/>
+                                    <WrapPanel IsEnabled="{Binding IsChecked, ElementName=CustomFontEnabled}">
+                                        <ComboBox x:Name="FontChoice" Width="245" Height="31"
+                                                  AutomationProperties.Name="{DynamicResource FeaturedFonts}"
+                                                  SelectionChanged="FontChoice_SelectionChanged"/>
+                                        <CheckBox x:Name="ShowAllFonts" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                  Content="{DynamicResource ShowAllFonts}" Click="ShowAllFonts_Click"/>
+                                    </WrapPanel>
+                                </DockPanel>
+                                <Border Margin="176,0,0,14" CornerRadius="6" Padding="10,5" HorizontalAlignment="Left"
+                                        Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+                                    <TextBlock x:Name="FontPreview" Text="{DynamicResource FontSample}" Foreground="{DynamicResource Ink}"
+                                               FontSize="{Binding Value, ElementName=SliderPlayerColumnFontSize}" TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
                         </Border>
-                        <CheckBox x:Name="ChkBoxShowDevastatingStrikes" Margin="4,0,0,12"
-                                  Content="{DynamicResource ShowDevastatingStrikes}"/>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="166" Content="{DynamicResource LabelColorStyle}" VerticalAlignment="Center"/>
-                            <ComboBox x:Name="ComboBoxColorStyle" Width="230" Height="31" HorizontalAlignment="Left" >
-                                <ComboBoxItem Content="{DynamicResource ComboBoxItemNoColor}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItem4Colors}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItem8Colors}"/>
-                                    <ComboBoxItem Content="{DynamicResource ComboBoxItemRainbow}"/>
-                            </ComboBox>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="166" Content="{DynamicResource LabelFontSizePlayerColumn}" VerticalAlignment="Center"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="SliderPlayerColumnFontSize" Width="180" Minimum="10" Maximum="22" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ElementName=SliderPlayerColumnFontSize, Path=Value, StringFormat=0}" Width="36"
-                                           TextAlignment="Right" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource SettingsTable}"/>
+                                <CheckBox x:Name="ChkBoxShowDevastatingStrikes" Margin="176,0,0,12"
+                                          Content="{DynamicResource ShowDevastatingStrikes}"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelColorStyle}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ComboBoxColorStyle" Width="288" Height="31" HorizontalAlignment="Left" >
+                                        <ComboBoxItem Content="{DynamicResource ComboBoxItemNoColor}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItem4Colors}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItem8Colors}"/>
+                                            <ComboBoxItem Content="{DynamicResource ComboBoxItemRainbow}"/>
+                                    </ComboBox>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelFontSizePlayerColumn}" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Slider x:Name="SliderPlayerColumnFontSize" Width="242" Minimum="10" Maximum="22" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ElementName=SliderPlayerColumnFontSize, Path=Value, StringFormat=0}" Width="36"
+                                                   TextAlignment="Right" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Label Width="176" Content="{DynamicResource LabelFontSizeStatisticsColumn}" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Slider x:Name="SliderStatisticsColumnFontSize" Width="242" Minimum="10" Maximum="22" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding ElementName=SliderStatisticsColumnFontSize, Path=Value, StringFormat=0}" Width="36"
+                                                   TextAlignment="Right" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </StackPanel>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <Label Width="166" Content="{DynamicResource LabelFontSizeStatisticsColumn}" VerticalAlignment="Center"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="SliderStatisticsColumnFontSize" Width="180" Minimum="10" Maximum="22" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ElementName=SliderStatisticsColumnFontSize, Path=Value, StringFormat=0}" Width="36"
-                                           TextAlignment="Right" VerticalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="BackgroundTab" Header="{DynamicResource SettingsBackdrop}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource AppearanceBackground}"/>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Label Width="176" DockPanel.Dock="Left" Content="{DynamicResource BackgroundPresets}"
+                                           Target="{Binding ElementName=BackgroundPresets}" VerticalAlignment="Center"/>
+                                    <ListBox x:Name="BackgroundPresets" SelectedValuePath="Hex" HorizontalAlignment="Left"
+                                             Background="Transparent" BorderThickness="0" Padding="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             AutomationProperties.Name="{DynamicResource BackgroundPresets}"
+                                             SelectionChanged="BackgroundPresets_SelectionChanged">
+                                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="2"/>
+                                                <Setter Property="Margin" Value="0,0,3,3"/>
+                                                <Setter Property="ToolTip" Value="{Binding Title}"/>
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="SwatchOutline" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="1"
+                                                                    BorderBrush="Transparent">
+                                                                <ContentPresenter/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="SwatchOutline" Property="BorderBrush" Value="{DynamicResource Muted}"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="SwatchOutline" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                                                    <Setter TargetName="SwatchOutline" Property="Background" Value="{DynamicResource Focus}"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                    <Setter TargetName="SwatchOutline" Property="BorderBrush" Value="{DynamicResource Ink}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="23" Height="23" CornerRadius="4" Background="{Binding Brush}"
+                                                        BorderBrush="{DynamicResource Muted}" BorderThickness="1"/>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,12">
+                                    <CheckBox x:Name="BackgroundColorEnabled" DockPanel.Dock="Left" Width="176"
+                                              VerticalAlignment="Center" Content="{DynamicResource UseBackgroundColor}"
+                                              Checked="BackgroundColorEnabled_Changed" Unchecked="BackgroundColorEnabled_Changed"/>
+                                    <WrapPanel IsEnabled="{Binding IsChecked, ElementName=BackgroundColorEnabled}">
+                                        <Border x:Name="ColorSwatch" CornerRadius="4" Width="24" Height="24" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Margin="0,0,7,0"/>
+                                        <TextBox x:Name="BackgroundColorText" Width="102" MaxLength="7" TextChanged="BackgroundColorText_Changed"
+                                                 AutomationProperties.Name="{DynamicResource UseBackgroundColor}"/>
+                                        <Button Content="{DynamicResource ChooseBackgroundColor}" Click="ChooseBackgroundColor_Click" Margin="7,0,0,0"/>
+                                    </WrapPanel>
+                                </DockPanel>
                             </StackPanel>
-                        </DockPanel>
-                        <Border Background="{DynamicResource Edge}" Height="1" Margin="0,8,0,18"/>
-                        <TextBlock Text="{DynamicResource AppearanceBackground}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                        <DockPanel Margin="0,0,0,8">
-                            <Label Width="166" DockPanel.Dock="Left" Content="{DynamicResource BackgroundPresets}"
-                                   Target="{Binding ElementName=BackgroundPresets}" VerticalAlignment="Center"/>
-                            <ListBox x:Name="BackgroundPresets" SelectedValuePath="Hex" HorizontalAlignment="Left"
-                                     Background="Transparent" BorderThickness="0" Padding="0"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     AutomationProperties.Name="{DynamicResource BackgroundPresets}"
-                                     SelectionChanged="BackgroundPresets_SelectionChanged">
-                                <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Padding" Value="2"/>
-                                        <Setter Property="Margin" Value="0,0,3,3"/>
-                                        <Setter Property="ToolTip" Value="{Binding Title}"/>
-                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border x:Name="SwatchOutline" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="1"
-                                                            BorderBrush="Transparent">
-                                                        <ContentPresenter/>
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="SwatchOutline" Property="BorderBrush" Value="{DynamicResource Muted}"/>
-                                                        </Trigger>
-                                                        <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="SwatchOutline" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                                                            <Setter TargetName="SwatchOutline" Property="Background" Value="{DynamicResource Focus}"/>
-                                                        </Trigger>
-                                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                                            <Setter TargetName="SwatchOutline" Property="BorderBrush" Value="{DynamicResource Ink}"/>
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Width="23" Height="23" CornerRadius="4" Background="{Binding Brush}"
-                                                BorderBrush="{DynamicResource Muted}" BorderThickness="1"/>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,12">
-                            <CheckBox x:Name="BackgroundColorEnabled" DockPanel.Dock="Left" Width="166"
-                                      VerticalAlignment="Center" Content="{DynamicResource UseBackgroundColor}"
-                                      Checked="BackgroundColorEnabled_Changed" Unchecked="BackgroundColorEnabled_Changed"/>
-                            <WrapPanel IsEnabled="{Binding IsChecked, ElementName=BackgroundColorEnabled}">
-                                <Border x:Name="ColorSwatch" CornerRadius="4" Width="24" Height="24" BorderBrush="{DynamicResource Edge}" BorderThickness="1" Margin="0,0,7,0"/>
-                                <TextBox x:Name="BackgroundColorText" Width="84" MaxLength="7" TextChanged="BackgroundColorText_Changed"
-                                         AutomationProperties.Name="{DynamicResource UseBackgroundColor}"/>
-                                <Button Content="{DynamicResource ChooseBackgroundColor}" Click="ChooseBackgroundColor_Click" Margin="7,0,0,0"/>
-                            </WrapPanel>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,8">
-                            <CheckBox x:Name="BackgroundImageEnabled" DockPanel.Dock="Left" Width="166"
-                                      VerticalAlignment="Center" Content="{DynamicResource UseBackgroundImage}"/>
-                            <DockPanel IsEnabled="{Binding IsChecked, ElementName=BackgroundImageEnabled}">
-                                <Button DockPanel.Dock="Right" Content="{DynamicResource BtnBrowse}" Click="ChooseBackgroundImage_Click" Margin="7,0,0,0"/>
-                                <TextBox x:Name="BackgroundImageFile" AutomationProperties.Name="{DynamicResource BackgroundImageLabel}"/>
-                            </DockPanel>
-                        </DockPanel>
-                        <DockPanel Margin="0,0,0,12" IsEnabled="{Binding IsChecked, ElementName=BackgroundImageEnabled}">
-                            <Label Width="166" Content="{DynamicResource ImageVisibility}" Target="{Binding ElementName=ImageOpacity}"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="ImageOpacity" Width="180" Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
-                                <TextBlock Width="44" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Value, ElementName=ImageOpacity, StringFormat={}{0:0}%}"/>
+                        </Border>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource SettingsImage}"/>
+                                <DockPanel Margin="0,0,0,8">
+                                    <CheckBox x:Name="BackgroundImageEnabled" DockPanel.Dock="Left" Width="176"
+                                              VerticalAlignment="Center" Content="{DynamicResource UseBackgroundImage}"/>
+                                    <DockPanel IsEnabled="{Binding IsChecked, ElementName=BackgroundImageEnabled}">
+                                        <Button DockPanel.Dock="Right" Content="{DynamicResource BtnBrowse}" Click="ChooseBackgroundImage_Click" Margin="7,0,0,0"/>
+                                        <TextBox x:Name="BackgroundImageFile" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{DynamicResource BackgroundImageLabel}"/>
+                                    </DockPanel>
+                                </DockPanel>
+                                <DockPanel Margin="0,0,0,12" IsEnabled="{Binding IsChecked, ElementName=BackgroundImageEnabled}">
+                                    <Label Width="176" Content="{DynamicResource ImageVisibility}" Target="{Binding ElementName=ImageOpacity}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Slider x:Name="ImageOpacity" Width="242" Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                        <TextBlock Width="44" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Value, ElementName=ImageOpacity, StringFormat={}{0:0}%}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <CheckBox x:Name="GlassEnabled" Margin="0,8,0,8" Content="{DynamicResource UseGlass}"/>
+                                <DockPanel IsEnabled="{Binding IsChecked, ElementName=GlassEnabled}">
+                                    <Label Width="176" Content="{DynamicResource GlassTransparency}" Target="{Binding ElementName=GlassAmount}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Slider x:Name="GlassAmount" Width="242" Minimum="15" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
+                                        <TextBlock Width="44" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Value, ElementName=GlassAmount, StringFormat={}{0:0}%}"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </StackPanel>
-                        </DockPanel>
-                        <CheckBox x:Name="GlassEnabled" Margin="0,0,0,8" Content="{DynamicResource UseGlass}"/>
-                        <DockPanel IsEnabled="{Binding IsChecked, ElementName=GlassEnabled}">
-                            <Label Width="166" Content="{DynamicResource GlassTransparency}" Target="{Binding ElementName=GlassAmount}"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Slider x:Name="GlassAmount" Width="180" Minimum="15" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
-                                <TextBlock Width="44" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Value, ElementName=GlassAmount, StringFormat={}{0:0}%}"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="{DynamicResource SettingsSupport}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource SettingsUpdate}"/>
+                                <StackPanel Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                        <TextBlock Text="{DynamicResource LabelSoftwareVersion}" Foreground="{DynamicResource Muted}"/>
+                                        <TextBlock x:Name="AppVersion" Margin="12,0,0,0" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="AutomaticUpdates" Content="{DynamicResource AutomaticUpdates}" Margin="0,4,0,8"/>
+                                    <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
+                                            HorizontalAlignment="Left" Padding="12,5"/>
+                                </StackPanel>
                             </StackPanel>
-                        </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Section}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource ReportIssue}"/>
+                                <StackPanel Margin="0">
+                                    <WrapPanel>
+                                        <Button x:Name="ReportIssueButton" Content="{DynamicResource ReportIssue}" Click="ReportIssue_Click"
+                                                Padding="12,5" Margin="0,0,8,4"/>
+                                        <Button Content="{DynamicResource OpenIssueLog}" Click="OpenIssueLog_Click"
+                                                Padding="12,5" Margin="0,0,0,4"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="{DynamicResource ReportIssueHint}" Foreground="{DynamicResource Muted}"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -173,7 +173,7 @@ namespace ApeRadar.Utils
             return null;
         }
 
-        internal static Summary? Select(Mode[] source, DateOnly today, int days)
+        internal static Summary? Select(Mode[] source, DateOnly today, int days, DateOnly? before = null)
         {
             var start = days == 0 ? DateOnly.MinValue : today.AddDays(1 - days);
             var used = new List<Bucket>();
@@ -184,9 +184,9 @@ namespace ApeRadar.Utils
             var shipIntervals = new Dictionary<(string, string), Bucket[]>();
             foreach (var mode in source)
             {
-                var daily = mode.Daily.Where(bucket => bucket.From >= start && bucket.To <= today).ToArray();
+                var daily = mode.Daily.Where(bucket => bucket.From >= start && bucket.To <= today && (before == null || bucket.To < before)).ToArray();
                 var weekly = days is 0 or > 7
-                    ? mode.Weekly.Where(bucket => bucket.From >= start && bucket.To <= today).ToArray() : [];
+                    ? mode.Weekly.Where(bucket => bucket.From >= start && bucket.To <= today && (before == null || bucket.To < before)).ToArray() : [];
                 var selected = weekly.Concat(daily.Where(bucket =>
                     !weekly.Any(week => week.From <= bucket.From && week.To >= bucket.To))).ToArray();
                 if (selected.Length == 0) continue;
@@ -232,6 +232,12 @@ namespace ApeRadar.Utils
             return new Summary(from, to, counts.ToArray(), coverage.Count != Modes.Length ||
                 completeDays != today.DayNumber - (days == 0 ? from : start).DayNumber + 1, ships.ToArray(), completeDays,
                 modeIntervals, shipIntervals);
+        }
+
+        internal static Summary? EarlierHistory(Mode[] source, DateOnly today, int days, DateTimeOffset boundary)
+        {
+            // Discard the entire nightly bucket crossing the other provider's baseline.
+            return Select(source, today, days, PlayedDay(boundary));
         }
 
         internal static int UncoveredReplays(Summary summary, ReplayPostBattle.ParticipantExperience[] replays) =>

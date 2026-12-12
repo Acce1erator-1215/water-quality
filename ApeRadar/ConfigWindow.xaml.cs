@@ -178,6 +178,7 @@ namespace ApeRadar
         {
             InitializeComponent();
             SourceInitialized += (_, _) => App.ThemeCaption(this);
+            AppVersion.Text = ApplicationUpdate.Current.ToString();
             AutoDetectGamePath();
             LoadSettings();
             ComboBoxGamePath.AddHandler(System.Windows.Controls.TextBox.TextChangedEvent, new TextChangedEventHandler(GamePath_TextChanged));
@@ -206,6 +207,9 @@ namespace ApeRadar
         private void ShowAppearanceError(string label, System.Windows.Controls.Control control)
         {
             System.Windows.MessageBox.Show(this, (string)FindResource(label), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            SettingsTabs.SelectedItem = control == ComboBoxGamePath ? GeneralTab : BackgroundTab;
+            SettingsTabs.UpdateLayout();
+            control.BringIntoView();
             control.Focus();
         }
 

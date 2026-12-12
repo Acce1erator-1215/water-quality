@@ -575,11 +575,10 @@
                 <Button x:Name="HistoryButton" Style="{StaticResource NavAction}" Click="History_Click"
                         Content="{DynamicResource History}" Tag="&#xE81C;"/>
                 <Button x:Name="RecentButton" Style="{StaticResource NavAction}" Click="Recent_Click"
-                        Content="{DynamicResource PersonalRecent}" Tag="&#xE823;"/>
-                <Button x:Name="OverallButton" Style="{StaticResource NavAction}" Click="Overall_Click"
-                        Content="{DynamicResource PersonalOverall}" Tag="&#xE77B;"/>
+                        Content="{DynamicResource NavPlayerStats}" Tag="&#xE823;" ToolTip="{DynamicResource NavPlayerStatsHint}"
+                        Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
                 <Button x:Name="PlayerTrackerButton" Style="{StaticResource NavAction}" Click="PlayerTracker_Click"
-                        Content="{DynamicResource PlayerTracker}" Tag="&#xE716;" Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
+                        Content="{DynamicResource PlayerTracker}" Tag="&#xE716;"/>
                 <Button x:Name="BtnOpen" Style="{StaticResource NavAction}" Click="BtnOpen_Click"
                         Content="{DynamicResource NavOpen}" Tag="&#xE8E5;" ToolTip="{DynamicResource NavOpenHint}"/>
                 <Border Height="1" Margin="6,4,6,0" Background="{DynamicResource Edge}"/>
