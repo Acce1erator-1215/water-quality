@@ -193,7 +193,14 @@ test("Asia coordinator counts successful unique baselines, stops at target and r
   now+=day;
   await restarted.alarm();
   assert.equal(restarted.status().refreshed,6);
-  db.exec("UPDATE progress SET cursor=json_set(cursor,'$.budget.writes',68000)");
+  assert.deepEqual(restarted.status().limits,{writes:90000,requests:90000,gbSeconds:11700});
+  for (const [key,value] of Object.entries(restarted.status().limits)) {
+    db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.pausedUntil',null,'$.budget.writes',0,'$.budget.requests',0,'$.budget.gbSeconds',0,?,?)").run("$.budget."+key,value-1);
+    now+=60;
+    await restarted.alarm();
+    assert.equal(restarted.status().refreshed,6);
+    assert.ok(restarted.status().pausedUntil>now);
+  }
   now+=60;
   await restarted.alarm();
   assert.equal(restarted.status().refreshed,6);

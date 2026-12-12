@@ -4,7 +4,8 @@ import { boundary, collect, day, fetchJson } from "./collect.js";
 
 export const target = 40000;
 const batch = 6;
-const limits = {writes:68000, requests:70000, gbSeconds:7500};
+// Keep ten percent outside the estimated background budget.
+const limits = {writes:90000, requests:90000, gbSeconds:11700};
 const utcDay = t=>Math.floor(t/day);
 const base = "https://clans.worldofwarships.asia/api/";
 const now = () => Math.floor(Date.now()/1000);
@@ -87,7 +88,7 @@ export class Population extends DurableObject {
     // Persist reservation before fan-out. Leave headroom for the interactive APIs,
     // migrations, alarm retries and the separate usage service.
     const cost=fresh ? 3*batch+4 : batch+4;
-    if (budget.writes+cost>limits.writes || budget.requests+8>limits.requests ||
+    if (budget.writes+cost+4*batch>limits.writes || budget.requests+8>limits.requests ||
         budget.gbSeconds+6>limits.gbSeconds || reset-t<45 || cycle+day-t<45) {
       if (retrying) s.retries.unshift(...due);
       s.pausedUntil=Math.min(reset,cycle+day);
@@ -173,7 +174,8 @@ export class Population extends DurableObject {
       }
       if (results.includes("throttle") || failed>=4) throw Error("upstream");
       s.good=failed ? 0 : (s.good||0)+1;
-      if (s.good>=5) s.interval=12;
+      if (failed) s.interval=Math.max(15,s.interval);
+      else if (s.good>=5) s.interval=8;
       s.failures=0;
       s.reason=null;
     } catch (error) {
