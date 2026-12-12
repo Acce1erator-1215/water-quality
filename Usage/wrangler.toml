@@ -18,3 +18,7 @@ class_name = "Usage"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Usage"]
+
+[[services]]
+binding = "RECENT"
+service = "water-quality-recent"

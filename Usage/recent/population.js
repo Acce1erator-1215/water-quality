@@ -38,8 +38,15 @@ export class Population extends DurableObject {
   }
   status() {
     const {size,cursor} = this.sql.exec("SELECT size,cursor FROM progress WHERE id=1").one();
-    const {checked,updated,pausedUntil,failures,reason,budget,interval,refreshed} = JSON.parse(cursor);
-    return {region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,budget,limits,checked:checked || 0,updated:updated || null,
+    const {checked,updated,pausedUntil,failures,reason,budget,interval,refreshed,scanning,samples=[],pace} = JSON.parse(cursor);
+    const at=now();
+    const recent=samples.filter(([ts])=>ts>=at-300);
+    const elapsed=Math.min(300,at-(recent[0]?.[0] ?? at));
+    const added=recent.slice(1).reduce((total,row)=>total+row[1],0);
+    const speed=elapsed>=30 ? Math.round(added*3600/elapsed) : null;
+    return {region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
+      at,scanning:!!scanning,speed,elapsed,pace,batch,
+      budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
       pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
   }
   async remove(id) {
@@ -182,6 +189,16 @@ export class Population extends DurableObject {
     if (size+added>=target) { s.clans=[]; s.queue=[]; }
     budget.gbSeconds+=Math.ceil((Date.now()-started)*0.014)/100+0.12-6;
     budget.gbSeconds=Math.ceil(budget.gbSeconds*100)/100;
+    // Reuse the progress write. Count successful inserts, not HTTP attempts.
+    const finished=now();
+    s.samples=(s.samples || []).filter(([ts])=>ts>=finished-300);
+    s.samples.push([finished,added]);
+    if (fresh && !s.failures && added) {
+      const weight=s.pace ? 0.1 : 1;
+      const blend=(key,value)=>Math.round(((s.pace?.[key]||0)*(1-weight)+value*weight)*100)/100;
+      s.pace={seconds:blend("seconds",Math.max(s.interval,finished-t+1)),
+        added:blend("added",added),gb:blend("gb",(Date.now()-started)*0.00014+0.12)};
+    }
     persist(added);
   }
 }

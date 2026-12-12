@@ -112,6 +112,7 @@ async function refresh() {
   request?.abort();
   const pending = new AbortController();
   request = pending;
+  refreshCloud(pending.signal);
   const range = rangeSelected();
   try {
     const response = await fetch(`/api/stats?range=${range}`, {
@@ -169,3 +170,78 @@ new ResizeObserver(render).observe(canvas);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
 refresh();
+
+// Forecast by batches, including the Asia rollover (21 UTC) and daily budget reset (00 UTC).
+function completion(d) {
+  if (!d.pace || !d.batch || d.enrolled>=d.target) return null;
+  let t=d.at, n=d.enrolled, due=d.scanning ? Math.max(0,n-d.refreshed) : 0;
+  let used={writes:0,requests:0,gbSeconds:0,...d.budget};
+  const day=86400;
+  const cycle=t=>Math.floor((t+10800)/day);
+  for (let i=0;i<250000 && t<d.at+day*45;i++) {
+    const reset=(Math.floor(t/day)+1)*day, rollover=(cycle(t)+1)*day-10800;
+    const start=t, boundary=Math.min(reset,rollover);
+    const writes=due>0 ? d.batch+4 : 3*d.batch+4;
+    if (d.pausedUntil>t) t=Math.min(boundary,d.pausedUntil);
+    else if (t+45>=boundary || used.writes+writes>d.limits.writes ||
+             used.requests+8>d.limits.requests || used.gbSeconds+6>d.limits.gbSeconds) t=boundary;
+    else {
+      used.writes+=writes; used.requests+=8; used.gbSeconds+=d.pace.gb;
+      if (due>0) due=Math.max(0,due-d.batch);
+      else n+=d.pace.added;
+      t+=d.pace.seconds;
+      if (n>=d.target) return t;
+    }
+    if (t>=reset) used={writes:0,requests:0,gbSeconds:0};
+    if (cycle(t)!==cycle(start)) due=n;
+  }
+  return null;
+}
+
+async function refreshCloud(signal) {
+  const el=id=>document.getElementById(id);
+  const state=el("cloud-state");
+  const fmt=v=>countFormat.format(v);
+  const when=t=>new Date(t*1000).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+  try {
+    const res=await fetch("/api/coverage",{cache:"no-store",signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});
+    if (!res.ok) throw Error();
+    const d=await res.json();
+    if (!d.target || signal.aborted) throw Error();
+    d.at ??= Math.floor(Date.now()/1000);
+    const done=d.enrolled>=d.target, paused=d.pausedUntil>d.at, stale=!paused && d.at-d.updated>180;
+    state.dataset.mode=stale || (paused && !done) ? "paused":"active";
+    state.textContent=stale ? "排程延遲" : paused && !done ?
+      (d.failures ? "來源重試中" : "等待額度或換日")+" · "+when(d.pausedUntil)+" 恢復" :
+      d.scanning ? "更新既有玩家" : done ? "已達目標" : "建檔中";
+    el("cloud-total").textContent=fmt(d.enrolled)+" / "+fmt(d.target)+" 人 · "+(100*d.enrolled/d.target).toFixed(2)+"%";
+    el("cloud-progress").max=d.target;
+    el("cloud-progress").value=d.enrolled;
+    el("cloud-window").textContent="實測新增速度";
+    el("cloud-speed").textContent=stale ? "—" : d.speed==null ? (paused || done ? "0 人／分":"採樣中") : fmt(Math.round(d.speed/6)/10)+" 人／分";
+    el("cloud-hour").textContent=d.speed==null || stale ? "近 5 分鐘" : "近 "+Math.ceil(d.elapsed/60)+" 分鐘 · 約 "+fmt(d.speed)+" 人／時";
+    const eta=stale ? null : completion(d);
+    el("cloud-eta").textContent=done ? "已達目標" : eta ? "約 "+when(eta) : "暫無估計";
+    el("cloud-remaining").textContent="剩餘 "+fmt(Math.max(0,d.target-d.enrolled))+" 人";
+    const rows=[["writes","寫入"," 次"],["requests","物件請求"," 次"],["gbSeconds","運算時間"," GB 秒"]];
+    el("quotas").replaceChildren(...rows.map(([key,title,unit])=>{
+      const row=document.createElement("div");
+      const meter=document.createElement("progress"), amount=document.createElement("span"), percent=document.createElement("b");
+      const max=d.limits[key], value=d.budget?.[key], ratio=value/max;
+      meter.max=max;
+      meter.setAttribute("aria-label",title);
+      if (value!=null) meter.value=value;
+      amount.textContent=(value==null?"—":fmt(value))+" / "+fmt(max)+unit;
+      percent.textContent=value==null?"—":(ratio*100).toFixed(2)+"%";
+      if (ratio>=.8) meter.style.setProperty("--bar",ratio>=.95?"#ff8989":"#ffcb79");
+      row.append(title,meter,amount,percent);
+      return row;
+    }));
+    el("cloud-last").textContent="最近批次 "+when(d.updated)+" · 本日已更新 "+fmt(d.refreshed)+" 人 · 累計檢查 "+fmt(d.checked)+" 次";
+    document.querySelector(".cloud-data").hidden=false;
+  } catch {
+    if (signal.aborted) return;
+    state.dataset.mode="paused";
+    state.textContent=document.querySelector(".cloud-data").hidden ? "暫時無法取得，稍後自動重試":"更新失敗 · 保留上次資料";
+  }
+}

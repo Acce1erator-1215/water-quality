@@ -17,6 +17,17 @@ const noCache = { "Cache-Control": "no-store" };
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/coverage" && request.method==="GET") {
+      const cache=caches.default;
+      const key=new Request(new URL("/api/coverage",url));
+      const cached=await cache.match(key);
+      if (cached) return cached;
+      const result=await env.RECENT.fetch("https://recent.internal/v1/coverage");
+      if (!result.ok) return new Response(null,{status:503,headers:noCache});
+      const response=Response.json(await result.json(),{headers:{"Cache-Control":"public, max-age=15"}});
+      await cache.put(key,response.clone());
+      return response;
+    }
     if (url.pathname === "/api/heartbeat") {
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
       if (request.headers.get("Content-Type") !== "application/octet-stream" ||
