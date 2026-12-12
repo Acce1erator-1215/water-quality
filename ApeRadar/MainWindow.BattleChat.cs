@@ -16,16 +16,18 @@ namespace ApeRadar
     {
         private sealed record ChatShip(string Name, string ShipType);
 
-        private void BattleChat_Click(object sender, RoutedEventArgs e)
+        private void BattleChat_Click(object sender, RoutedEventArgs e) => ShowBattleChat(this, null);
+
+        private void ShowBattleChat(Window parent, string? linked)
         {
             var archived = activeArchive;
             var battle = DataContext as Battlefield;
-            string? direct = archived?.LookupPath ?? (archived == null ? lastOpenedBattle : null);
+            string? direct = linked ?? archived?.LookupPath ?? (archived == null ? lastOpenedBattle : null);
             if (!string.Equals(Path.GetExtension(direct), ".wowsreplay", StringComparison.OrdinalIgnoreCase)) direct = null;
             string? owner = archived?.PlayerName ?? battle?.Allies.FirstOrDefault(player => player.Relation == "0")?.Name;
             DateTime? start = archived != null ? HistoryResults.Timestamp(archived.Stamp) : battle?.BattleStartTime.LocalDateTime;
             string gamePath = Properties.Settings.Default.GamePath;
-            var window = new Window { Title = T("BattleChat"), Owner = this, Width = Math.Min(880, Math.Max(600, ActualWidth)),
+            var window = new Window { Title = T("BattleChat"), Owner = parent, Width = Math.Min(880, Math.Max(600, ActualWidth)),
                 Height = Math.Min(650, Math.Max(400, ActualHeight)), MinWidth = 450, MinHeight = 285,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Background, Foreground = Foreground };
             window.SetResourceReference(FontFamilyProperty, "InterfaceFont");
@@ -174,7 +176,7 @@ namespace ApeRadar
                 var chooser = new Microsoft.Win32.OpenFileDialog { Filter = "World of Warships (*.wowsreplay)|*.wowsreplay" };
                 if (chooser.ShowDialog(window) == true) await Load(chooser.FileName);
             };
-            window.Loaded += async (_, _) => await Load(direct, findMatch: true);
+            window.Loaded += async (_, _) => await Load(direct, findMatch: linked == null);
             window.ShowDialog();
         }
     }

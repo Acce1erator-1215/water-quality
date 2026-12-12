@@ -421,7 +421,7 @@ namespace ApeRadar
                 divisionTable.ColumnHeaderHeight = shipTable.ColumnHeaderHeight = 34;
                 recentReport.Children.Add(ReportTable(shipTable));
                 ReportText(recentReport, $"{counts.Wins}W / {counts.Losses}L / {counts.Draws}D" +
-                    (counts.Unknown > 0 ? $" / {counts.Unknown} unknown" : ""), 12, "Muted");
+                    (counts.Unknown > 0 ? $" / {string.Format(T("HistoryUnknownCount"), counts.Unknown)}" : ""), 12, "Muted");
                 ReportText(recentReport, R("PersonalCoverage"), 12, "Muted");
             }
 

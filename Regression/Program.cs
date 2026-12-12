@@ -659,6 +659,7 @@ internal static class Program
         try { fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true, new CancellationToken(true)).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { canceled = true; }
         Check(canceled, "An obsolete request is canceled");
+        VerifyHistoryUpgrade();
         if (args.Length == 1)
         {
             int total = Directory.EnumerateFiles(Path.Combine(args[0], "replays"), "*.wowsreplay", SearchOption.AllDirectories).Count();
@@ -725,6 +726,38 @@ internal static class Program
         finally { settings.ColorStyle = oldColorStyle; }
     }
 
+    private static void VerifyHistoryUpgrade()
+    {
+        var old = new ApeRadar.Properties.Settings { RecordEncounters = false, EncounterDefaultApplied = false };
+        ApeRadar.MainWindow.ApplyEncounterDefault(old);
+        Check(old.RecordEncounters && old.EncounterDefaultApplied, "Migrate earlier encounter default");
+        old.RecordEncounters = false;
+        ApeRadar.MainWindow.ApplyEncounterDefault(old);
+        Check(!old.RecordEncounters, "Keep opt-out after migration");
+
+        var before = new ApeRadar.MainWindow.ShipSnapshot(DateTime.Today, 1000, 8, 3);
+        var after = new ApeRadar.MainWindow.ShipSnapshot(DateTime.Today.AddHours(1), 1002, 9, 4);
+        Check(before.Infer(after) == true && before.Infer(after with { Wins = 3 }) == false &&
+            before.Infer(after with { Battles = 10 }) == null && before.Infer(after with { Time = before.Time.AddMinutes(10) }) == null,
+            "Only suggest a result for one settled ship battle");
+        Check(ApeRadar.MainWindow.ShipSnapshot.Parse(
+            """{"battles_ship":{"string":"5000"},"battles":{"string":"5100"},"win_rate_ship":{"string":"50.0"}}""",
+            "2026.12.12 16:57:11") == null, "Ambiguous rounded win rates cannot imply a result");
+
+        var common = new JArray(Enumerable.Repeat(0, 32));
+        common[1] = 127500; common[4] = 32520; common[9] = 336000;
+        common[15] = true; common[24] = 1.5; common[30] = 1;
+        common[26] = false; common[27] = true; common[28] = false; common[29] = true;
+        var mods = JObject.Parse("""{"sse":[],"base":[],"mod":[[1,1.6,true,0]]}""");
+        var data = new JArray(0, 0, 0, 0, 2, 0, 0, new JArray(366311, 0, 0, 2103, 0), common, new JArray(0, 0, 0, mods, 0, 0));
+        var report = new JObject { ["privateDataList"] = data };
+        Check(ReplayPostBattle.ReadNetCredits(report) == 932595, "Round premium and bonuses separately");
+        common[27] = false;
+        Check(ReplayPostBattle.ReadNetCredits(report) == 1268595, "Only charge applied resupply costs");
+        data[8] = JValue.CreateNull();
+        Check(ReplayPostBattle.ReadNetCredits(report) == null, "Missing economics is not a zero balance");
+    }
+
     private static void VerifyReplayWindow(string path)
     {
         var arena = FileUtils.ReadReplayArenaInfo(path);
@@ -734,7 +767,10 @@ internal static class Program
         var stats = BattlePerformance.Build(board, mode, PersonalRating.LocalExpected());
         var owner = stats.Allies.Players.Single(row => row.Score.Account == board.OwnerAccount);
         string[] labels = [owner.Score.Damage?.ToString("N0") ?? "—", owner.Score.Experience?.ToString("N0") ?? "—",
-            owner.Rating?.Value.ToString("N0") ?? "—"];
+            owner.Rating?.Value.ToString("N0") ?? "—", board.NetCredits?.ToString("N0") ?? "—",
+            owner.Score.Frags?.ToString("N0") ?? "—"];
+        if (stats.Allies.TotalDamage is long allied && stats.Enemies.TotalDamage is long enemy)
+            labels = [..labels, allied.ToString("N0"), enemy.ToString("N0")];
         string temporary = Path.Combine(Path.GetTempPath(), "water-quality-current-replay-" + Guid.NewGuid().ToString("N"));
         string replayFolder = Path.Combine(temporary, "replays", "archive");
         Directory.CreateDirectory(replayFolder);
@@ -775,6 +811,8 @@ internal static class Program
                 if (!clicked && main.FindName("CurrentReplayMetrics") is WrapPanel mainMetrics &&
                     labels.All(value => HasVisibleCell(mainMetrics, value)))
                 {
+                    if (main.FindName("CurrentReplayBanner") is FrameworkElement header)
+                        SavePreview(header, "water-quality-summary.png");
                     summaryMcColor = (McCard(mainMetrics)?.Foreground as SolidColorBrush)?.Color;
                     mainSummary = clicked = true;
                     app.Dispatcher.BeginInvoke(() =>
@@ -810,7 +848,7 @@ internal static class Program
         {
             int code = app.Run();
             Check(code == 0 && mainSummary, $"The main window and linked battle report both show damage, BXP, PR and all {grids} rows");
-            Console.WriteLine($"Main summary and automatically linked report, {grids} rows. Damage {labels[0]}, BXP {labels[1]}, PR {labels[2]}.");
+            Console.WriteLine($"Main summary and automatically linked report, {grids} rows. Damage {labels[0]}, BXP {labels[1]}, PR {labels[2]}, credits {labels[3]}, kills {labels[4]}.");
             if (mc != null) Console.WriteLine($"MC {mc} uses {summaryMcColor} in both cards and the table.");
         }
         finally
@@ -828,12 +866,17 @@ internal static class Program
     private static void SaveReportPreview(Window window)
     {
         if (window.Content is not FrameworkElement content || content.ActualWidth < 1 || content.ActualHeight < 1) return;
+        SavePreview(content, "water-quality-linked-report-preview.png");
+    }
+
+    private static void SavePreview(FrameworkElement content, string filename)
+    {
         var image = new System.Windows.Media.Imaging.RenderTargetBitmap(
             (int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         image.Render(content);
         var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
         png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(image));
-        using var output = File.Create(Path.Combine(Path.GetTempPath(), "water-quality-linked-report-preview.png"));
+        using var output = File.Create(Path.Combine(Path.GetTempPath(), filename));
         png.Save(output);
     }
 

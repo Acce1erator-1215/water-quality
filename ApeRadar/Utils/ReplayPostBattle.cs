@@ -16,7 +16,7 @@ namespace ApeRadar.Utils
             int? Experience, int? Damage, int? Frags, int? Spotting, long? Potential, int? Planes,
             int? MaxHealth = null, Interaction[]? Interactions = null, double? ObjectivePoints = null, double? AntiAirPoints = null);
         internal sealed record Interaction(string Target, long Damage, long Spotting);
-        internal sealed record Scoreboard(int OwnerTeam, int? Winner, PlayerScore[] Players, string OwnerAccount = "");
+        internal sealed record Scoreboard(int OwnerTeam, int? Winner, PlayerScore[] Players, string OwnerAccount = "", long? NetCredits = null);
         internal sealed record ParticipantExperience(long ArenaId, string ShipId, int Experience, int? Division, DateTimeOffset? PlayedAt = null,
             int? Damage = null, int? Frags = null, int? Planes = null, bool? Won = null)
         {
@@ -76,7 +76,43 @@ namespace ApeRadar.Utils
                     AirKills(row, shift), Counter(row[15]), ReadInteractions(row[405 + shift], shift != 0),
                     ObjectivePoints(row, shift), AntiAirPoints(row, shift)));
             }
-            return new((int)owner[6], (int?)common[3] is -1 or 0 or 1 or 2 ? (int?)common[3] : null, players.ToArray(), account);
+            return new((int)owner[6], (int?)common[3] is -1 or 0 or 1 or 2 ? (int?)common[3] : null, players.ToArray(), account, ReadNetCredits(document));
+        }
+
+        // End-of-battle private economy layout. Round each bonus separately before deducting purchases.
+        internal static long? ReadNetCredits(JObject document)
+        {
+            if (document["privateDataList"] is not JArray { Count: >= 10 } data ||
+                data[7] is not JArray { Count: 5 } initial || data[8] is not JArray { Count: 32 } common ||
+                data[9] is not JArray { Count: 6 } totals || totals[3] is not JObject credits ||
+                common[15].Type != JTokenType.Boolean || !(bool)common[15]) return null;
+            static decimal Amount(JToken token) => token.Type is JTokenType.Integer or JTokenType.Float
+                ? token.Value<decimal>() : throw new FormatException();
+            decimal Cost(int index, int applied) => common[applied].Type != JTokenType.Boolean
+                ? throw new FormatException() : (bool)common[applied] ? Amount(common[index]) : 0;
+            try
+            {
+                decimal premium = Amount(data[4]) switch
+                {
+                    0 => 1, 1 => Amount(common[22]), 2 => Amount(common[24]), _ => throw new FormatException()
+                };
+                decimal battle = Math.Ceiling(Amount(initial[0]) * premium);
+                decimal gross = battle + Amount(initial[4]);
+                foreach (string group in new[] { "base", "mod", "sse" })
+                {
+                    if (credits[group] is not JArray bonuses) return null;
+                    foreach (var item in bonuses)
+                    {
+                        if (item is not JArray { Count: 4 } modifier) return null;
+                        decimal factor = Amount(modifier[1]);
+                        gross += factor == 0 ? Amount(modifier[3]) : Math.Ceiling(battle * factor);
+                    }
+                }
+                gross = Math.Max(0, Math.Ceiling(gross * Amount(common[30]) - Amount(initial[1])));
+                return (long)(gross - Cost(1, 29) - Cost(4, 29) - Cost(5, 26) - Cost(9, 27) - Cost(11, 28));
+            }
+            catch (Exception ex) when (ex is FormatException or OverflowException or InvalidCastException)
+            { return null; }
         }
 
         // Public wows-constants maps for 13533378 and 13699633 agree on these interaction offsets.

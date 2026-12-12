@@ -614,11 +614,18 @@
             </Border>
             <Border x:Name="CurrentReplayBanner" Visibility="Collapsed" Background="{DynamicResource Surface}"
                     BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="10" Padding="10,7" Margin="0,3,0,5">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Click="BattleReport_Click" Content="{DynamicResource OpenCurrentReplay}"
-                            Margin="12,0,0,0" FontWeight="SemiBold" Padding="10,4"/>
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="SummaryPlay" Content="{DynamicResource BattleReportPlay}" Padding="11,4" Click="SummaryPlay_Click"/>
+                            <Button Content="{DynamicResource ReportActions}" Padding="11,4" Margin="5,0" Click="SummaryActions_Click"/>
+                            <Button Content="{DynamicResource ReportChat}" Padding="11,4" Click="SummaryChat_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SummaryResult" VerticalAlignment="Center" FontWeight="Bold" FontSize="18"/>
+                    </DockPanel>
+                    <TextBlock x:Name="SummaryDetails" Margin="0,3,0,6" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                     <WrapPanel x:Name="CurrentReplayMetrics"/>
-                </DockPanel>
+                </StackPanel>
             </Border>
             </StackPanel>
             <Grid Grid.Row="1" x:Name="TeamsView">

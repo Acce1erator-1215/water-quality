@@ -556,7 +556,7 @@
     <system:String x:Key="HistoryWinsCount">{0}W</system:String>
     <system:String x:Key="HistoryLossesCount">{0}L</system:String>
     <system:String x:Key="HistoryDrawsCount">{0}D</system:String>
-    <system:String x:Key="HistoryUnknownCount">{0} unknown</system:String>
+    <system:String x:Key="HistoryUnknownCount">{0} unverified</system:String>
     <system:String x:Key="PersonalRecent">Recent</system:String>
     <system:String x:Key="PersonalOtherPlayer">Other player</system:String>
     <system:String x:Key="PersonalFindPlayer">Look up</system:String>
@@ -766,4 +766,18 @@
     <system:String x:Key="AutoRecordEncounters">Automatically track public stats for both teams</system:String>
     <system:String x:Key="AutoRecordEncountersHint">Sends player regions and account IDs to shared history. Updated daily and kept for 31 days after the last lookup or encounter.</system:String>
     <system:String x:Key="EncounterRecordingNotice">Public stats tracking sends player regions and account IDs to the cloud. Turn off in Settings → General.</system:String>
+    <system:String x:Key="HistoryLikelyWin">Likely win</system:String>
+    <system:String x:Key="HistoryLikelyNonWin">Likely non-win</system:String>
+    <system:String x:Key="HistoryNoResult">No final score</system:String>
+    <system:String x:Key="HistoryMissingReport">No report</system:String>
+    <system:String x:Key="HistoryUnconfirmed">Unverified</system:String>
+    <system:String x:Key="ReportCredits">Net credits</system:String>
+    <system:String x:Key="ReportTeamDamage">Team damage</system:String>
+    <system:String x:Key="ReportStandard">Standard battle</system:String>
+    <system:String x:Key="ReportArmsRace">Arms Race</system:String>
+    <system:String x:Key="ReportDomination">Domination</system:String>
+    <system:String x:Key="ReportActions">Actions</system:String>
+    <system:String x:Key="ReportChat">Chat</system:String>
+    <system:String x:Key="ReportPartial">No final scoreboard. Only available game log or archived results are shown.</system:String>
+    <system:String x:Key="HistoryInferenceHelp">Estimated from successive ship statistics. Excluded from win rate. A non-win can be a draw or a loss.</system:String>
 </ResourceDictionary>

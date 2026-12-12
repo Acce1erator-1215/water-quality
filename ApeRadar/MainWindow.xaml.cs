@@ -185,6 +185,14 @@ namespace ApeRadar
             }
         }
 
+        internal static void ApplyEncounterDefault(Properties.Settings settings)
+        {
+            // Older releases persisted the former default even when the user never opened settings.
+            if (settings.EncounterDefaultApplied) return;
+            settings.RecordEncounters = true;
+            settings.EncounterDefaultApplied = true;
+        }
+
         public MainWindow()
         {
             InitializeComponent();
@@ -216,6 +224,8 @@ namespace ApeRadar
                 Properties.Settings.Default.Upgrade();
                 Properties.Settings.Default.SettingsUpgradeDone = true;
             }
+
+            ApplyEncounterDefault(Properties.Settings.Default);
 
             //solve old version settings migration problem
             try

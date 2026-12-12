@@ -18,6 +18,43 @@ namespace ApeRadar
     {
         private void BattleReport_Click(object sender, RoutedEventArgs e) => ShowBattleReport(this, activeArchive);
 
+        private sealed record ReplayHeadline(string Name, string Ship, string Outcome, long? Credits, double? Damage,
+            int? Xp, int? Frags, double? Pr, double? Mc, long? Allied, long? Enemy);
+
+        private static ReplayHeadline? Headline(ReplayPostBattle.Scoreboard board, BattlePerformance.Report report)
+        {
+            var player = report.Allies.Players.FirstOrDefault(row => row.Score.Account == board.OwnerAccount);
+            if (player == null) return null;
+            var score = player.Score;
+            string name = score.Clan.Length == 0 ? score.Name : $"[{score.Clan}] {score.Name}";
+            string result = board.Winner switch { -1 => "draw", null => "unknown",
+                int winner when winner == board.OwnerTeam => "win", _ => "loss" };
+            return new(name, score.Ship, result, board.NetCredits, score.Damage, score.Experience, score.Frags,
+                player.Rating?.Value, player.Contribution, report.Allies.TotalDamage, report.Enemies.TotalDamage);
+        }
+
+        // A replay may end before the results packet arrives. Join the later game log by arena ID.
+        private static ReplayHeadline? PartialHeadline(string path, string gamePath, MatchEntry? archive)
+        {
+            var replay = ReplayCatalog.FromKnownFiles([path]).SingleOrDefault();
+            if (replay == null) return null;
+            var key = HistoryResults.MatchKey(replay.Stamp, replay.Player);
+            if (archive == null || HistoryResults.MatchKey(archive.Stamp, archive.PlayerName) != key ||
+                ShipId(archive) is string ship && ship != replay.Ship)
+                archive = new MatchEntry(path, 0, replay.Stamp, replay.Map, replay.Player, false, "unknown", ReplayOnly: true,
+                    ShipId: replay.Ship, MatchGroup: replay.MatchGroup);
+            var entry = ResolveHistoryOutcomes([archive with { ReplayOnly = true, File = path }], gamePath)[0];
+            var cached = HistoryStore.ReadReports(LocalDb).Values.FirstOrDefault(item =>
+                item.Key.Stamp == key.Stamp && item.Key.Owner == key.Player && item.Revision == replay.Revision);
+            if (cached != null) entry = ApplyBattleReport(entry, cached.Report);
+            if (!HistoryResults.IsKnown(entry.Outcome)) return null;
+            double? pr = BattlePerformance.SupportsRating(replay.MatchGroup)
+                ? PersonalRating.Calculate([new(replay.Ship, 1, entry.Outcome == "win" ? 1 : 0, entry.Damage, entry.Frags)],
+                    PersonalRating.LocalExpected())?.Value : null;
+            return new(replay.Player, replay.Ship, entry.Outcome, null, entry.Damage, entry.Experience, entry.Frags,
+                pr.HasValue ? Math.Truncate(pr.Value) : null, null, null, null);
+        }
+
         private string? currentReplayRevision;
         private DateTime nextReplayCheck;
         private bool checkingCurrentReplay;
@@ -36,11 +73,12 @@ namespace ApeRadar
             {
                 CurrentReplayBanner.Visibility = Visibility.Collapsed;
                 CurrentReplayMetrics.Children.Clear();
-                currentReplayRevision = null;
+                currentReplayRevision = summaryReplayPath = null;
                 nextReplayCheck = DateTime.MinValue;
             }
             if (checkingCurrentReplay || DateTime.UtcNow < nextReplayCheck || DataContext is not Battlefield battle) return;
-            var context = CurrentReplayContext(activeArchive);
+            var archive = activeArchive;
+            var context = CurrentReplayContext(archive);
             string gamePath = Properties.Settings.Default.GamePath;
             string? revision = currentReplayRevision;
             checkingCurrentReplay = true;
@@ -50,26 +88,32 @@ namespace ApeRadar
                 var result = await Task.Run(() =>
                 {
                     string? path = ReplayCatalog.ResolveCurrent(gamePath, context.Link, context.Stamp, context.Player, context.Ship);
-                    if (path == null) return (Revision: (string?)null, Owner: (BattlePerformance.Player?)null);
+                    if (path == null) return null;
                     string key = path + "|" + ReplayCatalog.Revision(new FileInfo(path));
-                    if (key == revision) return (Revision: key, Owner: (BattlePerformance.Player?)null);
+                    if (key == revision) return null;
                     var board = ReplayPostBattle.ReadScoreboard(path);
-                    if (board == null) return (Revision: key, Owner: (BattlePerformance.Player?)null);
-                    var report = BattlePerformance.Build(board, ReplayCatalog.MatchGroup(FileUtils.ReadReplayArenaInfo(path)),
-                        PersonalRating.LocalExpected());
-                    return (Revision: key, Owner: report.Allies.Players.FirstOrDefault(row => row.Score.Account == board.OwnerAccount));
+                    var arena = FileUtils.ReadReplayArenaInfo(path);
+                    var header = board == null ? PartialHeadline(path, gamePath, archive)
+                        : Headline(board, BattlePerformance.Build(board, ReplayCatalog.MatchGroup(arena), PersonalRating.LocalExpected()));
+                    return new { key, path, arena, header };
                 });
-                if (!ReferenceEquals(DataContext, battle) || result.Revision == currentReplayRevision) return;
-                currentReplayRevision = result.Revision;
-                if (result.Owner == null)
+                if (!ReferenceEquals(DataContext, battle) || result == null || result.key == currentReplayRevision) return;
+                if (result.header == null)
                 {
+                    // Results may arrive via python.log without a change to the replay file.
+                    nextReplayCheck = DateTime.UtcNow.AddSeconds(30);
+                    summaryReplayPath = null;
                     CurrentReplayBanner.Visibility = Visibility.Collapsed;
                     return;
                 }
-                FillReplayMetrics(CurrentReplayMetrics, result.Owner, compact: true);
+                currentReplayRevision = result.key;
+                summaryReplayPath = result.path;
+                summaryBuild = ((string?)result.arena["clientVersionFromExe"])?.Split(',').LastOrDefault();
+                CurrentReplayBanner.Background = ReplayHeading(SummaryResult, SummaryDetails, result.arena, result.header);
+                FillReplayMetrics(CurrentReplayMetrics, result.header);
                 CurrentReplayBanner.Visibility = Visibility.Visible;
             }
-            catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)
             { LogUtils.WriteError("Load current match summary", ex); }
             finally { checkingCurrentReplay = false; }
         }
@@ -86,10 +130,15 @@ namespace ApeRadar
             window.SetResourceReference(ForegroundProperty, "Ink");
             window.SetResourceReference(FontFamilyProperty, "InterfaceFont");
             window.SourceInitialized += (_, _) => App.ThemeCaption(window);
-            var body = new DockPanel { Margin = new Thickness(20, 14, 20, 14) };
+            var body = new DockPanel { Margin = new Thickness(10) };
             body.SetResourceReference(Panel.BackgroundProperty, "Canvas");
             window.Content = body;
-            var toolbar = Toolbar(body);
+            var top = new DockPanel { Margin = new Thickness(4, 4, 4, 3) };
+            DockPanel.SetDock(top, Dock.Top);
+            body.Children.Add(top);
+            var toolbar = new WrapPanel { MaxWidth = 560 };
+            DockPanel.SetDock(toolbar, Dock.Right);
+            top.Children.Add(toolbar);
             var play = new Button { Content = T("BattleReportPlay"), Margin = new Thickness(0, 0, 8, 0), IsEnabled = false };
             var reveal = new Button { Content = T("BattleReportLocate"), IsEnabled = false };
             toolbar.Children.Add(play);
@@ -99,15 +148,17 @@ namespace ApeRadar
             var detail = new CheckBox { Content = T("BattleReportMoreStats"), Margin = new Thickness(12, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center, IsEnabled = false };
             toolbar.Children.Add(detail);
+            var chat = new Button { Content = T("ReportChat"), Margin = new Thickness(10, 0, 0, 0), IsEnabled = false };
+            chat.Click += (_, _) => { if (loadedPath != null) ShowBattleChat(window, loadedPath); };
+            toolbar.Children.Add(chat);
             var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold,
-                TextWrapping = TextWrapping.Wrap, FontSize = 23, Margin = new Thickness(3, 9, 3, 3) };
-            DockPanel.SetDock(title, Dock.Top);
-            body.Children.Add(title);
-            var personal = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3, 0, 3, 8),
+                TextWrapping = TextWrapping.Wrap, FontSize = 23, Margin = new Thickness(6, 3, 3, 3) };
+            top.Children.Add(title);
+            var personal = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 0, 3, 8),
                 FontWeight = FontWeights.SemiBold, FontSize = 14 };
             DockPanel.SetDock(personal, Dock.Top);
             body.Children.Add(personal);
-            var metrics = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var metrics = new WrapPanel { Margin = new Thickness(9, 0, 0, 8) };
             DockPanel.SetDock(metrics, Dock.Top);
             body.Children.Add(metrics);
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 6, 4, 0) };
@@ -175,28 +226,36 @@ namespace ApeRadar
                     {
                         loadedPath = data.Path;
                         replayBuild = ((string?)data.Arena["clientVersionFromExe"])?.Split(',').LastOrDefault();
-                        play.IsEnabled = reveal.IsEnabled = loadedPath != null;
+                        play.IsEnabled = chat.IsEnabled = reveal.IsEnabled = loadedPath != null;
                     }
                     if (data.Arena == null || data.Board == null)
                     {
+                        if (data.Arena != null && data.Path != null &&
+                            await Task.Run(() => PartialHeadline(data.Path, gamePath, archive), token) is { } partial)
+                        {
+                            if (token.IsCancellationRequested) return;
+                            body.Background = ReplayHeading(title, personal, data.Arena, partial);
+                            FillReplayMetrics(metrics, partial);
+                            status.Text = "";
+                            return;
+                        }
                         status.Text = T(data.Arena == null ? "BattleReportNoLinkedReplay" : "BattleReportNoScoreboard");
                         return;
                     }
                     string mode = ReplayCatalog.MatchGroup(data.Arena);
                     bool rated = BattlePerformance.SupportsRating(mode);
-                    string map = (string?)data.Arena["mapDisplayName"] ?? (string?)data.Arena["mapName"] ?? "";
-                    string outcome = data.Board.Winner switch { -1 => "HistoryDraw", null => "HistoryUnknown",
-                        int winner when winner == data.Board.OwnerTeam => "HistoryWin", _ => "HistoryLoss" };
-                    title.Text = $"{HistoryResults.DisplayStamp((string?)data.Arena["dateTime"] ?? "")}  ·  {map}  ·  {T(outcome)}";
                     ownerAccount = data.Board.OwnerAccount;
                     void Render(JObject? reference)
                     {
                         var report = BattlePerformance.Build(data.Board, mode, reference);
-                        var owner = report.Allies.Players.FirstOrDefault(row => row.Score.Account == data.Board.OwnerAccount);
-                        if (owner != null)
+                        if (Headline(data.Board, report) is { } header)
                         {
-                            personal.Text = $"{ShipInfoUtils.GetShipNameByID(owner.Score.Ship, language)}  ·  {owner.Score.Name}";
-                            FillReplayMetrics(metrics, owner);
+                            var accent = ReplayHeading(title, personal, data.Arena, header);
+                            body.Background = new LinearGradientBrush(accent.GradientStops[0].Color, accent.GradientStops[1].Color, 90)
+                            {
+                                MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(0, 165)
+                            };
+                            FillReplayMetrics(metrics, header);
                         }
                         int selectedSide = Math.Max(teams.SelectedIndex, 0);
                         teams.Items.Clear();
@@ -219,7 +278,7 @@ namespace ApeRadar
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)
                 {
                     LogUtils.WriteError("Load battle scoreboards", ex);
                     status.Text = T("BattleReportNoScoreboard");
@@ -239,16 +298,20 @@ namespace ApeRadar
             };
             reveal.Click += (_, _) =>
             {
-                if (loadedPath == null || !File.Exists(loadedPath)) return;
-                try
-                {
-                    using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{loadedPath}\"") { UseShellExecute = true });
-                }
-                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-                { status.Text = T("BattleReportPlayFailed"); }
+                if (loadedPath != null) RevealReplay(loadedPath, () => status.Text = T("BattleReportPlayFailed"));
             };
             window.Loaded += async (_, _) => await Load();
             window.ShowDialog();
+        }
+
+        private static void RevealReplay(string path, Action failed)
+        {
+            if (!File.Exists(path)) { failed(); return; }
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { failed(); }
         }
 
         private static bool StartBoundReplay(string path, string gamePath, string? build)
@@ -278,32 +341,153 @@ namespace ApeRadar
             return true;
         }
 
-        private void FillReplayMetrics(WrapPanel panel, BattlePerformance.Player player, bool compact = false)
+        private string? summaryReplayPath, summaryBuild;
+
+        private void SummaryPlay_Click(object sender, RoutedEventArgs e)
+        {
+            if (summaryReplayPath == null) return;
+            try
+            {
+                if (!StartBoundReplay(summaryReplayPath, Properties.Settings.Default.GamePath, summaryBuild))
+                    MessageBox.Show(this, string.Format(T("BattleReportReplayVersionMissing"), summaryBuild));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+            { MessageBox.Show(this, T("BattleReportPlayFailed")); }
+        }
+
+        private void SummaryChat_Click(object sender, RoutedEventArgs e)
+        {
+            if (summaryReplayPath != null) ShowBattleChat(this, summaryReplayPath);
+        }
+
+        private void SummaryActions_Click(object sender, RoutedEventArgs e)
+        {
+            if (summaryReplayPath is not string path) return;
+            var menu = new ContextMenu { PlacementTarget = (Button)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            var report = new MenuItem { Header = T("BattleReport") };
+            report.Click += (_, _) => ShowBattleReport(this, activeArchive, path);
+            var locate = new MenuItem { Header = T("BattleReportLocate"), IsEnabled = File.Exists(path) };
+            locate.Click += (_, _) => RevealReplay(path, () => MessageBox.Show(this, T("BattleReportPlayFailed")));
+            menu.Items.Add(report);
+            menu.Items.Add(locate);
+            menu.IsOpen = true;
+        }
+
+        private LinearGradientBrush ReplayHeading(TextBlock title, TextBlock detail, JObject arena,
+            ReplayHeadline header)
+        {
+            bool dark = Properties.Settings.Default.DarkMode;
+            var (label, color) = header.Outcome switch
+            {
+                "draw" => ("HistoryDraw", dark ? "#F5CD76" : "#825400"),
+                "unknown" => ("HistoryNoResult", dark ? "#C5CDD5" : "#505860"),
+                "win" => ("HistoryWin", dark ? "#69E197" : "#096A39"),
+                _ => ("HistoryLoss", dark ? "#FF818A" : "#AD1D35")
+            };
+            title.Foreground = BrushFrom(color);
+            title.Text = T(label);
+            if (label is "HistoryWin" or "HistoryLoss")
+                title.Inlines.InsertBefore(title.Inlines.FirstInline, new System.Windows.Documents.Run(label == "HistoryWin" ? "🏆  " : "☹  ")
+                    { FontFamily = new FontFamily("Segoe UI Symbol"), FontWeight = FontWeights.Normal });
+            string? version = (string?)arena["clientVersionFromExe"];
+            string map = (string?)arena["mapDisplayName"] ?? Path.GetFileName((string?)arena["mapName"]) ?? "";
+            map = map switch
+            {
+                "15_NE_north" => "North", "16_OC_bees_to_honey" => "Hotspot", "19_OC_prey" => "Trap",
+                "20_NE_two_brothers" => "Two Brothers", "17_NA_fault_line" => "Fault Line",
+                "35_NE_north_winter" => "Northern Lights", "00_CO_ocean" => "Ocean", "13_OC_new_dawn" => "New Dawn",
+                "44_Path_warrior" => "Warrior’s Path", "18_NE_ice_islands" => "Islands of Ice",
+                _ => System.Text.RegularExpressions.Regex.Replace(map, @"^[0-9]+_", "").Replace('_', ' ')
+            };
+            string? scenario = (string?)arena["scenario"];
+            string? rule = scenario switch
+            {
+                "domination_2point" => T("ReportStandard"), "armsrace" => T("ReportArmsRace"),
+                _ when scenario?.StartsWith("domination_") == true => T("ReportDomination"), _ => scenario
+            };
+            string name = header.Name;
+            string mode = ReplayCatalog.MatchGroup(arena);
+            var ship = ShipInfoUtils.GetShipNameByID(header.Ship, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage));
+            detail.Text = string.Join("  ·  ", new[] { name, ship, HistoryResults.IsRandom(mode) ? T("HistoryModeRandom") : mode,
+                version == null ? null : string.Join(".", version.Split(',', StringSplitOptions.TrimEntries).Take(3)),
+                rule, map, HistoryResults.DisplayStamp((string?)arena["dateTime"] ?? "") }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            var tint = ((SolidColorBrush)title.Foreground).Color;
+            var surface = dark ? Color.FromRgb(40, 42, 53) : Color.FromRgb(244, 246, 249);
+            byte Mix(byte value, byte channel) => (byte)((value + channel * 10) / 11);
+            var start = Color.FromRgb(Mix(tint.R, surface.R), Mix(tint.G, surface.G), Mix(tint.B, surface.B));
+            return new LinearGradientBrush(start, surface, 0);
+        }
+
+        private void FillReplayMetrics(WrapPanel panel, ReplayHeadline header)
         {
             panel.Children.Clear();
-            string Number(int? value) => value?.ToString("N0") ?? "—";
-            foreach (var (label, value, tint) in new[]
+            bool dark = Properties.Settings.Default.DarkMode;
+            string Grade(string name, double? score)
             {
-                ("BattleReportDamage", Number(player.Score.Damage), (double?)null),
-                ("BattleReportPR", player.Rating?.Value.ToString("N0") ?? "—", player.Rating?.Value),
-                ("PersonalBaseXp", Number(player.Score.Experience), (double?)null),
-                ("BattleReportContribution", player.Contribution?.ToString("N0") ?? "—", player.Contribution)
-            })
+                if (!score.HasValue) return name;
+                string grade = new PersonalRating.Rating(score.Value, 1, 1).Color switch
+                {
+                    "Violet" => "Super Unicum", "Purple" => "Unicum", "Cyan" => "Great", "DeepGreen" => "Very Good",
+                    "Green" => "Good", "Gold" => "Average", "Orange" => "Below Average", _ => "Bad"
+                };
+                return name + " · " + grade;
+            }
+            void Card(string label, double? value, bool rated = false)
             {
-                var labelBlock = new TextBlock { Text = T(label), FontSize = compact ? 12 : 14, FontWeight = FontWeights.SemiBold };
-                labelBlock.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-                var valueBlock = new TextBlock { Text = value, FontSize = compact ? 23 : 34, FontWeight = FontWeights.Bold };
-                valueBlock.Foreground = ReplayRatingInk(tint);
                 var stack = new StackPanel();
-                stack.Children.Add(labelBlock);
-                stack.Children.Add(valueBlock);
-                var card = new Border { Child = stack, Padding = compact ? new Thickness(10, 2, 12, 2) : new Thickness(16, 9, 16, 9),
-                    MinWidth = compact ? 102 : 175, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 4) };
-                card.SetResourceReference(Border.BackgroundProperty, "Surface");
+                var caption = new TextBlock { Text = rated ? Grade(label, value) : label, FontSize = 13 };
+                caption.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+                stack.Children.Add(caption);
+                stack.Children.Add(new TextBlock { Text = value?.ToString("N0") ?? "—", FontSize = 19,
+                    FontWeight = FontWeights.Bold, Foreground = ReplayRatingInk(rated ? value : null) });
+                var card = new Border { Child = stack, Padding = new Thickness(10, 3, 10, 4), MinWidth = 76,
+                    CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 7, 4), BorderThickness = new Thickness(1) };
+                if (dark) card.Background = BrushFrom("#343746");
+                else card.SetResourceReference(Border.BackgroundProperty, "Surface");
                 card.SetResourceReference(Border.BorderBrushProperty, "Edge");
-                card.BorderThickness = new Thickness(1);
                 panel.Children.Add(card);
             }
+            if (header.Allied == null && header.Enemy == null && header.Mc == null && header.Credits == null)
+            {
+                if (header.Damage.HasValue) Card(T("BattleReportDamage"), header.Damage);
+                if (header.Xp.HasValue) Card(T("PersonalBaseXp"), header.Xp);
+                if (header.Frags.HasValue) Card(T("HistoryBattleFrags"), header.Frags);
+                if (header.Pr.HasValue) Card("PR", header.Pr, true);
+                panel.Children.Add(new TextBlock { Text = T("ReportPartial"), TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 6) });
+                return;
+            }
+            Card(T("ReportCredits"), header.Credits);
+            Card(T("BattleReportDamage"), header.Damage);
+            Card(T("PersonalBaseXp"), header.Xp);
+            Card(T("HistoryBattleFrags"), header.Frags);
+            Card("PR", header.Pr, true);
+            Card("MC*", header.Mc, true);
+            ((Border)panel.Children[^1]).ToolTip = T("BattleReportRatingHelp");
+
+            if (header.Allied is not long allied || header.Enemy is not long enemy) return;
+            var damage = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 4, 0, 6) };
+            var green = BrushFrom(dark ? "#72E398" : "#096A39");
+            var red = BrushFrom(dark ? "#FF848E" : "#AD1D35");
+            damage.Children.Add(new TextBlock { Text = T("ReportTeamDamage") + "   ", FontSize = 13 });
+            damage.Children.Add(new TextBlock { Text = $"{allied:N0}", Foreground = green, FontWeight = FontWeights.SemiBold });
+            if (allied + enemy > 0)
+            {
+                var bar = new Grid { Width = 156, Height = 7, Margin = new Thickness(8, 0, 8, 0) };
+                foreach (long amount in new[] { allied, enemy })
+                    bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(amount, GridUnitType.Star) });
+                bar.Children.Add(new Border { Background = green, CornerRadius = new CornerRadius(3, 0, 0, 3) });
+                var end = new Border { Background = red, CornerRadius = new CornerRadius(0, 3, 3, 0) };
+                Grid.SetColumn(end, 1);
+                bar.Children.Add(end);
+                damage.Children.Add(bar);
+            }
+            damage.Children.Add(new TextBlock { Text = $"{enemy:N0}", Foreground = red, FontWeight = FontWeights.SemiBold });
+            var total = new TextBlock { Text = $"  ({allied + enemy:N0})" };
+            total.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            damage.Children.Add(total);
+            panel.Children.Add(damage);
         }
 
         internal static DataGrid BattleReportGrid(BattlePerformance.Team team, Language language, Func<string, string> text,

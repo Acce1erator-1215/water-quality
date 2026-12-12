@@ -28,7 +28,7 @@ namespace ApeRadar
         private sealed record MatchEntry(string File, long Id, string Stamp, string Map, string PlayerName, bool Imported,
             string Outcome, bool ReplayOnly = false, string Region = "", string ShipId = "", string? ReplayPath = null,
             string? ReplayRevision = null, string RecordedShip = "", double? Damage = null, int? Frags = null,
-            int? Planes = null, string MatchGroup = "", int? Experience = null, int? Division = null)
+            int? Planes = null, string MatchGroup = "", int? Experience = null, int? Division = null, bool? InferredWin = null)
         {
             public bool IsRandom => HistoryResults.IsRandom(MatchGroup);
             public DateOnly? Day => HistoryResults.Day(Stamp);
@@ -39,7 +39,9 @@ namespace ApeRadar
                 $"{ShipInfoUtils.LocalizeArchivedName(RecordedShip, ShipId)}   {Map}";
             public string SourceLabel => ReplayOnly ? (string)Application.Current.FindResource("ReplayOnlyHistory") : "";
             public string OutcomeLabel => (string)Application.Current.FindResource(Outcome switch {
-                "win" => "HistoryWin", "loss" => "HistoryLoss", "draw" => "HistoryDraw", _ => "HistoryUnknown"
+                "win" => "HistoryWin", "loss" => "HistoryLoss", "draw" => "HistoryDraw",
+                _ => InferredWin switch { true => "HistoryLikelyWin", false => "HistoryLikelyNonWin",
+                    null => LookupPath == null ? "HistoryMissingReport" : "HistoryNoResult" }
             });
             public Brush OutcomeFill => (Brush)Application.Current.FindResource(Outcome switch {
                 "win" => "OutcomeWin", "loss" => "OutcomeLoss", _ => "OutcomeNeutral"
@@ -67,8 +69,18 @@ namespace ApeRadar
             var list=new List<MatchEntry>();
             if(!File.Exists(path)) return list;
             using var db=OpenDb(path,true); using var cmd=db.CreateCommand();
+            var previous = new Dictionary<(string Region, string Player, string Ship), (int Index, ShipSnapshot Stats)>();
+            bool hasSnapshots = false;
+            if (imported)
+            {
+                cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('matches') WHERE lower(name) IN ('json','statsmode')";
+                hasSnapshots = Convert.ToInt32(cmd.ExecuteScalar()) == 2;
+            }
             cmd.CommandText = imported
-                ? "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo FROM matches"
+                ? "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo," +
+                  (hasSnapshots ? "(SELECT p.value FROM json_each(CASE WHEN m.StatsMode='pvp' AND json_valid(m.Json) THEN m.Json END, '$.team1.players') p " +
+                    "WHERE p.type='object' AND json_extract(p.value,'$.name')=m.Player LIMIT 1)" : "NULL") +
+                  " FROM matches m ORDER BY Date,Id"
                 : "SELECT rowid,stamp,map,ship,owner,CASE WHEN json_valid(data) THEN json_extract(data,'$.MatchGroup') END FROM battles";
             using var reader=cmd.ExecuteReader();
             while (reader.Read())
@@ -109,8 +121,42 @@ namespace ApeRadar
                     reader[2].ToString() ?? "", reader[4].ToString() ?? "", imported, outcome,
                     Region: imported ? reader[6].ToString() ?? "" : "", RecordedShip: reader[3].ToString() ?? "",
                     Damage: damage, Frags: frags, Planes: planes, MatchGroup: mode));
+                var entry = list[^1];
+                if (!hasSnapshots || !entry.IsRandom || entry.RecordedShip.Length == 0 || entry.PlayerName.Length == 0) continue;
+                var key = (entry.Region, entry.PlayerName, entry.RecordedShip);
+                previous.Remove(key, out var prior);
+                if (ShipSnapshot.Parse(reader[9].ToString(), entry.Stamp) is not { } current) continue;
+                if (prior.Stats != null && !HistoryResults.IsKnown(list[prior.Index].Outcome))
+                    list[prior.Index] = list[prior.Index] with { InferredWin = prior.Stats.Infer(current) };
+                previous[key] = (list.Count - 1, current);
             }
             return list;
+        }
+
+        // Hints only. A zero win delta cannot distinguish a defeat from a draw.
+        internal sealed record ShipSnapshot(DateTime Time, int AccountBattles, int Battles, int Wins)
+        {
+            internal bool? Infer(ShipSnapshot next) =>
+                next.Time - Time >= TimeSpan.FromMinutes(15) && next.AccountBattles > AccountBattles &&
+                next.Battles == Battles + 1L ? (next.Wins - Wins) switch { 1 => true, 0 => false, _ => null } : null;
+
+            internal static ShipSnapshot? Parse(string? json, string stamp)
+            {
+                if (string.IsNullOrEmpty(json) || HistoryResults.Timestamp(stamp) is not DateTime time) return null;
+                try
+                {
+                    var player = JObject.Parse(json);
+                    string? Stat(string name) => (player[name] as JObject)?["string"]?.ToString();
+                    if (!int.TryParse(Stat("battles_ship"), out int n) || n < 0 ||
+                        !int.TryParse(Stat("battles"), out int total) || total < n ||
+                        !decimal.TryParse(Stat("win_rate_ship"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
+                            out decimal rate) || rate is < 0 or > 100) return null;
+                    // Only a unique integer win count at one decimal place is usable.
+                    decimal wins = Math.Ceiling(n * (rate - 0.05m) / 100);
+                    return wins == Math.Floor(n * (rate + 0.05m) / 100) ? new(time, total, n, (int)wins) : null;
+                }
+                catch (JsonException) { return null; }
+            }
         }
 
         private static int? RibbonCount(JObject ribbons, string key) =>
@@ -183,7 +229,7 @@ namespace ApeRadar
                 if (saved.TryGetValue(ReportKey(entry), out var cached))
                 {
                     entries[i] = ApplyBattleReport(entry, cached.Report);
-                    if (entry.ReplayRevision == null || entry.ReplayRevision == cached.Revision) continue;
+                    if (entry.ReplayRevision == null || (entry.ReplayRevision == cached.Revision && HistoryResults.IsKnown(entries[i].Outcome))) continue;
                 }
                 if (entry.LookupPath != null && entry.ReplayRevision != null && ShipId(entry) != null)
                     pending.Add(i);
@@ -500,17 +546,21 @@ namespace ApeRadar
 
         private static List<MatchEntry> ResolveHistoryOutcomes(List<MatchEntry> entries, string gamePath)
         {
-            var saved = new Dictionary<(string Stamp, string Player), string>();
+            var saved = new Dictionary<(string Stamp, string Player), ReplayOutcomes.BattleResult>();
             Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
             using var db = OpenDb(LocalDb, false);
             using var cmd = db.CreateCommand();
             cmd.CommandText = "CREATE TABLE IF NOT EXISTS battle_outcomes (stamp TEXT, owner TEXT, outcome TEXT, PRIMARY KEY(stamp, owner))";
             cmd.ExecuteNonQuery();
-            cmd.CommandText = "SELECT stamp,owner,outcome FROM battle_outcomes";
+            // Preserve confirmed counters when python.log rotates, without changing the legacy table layout.
+            cmd.CommandText = "CREATE TABLE IF NOT EXISTS battle_log_details (stamp TEXT, owner TEXT, damage INTEGER, frags INTEGER, PRIMARY KEY(stamp, owner))";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "SELECT stamp,owner,outcome,damage,frags FROM battle_outcomes LEFT JOIN battle_log_details USING(stamp,owner)";
             using (var reader = cmd.ExecuteReader())
                 while (reader.Read())
                     if (HistoryResults.IsKnown(reader.GetString(2)))
-                        saved[HistoryResults.MatchKey(reader.GetString(0), reader.GetString(1))] = reader.GetString(2);
+                        saved[HistoryResults.MatchKey(reader.GetString(0), reader.GetString(1))] = new(reader.GetString(2),
+                            reader.IsDBNull(3) ? null : reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetInt32(4));
 
             var wanted = entries
                 .Where(entry => entry.LookupPath != null &&
@@ -523,26 +573,34 @@ namespace ApeRadar
             {
                 using var transaction = db.BeginTransaction();
                 cmd.Transaction = transaction;
-                cmd.CommandText = "INSERT OR IGNORE INTO battle_outcomes VALUES($stamp,$owner,$outcome)";
+                cmd.CommandText = """
+                    INSERT OR IGNORE INTO battle_outcomes VALUES($stamp,$owner,$outcome);
+                    INSERT INTO battle_log_details VALUES($stamp,$owner,$damage,$frags)
+                    ON CONFLICT(stamp,owner) DO UPDATE SET damage=COALESCE(excluded.damage,damage),
+                        frags=COALESCE(excluded.frags,frags);
+                    """;
                 foreach (var result in discovered)
                 {
                     cmd.Parameters.Clear();
                     cmd.Parameters.AddWithValue("$stamp", result.Key.Stamp);
                     cmd.Parameters.AddWithValue("$owner", result.Key.Player);
                     cmd.Parameters.AddWithValue("$outcome", result.Value.Outcome);
+                    cmd.Parameters.AddWithValue("$damage", (object?)result.Value.Damage ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("$frags", (object?)result.Value.Frags ?? DBNull.Value);
                     cmd.ExecuteNonQuery();
-                    saved.TryAdd(result.Key, result.Value.Outcome);
+                    saved.TryGetValue(result.Key, out var previous);
+                    saved[result.Key] = new(previous?.Outcome ?? result.Value.Outcome,
+                        result.Value.Damage ?? previous?.Damage, result.Value.Frags ?? previous?.Frags);
                 }
                 transaction.Commit();
             }
             return entries.Select(entry =>
             {
                 var key = HistoryResults.MatchKey(entry.Stamp, entry.PlayerName);
-                discovered.TryGetValue(key, out var result);
+                saved.TryGetValue(key, out var result);
                 return entry with
                 {
-                    Outcome = !HistoryResults.IsKnown(entry.Outcome) && saved.TryGetValue(key, out var outcome)
-                        ? outcome : entry.Outcome,
+                    Outcome = !HistoryResults.IsKnown(entry.Outcome) && result != null ? result.Outcome : entry.Outcome,
                     Damage = entry.Damage ?? result?.Damage,
                     Frags = entry.Frags ?? result?.Frags
                 };
@@ -882,7 +940,7 @@ namespace ApeRadar
             var modeChoice = HistoryChoice("HistoryModeFilter", (null, "HistoryFilterAll"), ("pvp", "HistoryModeRandom"),
                 ("other", "HistoryModeOther"), ("unknown", "HistoryUnknown"));
             var outcomeChoice = HistoryChoice("HistoryOutcomeFilter", (null, "HistoryFilterAll"), ("win", "HistoryWin"),
-                ("loss", "HistoryLoss"), ("draw", "HistoryDraw"), ("unknown", "HistoryUnknown"));
+                ("loss", "HistoryLoss"), ("draw", "HistoryDraw"), ("unknown", "HistoryUnconfirmed"));
             var exportList = new Button { Content = T("HistoryExportList"), IsEnabled = false, VerticalAlignment = VerticalAlignment.Center };
             filters.Children.Add(exportList);
             var panes = new Grid();
@@ -1006,7 +1064,8 @@ namespace ApeRadar
                 export.IsEnabled = open.IsEnabled = true;
                 battleReport.IsEnabled = true;
                 resultNotice.Visibility = HistoryResults.IsKnown(entry.Outcome) ? Visibility.Collapsed : Visibility.Visible;
-                resultDescription.Text = T(entry.LookupPath == null ? "HistoryResultNeedsReplay" : "HistoryResultNotRecorded");
+                resultDescription.Text = (entry.InferredWin.HasValue ? T("HistoryInferenceHelp") + " " : "") +
+                    T(entry.LookupPath == null ? "HistoryResultNeedsReplay" : "HistoryResultNotRecorded");
                 replayNotice.Visibility = entry.LookupPath != null ? Visibility.Visible : Visibility.Collapsed;
                 lookup.Visibility = Visibility.Visible;
                 lookup.IsEnabled = entry.LookupPath is string path && !loadingReplays.Contains(path);
@@ -1236,6 +1295,7 @@ namespace ApeRadar
                             var known = group.FirstOrDefault(entry => HistoryResults.IsKnown(entry.Outcome));
                             return first with
                             {
+                                InferredWin = group.Select(entry => entry.InferredWin).FirstOrDefault(value => value.HasValue),
                                 Outcome = HistoryResults.IsKnown(first.Outcome) ? first.Outcome : known?.Outcome ?? first.Outcome,
                                 Region = group.Select(entry => entry.Region).FirstOrDefault(region => region.Length > 0) ?? first.Region,
                                 Damage = first.Damage ?? group.Select(entry => entry.Damage).FirstOrDefault(value => value.HasValue),

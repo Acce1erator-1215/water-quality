@@ -34,6 +34,8 @@ namespace ApeRadar.Utils
                     var rating = rate && scoreboard.Winner is int winner
                         ? PersonalRating.Calculate([new(player.Ship, 1, winner == scoreboard.OwnerTeam ? 1 : 0, player.Damage, player.Frags)], expected)
                         : null;
+                    // A single-match PR is displayed as the integer part, unlike aggregate PR.
+                    if (rating != null) rating = rating with { Value = Math.Truncate(rating.Value) };
                     return new Player(player, rating, rate ? Contribution(player, scores, shipsByClass, targets, expected) : null);
                 }).OrderByDescending(player => player.Score.Experience).ThenBy(player => player.Score.Name).ToArray();
                 var rated = rows.Select(player => player.Rating?.Value).OfType<double>().Order().ToArray();

@@ -556,7 +556,7 @@
     <system:String x:Key="HistoryWinsCount">{0} 胜</system:String>
     <system:String x:Key="HistoryLossesCount">{0} 负</system:String>
     <system:String x:Key="HistoryDrawsCount">{0} 平</system:String>
-    <system:String x:Key="HistoryUnknownCount">{0} 未知</system:String>
+    <system:String x:Key="HistoryUnknownCount">{0} 场未确认</system:String>
     <system:String x:Key="PersonalRecent">近期战绩</system:String>
     <system:String x:Key="PersonalOverall">账号总战绩</system:String>
     <system:String x:Key="PersonalAccount">游戏账号</system:String>
@@ -712,4 +712,18 @@
     <system:String x:Key="AutoRecordEncounters">自动记录对局玩家的公开战绩</system:String>
     <system:String x:Key="AutoRecordEncountersHint">将双方玩家的服务器和账号 ID 发送至云端，每日更新。最后一次查询或遭遇后保留 31 天。</system:String>
     <system:String x:Key="EncounterRecordingNotice">公开战绩自动记录已开启，双方玩家的服务器和账号 ID 会发送至云端。可在「设置 → 通用」关闭。</system:String>
+    <system:String x:Key="HistoryLikelyWin">推算胜利</system:String>
+    <system:String x:Key="HistoryLikelyNonWin">推算未胜</system:String>
+    <system:String x:Key="HistoryNoResult">缺少结算</system:String>
+    <system:String x:Key="HistoryMissingReport">无战报</system:String>
+    <system:String x:Key="HistoryUnconfirmed">未确认</system:String>
+    <system:String x:Key="ReportCredits">净收入</system:String>
+    <system:String x:Key="ReportTeamDamage">队伍伤害</system:String>
+    <system:String x:Key="ReportStandard">标准战斗</system:String>
+    <system:String x:Key="ReportArmsRace">军备竞赛</system:String>
+    <system:String x:Key="ReportDomination">制海权</system:String>
+    <system:String x:Key="ReportActions">操作</system:String>
+    <system:String x:Key="ReportChat">聊天</system:String>
+    <system:String x:Key="ReportPartial">回放缺少完整计分板，仅显示游戏日志或历史记录可确认的数据。</system:String>
+    <system:String x:Key="HistoryInferenceHelp">依同舰前后场次和胜率推算，未计入胜率。未胜包含战败或平局。</system:String>
 </ResourceDictionary>
