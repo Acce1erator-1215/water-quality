@@ -14,7 +14,42 @@ const base = "https://clans.worldofwarships.asia/api/";
 const now = () => Math.floor(Date.now()/1000);
 export const population = env => env.POPULATION.getByName("asia-v1");
 
-const get = path=>fetchJson(base+path,12000,"roster ");
+// This queue belongs only to a background alarm. User queries bypass it.
+export function apiQueue(busy) {
+  const waiting=[];
+  let running=0;
+  const stats={requests:0,failed:0,timeouts:0,limited:0,ms:0,peak:0};
+  function drain(){
+    while(waiting.length && running<(busy()?4:6)){
+      const {args,resolve,reject}=waiting.shift();
+      if(stats.limited){reject(Error("HTTP 429"));continue;}
+      running++;
+      stats.peak=Math.max(stats.peak,running);
+      stats.requests++;
+      const start=Date.now();
+      fetchJson(...args).then(resolve,error=>{
+        stats.failed++;
+        if(error.name==="AbortError" || error.name==="TimeoutError")stats.timeouts++;
+        if(error.message.endsWith("HTTP 429"))stats.limited++;
+        reject(error);
+      }).finally(()=>{
+        stats.ms+=Date.now()-start;
+        running--;
+        drain();
+      });
+    }
+  }
+  return {stats,get:(...args)=>new Promise((resolve,reject)=>{waiting.push({args,resolve,reject});drain();})};
+}
+
+function telemetry(samples,at){
+  const total={requests:0,failed:0,timeouts:0,limited:0,ms:0,peak:0,retries:0};
+  for(const [ts,,m] of samples){
+    if(!m || ts<at-300)continue;
+    for(const k of Object.keys(total))total[k]=k==="peak"?Math.max(total[k],m[k]):total[k]+m[k];
+  }
+  return {...total,avgMs:total.requests?Math.round(total.ms/total.requests):null};
+}
 
 // One scheduler for the whole region. No public method accepts IDs or advances the cursor.
 export class Population extends DurableObject {
@@ -65,7 +100,7 @@ export class Population extends DurableObject {
     const migrated=this.sql.exec("SELECT count(*) AS n FROM members WHERE slot=0").one().n;
     const {groupBytes,grouped,legacyAfter}=JSON.parse(cursor);
     const migrating=!!grouped && !!this.sql.exec("SELECT 1 FROM members WHERE slot=0 AND id>? LIMIT 1",legacyAfter??0).toArray().length;
-    return {dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
+    return {api:telemetry(recent,at),dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
       at,scanning:!!scanning,speed,elapsed,pace,batch,
       budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
       pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
@@ -80,10 +115,11 @@ export class Population extends DurableObject {
     this.running=true;
     try { await this.advance(); } finally { this.running=false; }
   }
-  async fillQueue(s,t) {
+  async fillQueue(s,t,api,want=batch) {
+      const get=path=>api.get(base+path,12000,"roster ");
       // Work through the most active clans on each page first. Keep the candidate queue short-lived.
       s.queue=s.queue.filter(([id,seen])=>seen>=t-30*day);
-      for (let i=0; i<2 && s.queue.length<batch; i++) {
+      for (let i=0; i<2 && s.queue.length<want; i++) {
         if (!s.clans.length) {
           const page=await get("search/clans/?search=&limit=100&battle_type=pvp&offset="+s.offset);
           if (!Array.isArray(page.clans)) throw Error("clans");
@@ -158,10 +194,12 @@ export class Population extends DurableObject {
     }
     let slot=s.scanning ? next() : null;
     const retry=!slot && s.retrySlots.length>0;
-    if(retry) slot=s.retrySlots[0];
+    const retryEntry=retry ? s.retrySlots[0] : null;
+    if(retry) slot=retryEntry.slot ?? retryEntry;
     if(!slot) s.scanning=false;
     const importing=!slot;
     let ids=slot ? members(slot) : legacyIds();
+    if(retryEntry?.ids) ids=ids.filter(id=>retryEntry.ids.includes(id));
     const legacy=importing && !!ids.length;
     const fresh=importing && !legacy;
     s.updated=t;s.pausedUntil=null;
@@ -183,15 +221,22 @@ export class Population extends DurableObject {
     budget.writes+=writes;budget.requests+=requests;budget.gbSeconds+=12;
     persist();
     const started=Date.now();
+    const api=apiQueue(()=>this.busyUntil>now());
+    api.stats.retries=0;
     let added=0, commitDirectory=null;
     try {
-      const selected=[];
+      const selected=[];let filled=false;
       if(importing){
         slot=s.free[0] ?? s.nextSlot++;
         const space=batch-members(slot).length;
         if(legacy) ids=ids.slice(0,space);
         else {
-          await this.fillQueue(s,t);
+          s.retryPlayers??=[];
+          const due=s.retryPlayers.filter(r=>r[3]<=t);
+          s.retryPlayers=s.retryPlayers.filter(r=>r[3]>t);
+          s.queue.unshift(...due);
+          s.queue=s.queue.filter(([id,seen])=>seen>=t-30*day && !one("SELECT 1 FROM members WHERE id=?",id));
+          if(!s.queue.length){await this.fillQueue(s,t,api);filled=true;}
           while(s.queue.length && ids.length<Math.min(space,target-size)){
             const row=s.queue.shift();
             if(!ids.includes(row[0]) && !one("SELECT 1 FROM members WHERE id=?",row[0])){
@@ -209,6 +254,10 @@ export class Population extends DurableObject {
       s.shardBytes??={};
       s.shardBytes[slot%64]=bytes;
       s.groupBytes=Object.values(s.shardBytes).reduce((a,b)=>a+b,0);
+      // A failed prefetch must not discard an otherwise valid batch.
+      const prefetch=fresh && !filled && s.queue.length<batch*2 && size+ids.length<target
+        ? this.fillQueue(s,t,api,batch*2).then(()=>null,e=>e) : null;
+      api.stats.retries=retry ? ids.length : selected.filter(r=>r[2]).length;
       const info=await Promise.all(ids.map(async id=>{
         try {
           const old=this.history.getByName("v1/asia/"+id);
@@ -221,7 +270,7 @@ export class Population extends DurableObject {
           const last=h?.captured ?? seed?.captured;
           const previous=h?.headers ?? seed?.rows.filter(r=>r[0]===0);
           const keep=last>=cycle;
-          const rows=await collect("asia",String(id),!keep,previous);
+          const rows=await collect("asia",String(id),!keep,previous,api.get);
           if(boundary("asia",now())!==cycle) throw Error("rollover");
           const oldBattles=previous?.find(r=>r[1]===0)?.[2];
           const current=rows?.find(r=>r[0]===0 && r[1]===0)?.[2];
@@ -239,6 +288,7 @@ export class Population extends DurableObject {
           return {id,base,seed,ts:t,keep,same,headers:same ? previous : null,rows:same ? null : rows};
         }catch(e){return {id,error:e.message==="HTTP 429"?"throttle":"retry"};}
       }));
+      const rosterError=await prefetch;
       const patches=info.filter(r=>!r.skip && !r.error && !r.current);
       const results=patches.length ? await group.apply(slot,patches) : {};
       const ok=[],skipped=[],failed=[];
@@ -246,10 +296,15 @@ export class Population extends DurableObject {
         const result=item.error ?? (item.skip?"skip":item.current?"ok":results[item.id]);
         (result==="ok"?ok:result==="skip"?skipped:failed).push(item.id);
       }
-      const throttled=info.some(r=>r.error==="throttle");
+      const throttled=api.stats.limited>0 || info.some(r=>r.error==="throttle");
       if(fresh){
         s.checked+=ids.length;
-        if(throttled) s.queue.unshift(...selected.filter(([id])=>failed.includes(id)));
+        for(const [id,seen,tries=0] of selected){
+          if(!failed.includes(id))continue;
+          if(throttled) s.queue.unshift([id,seen,tries]);
+          else if(tries<2 && s.retryPlayers.length<128)
+            s.retryPlayers.push([id,seen,tries+1,t+(tries?120:30)]);
+        }
       }
       if(legacy && ids.length && !throttled && failed.length<4){
         s.legacyAfter=ids.at(-1);
@@ -259,7 +314,7 @@ export class Population extends DurableObject {
         if(retry) s.retrySlots.shift();
         else s.scanAfter=slot;
         if(failed.length){
-          if(!retry || throttled) s.retrySlots.push(slot);
+          if(!retry || throttled) s.retrySlots.push({slot,ids:failed});
           else s.missed=(s.missed||0)+failed.length;
         }
         // Count successful players once even when retrying a partially failed group.
@@ -276,16 +331,19 @@ export class Population extends DurableObject {
         else if(skipped.length) vacancies(slot,members(slot).length);
         if(fresh) budget.writes-=2*(batch-added);
       };
+      if(rosterError) throw rosterError;
       if(throttled || failed.length>=4) throw Error("upstream");
       const elapsed=Date.now()-started;
       const floor=fresh ? 4 : 3;
-      if(failed.length || elapsed>6000 || this.busyUntil>now()){
-        s.good=0;s.interval=Math.min(30,Math.max(8,s.interval+2));
-      }else if(elapsed>floor*1000){
-        s.good=0;s.interval=Math.min(8,Math.ceil(elapsed/1000)+1);
+      const load=telemetry(s.samples||[],t);
+      const highErrors=load.requests>=30 && load.failed/load.requests>=0.08;
+      if(this.busyUntil>now() || elapsed>9000 || failed.length>=2 || highErrors){
+        s.good=0;s.interval=Math.min(15,Math.max(8,s.interval+2));
+      }else if(elapsed>6500){
+        s.good=0;s.interval=Math.max(floor,Math.min(8,Math.ceil(elapsed/1000)));
       }else{
         s.good=(s.good||0)+1;
-        if(s.good>=5){s.interval=Math.max(floor,Math.min(8,s.interval)-1);s.good=0;}
+        if(s.good>=2){s.interval=Math.max(floor,Math.min(8,s.interval)-1);s.good=0;}
         s.interval=Math.max(floor,s.interval);
       }
       s.failures=0;s.reason=null;
@@ -302,7 +360,7 @@ export class Population extends DurableObject {
       commitDirectory?.();
       const finished=now();
       s.samples=(s.samples || []).filter(([ts])=>ts>=finished-300);
-      s.samples.push([finished,Math.max(0,added)]);
+      s.samples.push([finished,Math.max(0,added),api.stats]);
       if (fresh && !s.failures && added>0) {
         const weight=s.pace ? 0.1 : 1;
         const blend=(key,value)=>Math.round(((s.pace?.[key]||0)*(1-weight)+value*weight)*100)/100;

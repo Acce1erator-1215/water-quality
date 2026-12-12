@@ -11,7 +11,7 @@ const hooks = registerHooks({resolve(specifier,context,next) {
     : next(specifier,context);
 }});
 const {PlayerHistory,Groups,default:worker} = await import("./worker.js");
-const {Population,target} = await import("./population.js");
+const {Population,target,apiQueue} = await import("./population.js");
 hooks.deregister();
 
 const request = (path = "asia/123?days=1") => new Request("https://example.org/v1/"+path,{method:"POST"});
@@ -162,6 +162,7 @@ function mockNetwork(t,control){
     if(url.includes("vortex.")){
       if(control.missing) return Response.json({status:"not_found"});
       const id=Number(url.split("/accounts/")[1].split("/")[0]);
+      if(control.failId===id) throw new DOMException("timeout","AbortError");
       if(control.rate) return new Response(null,{status:429});
       if(control.hide===id) return Response.json({status:"ok",data:{[id]:{hidden_profile:true}}});
       const [, ,battles_count,wins,damage_dealt,frags,original_exp,planes_killed]=rowsFor(id,control.n)[0];
@@ -323,6 +324,8 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
     net.n=cycle+2;
     for(let i=1;i<=12500;i++){
       await runner.alarm();
+      // Release mock Response bodies and captured stacks, retaining the entire SQLite cohort.
+      if(i%50===0){globalThis.fetch.mock.resetCalls();Date.now.mock.resetCalls();}
       const status=runner.status();
       if(status.pausedUntil){
         assert.equal(status.pausedUntil%day,0);
@@ -401,4 +404,40 @@ test("Interrupted final transaction rolls back directory edits and recovers all 
     assert.equal(restart.route(id),1);
     assert.deepEqual(saved.players[id].rows,rowsFor(id,2));
   }
+});
+
+test("Queue limits parallel requests and stops dispatch on 429",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:429}));
+  for(const busy of [true,false]){
+    const q=apiQueue(()=>busy);
+    const done=await Promise.allSettled(Array.from({length:16},()=>q.get("https://test.invalid",500)));
+    assert.ok(done.every(x=>x.status==="rejected"));
+    assert.equal(q.stats.requests,busy?4:6);
+    assert.equal(q.stats.peak,q.stats.requests);
+    assert.equal(q.stats.limited,q.stats.requests);
+  }
+});
+test("Timeout retries independently, preserving peers and expiring metrics",async t=>{
+  const store=memory(t), g=new Groups({storage:memory(t)},{});
+  let now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  const net={n:2,failId:102};
+  mockNetwork(t,net);
+  const env={HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
+  const runner=new Population({storage:store},env);
+  await runner.alarm();
+  assert.equal(runner.status().api.timeouts,1);
+  assert.equal(runner.status().api.failed,1);
+  assert.equal(runner.status().enrolled,7);
+  assert.equal(runner.status().interval,6);
+  assert.equal(runner.route(102),0);
+  now+=35;net.failId=null;
+  await runner.alarm();
+  assert.equal(runner.route(102),1);
+  assert.equal(runner.status().api.retries,1);
+  const saved=await g.read(1);
+  for(let id=101;id<=108;id++)assert.deepEqual(saved.players[id].rows,rowsFor(id,2));
+  now+=301;
+  assert.equal(runner.status().api.requests,0);
+  assert.equal(runner.status().api.avgMs,null);
 });

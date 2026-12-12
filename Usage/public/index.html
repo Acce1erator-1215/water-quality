@@ -39,6 +39,9 @@
         <div class="quota-head"><h3>每日背景額度 <small>估算</small></h3><small>每天 08:00 重置（台灣時間）</small></div>
         <div id="quotas"></div>
         <p class="description" id="cloud-last"></p>
+        <div class="quota-head"><h3>背景 API 監控 <small>近 5 分鐘</small></h3><small id="api-window">等待資料</small></div>
+        <div class="api-stats" id="api-stats"></div>
+        <p class="description">統計亞服公會名單與戰績 API，不含使用者查詢。平均耗時含下載和解析，失敗率包含逾時和 HTTP 429。</p>
         <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度按最近 5 分鐘成功新增的人數換算。預計完成時間依近期批次表現推算，包含每天 05:00 優先更新既有玩家及額度用盡後的等待。來源限流、重試和玩家到期可能延後完成時間。<br>額度只計入亞服背景排程的預估消耗，分母是排程上限。一般查詢與其他服務另計，Cloudflare 帳戶總用量以官方報表為準。</p></details>
       </div>
     </section>

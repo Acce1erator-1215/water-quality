@@ -240,6 +240,23 @@ async function refreshCloud(signal) {
       row.append(title,meter,amount,percent);
       return row;
     }));
+    const api=d.api;
+    if(el("api-stats")){
+      const n=api?.requests;
+      el("api-window").textContent=n ? "批次間隔 "+d.interval+" 秒 · 並行峰值 "+api.peak+" · 重試 "+api.retries+" 人次" : "近 5 分鐘無樣本";
+      const cells=n ? [
+        ["請求次數",fmt(n)],["平均耗時",fmt(api.avgMs)+" ms"],
+        ["失敗率",(100*api.failed/n).toFixed(2)+"%",api.failed],
+        ["失敗次數",fmt(api.failed),api.failed],["逾時",fmt(api.timeouts),api.timeouts],
+        ["限流 429",fmt(api.limited),api.limited]
+      ] : [];
+      el("api-stats").replaceChildren(...cells.map(([label,value,count])=>{
+        const box=document.createElement("div"),title=document.createElement("small"),v=document.createElement("strong");
+        title.textContent=label;v.textContent=value;
+        if(count!=null)v.className=count?"warn":"ok";
+        box.append(title,v);return box;
+      }));
+    }
     el("cloud-last").textContent="最近批次 "+when(d.updated)+" · 本日已更新 "+fmt(d.refreshed)+" 人 · 累計檢查 "+fmt(d.checked)+" 次"
       +(d.grouped==null ? "" : " · 已分組 "+fmt(d.grouped)+" 人")
       +(d.missed ? " · 本輪未更新 "+fmt(d.missed)+" 人" : "");

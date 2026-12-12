@@ -32,8 +32,8 @@ export async function fetchJson(url, timeout, prefix="") {
   }
 }
 
-async function load(root, suffix, id) {
-  const body = await fetchJson(root+suffix,9000);
+async function load(root, suffix, id, get) {
+  const body = await get(root+suffix,9000);
   // Temporary missing accounts must not wipe a verified archive.
   if (body.status === "not_found") throw Error("account");
   if (body.data?.hidden_profile === true) return null;
@@ -44,9 +44,9 @@ async function load(root, suffix, id) {
   return player.statistics;
 }
 
-export async function collect(region, id, needSnapshot, previous) {
+export async function collect(region, id, needSnapshot, previous, get=fetchJson) {
   const root = "https://vortex.worldofwarships." + realms[region][0] + "/api/accounts/" + id + "/";
-  const current = await load(root, "", id);
+  const current = await load(root, "", id, get);
   if (!current) return null;
   if (!current.pvp) throw Error("missing pvp");
   if (!needSnapshot) return [];
@@ -57,12 +57,12 @@ export async function collect(region, id, needSnapshot, previous) {
     return header ? keys.every((k,j)=>stats[k] === header[j+2]) :
       stats.battles_count === 0 || Object.keys(stats).length === 0;
   })) return previous;
-  const result = await Promise.all(modes.map(async (mode, index) => {
+  const jobs = modes.map(async (mode, index) => {
     const expected = current[mode];
     if (!expected || (Object.keys(expected).length && !Number.isSafeInteger(expected.battles_count)))
       throw Error("missing mode");
     if (!expected.battles_count) return [];
-    const ships = await load(root, "ships/" + mode + "/", id);
+    const ships = await load(root, "ships/" + mode + "/", id, get);
     if (ships === null) return null;
     const rows = [];
     const totals = keys.map(() => 0);
@@ -84,6 +84,14 @@ export async function collect(region, id, needSnapshot, previous) {
     if (!Number.isSafeInteger(expected.frags)) throw Error("counter frags");
     rows.unshift([0,index,...keys.map(key => expected[key])]);
     return rows;
-  }));
+  });
+  if(get===fetchJson){
+    const rows=await Promise.all(jobs);
+    return rows.includes(null) ? null : rows.flat();
+  }
+  const settled=await Promise.allSettled(jobs);
+  const error=settled.find(r=>r.status==="rejected");
+  if(error) throw error.reason;
+  const result=settled.map(r=>r.value);
   return result.includes(null) ? null : result.flat();
 }
