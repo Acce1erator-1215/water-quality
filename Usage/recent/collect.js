@@ -18,10 +18,22 @@ export function boundary(region, now) {
   return Math.floor((now - offset) / day) * day + offset;
 }
 
+// Clear the timeout as soon as the body arrives so an idle object can hibernate.
+export async function fetchJson(url, timeout, prefix="") {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeout);
+  try {
+    const response=await fetch(url,{redirect:"manual",signal:controller.signal});
+    if (!response.ok) throw Error(prefix+"HTTP "+response.status);
+    if (prefix && !response.headers.get("content-type")?.includes("json")) throw Error("response type");
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function load(root, suffix, id) {
-  const response = await fetch(root + suffix, {redirect: "manual", signal: AbortSignal.timeout(9000)});
-  if (!response.ok) throw Error("HTTP " + response.status);
-  const body = await response.json();
+  const body = await fetchJson(root+suffix,9000);
   if (body.status === "not_found" || body.data?.hidden_profile === true) return null;
   const player = body.data?.[id];
   if (body.status !== "ok" || !player) throw Error("account");

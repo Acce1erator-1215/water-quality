@@ -37,34 +37,29 @@ export class PlayerHistory extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS history (captured INTEGER PRIMARY KEY, counters TEXT NOT NULL)");
   }
 
-  // Internal RPC only. Never accept managed enrollments from a public client.
-  async enroll(id) {
-    if (!/^[1-9][0-9]{0,9}$/.test(id)) return "skip";
-    if (this.pending) await this.pending.catch(()=>{});
+  // Internal only. The scheduler does remote I/O once for the whole batch.
+  async commitDaily(id, rows, stamp, fresh, headers=null) {
     if (this.pending) return "retry";
-    try {
-      this.pending = (async()=>{
-        const profile=await this.store.get("profile");
-        if (profile?.captured >= boundary("asia",seconds())) {
-          await this.store.put("profile",{...profile,managed:true,requested:seconds()});
-          return true;
-        }
-        return this.refresh("asia",id,seconds(),true);
-      })().finally(()=>{ this.pending=null; });
-      return await this.pending ? "ok" : "skip";
-    } catch (e) { return e.message==="HTTP 429" ? "throttle" : "retry"; }
+    this.pending=this.refresh("asia",id,fresh ? stamp : 0,true,{rows,headers})
+      .finally(()=>{this.pending=null;});
+    return await this.pending ? "ok" : "skip";
   }
 
-  async refresh(region,id,requested,enrolling=false) {
+  async refresh(region,id,requested,enrolling=false,job=null) {
     const now = seconds();
     const cutoff = boundary(region,now);
     const archive = await readArchive(this.sql);
-    const profile = await this.store.get("profile");
+    const profile = archive?.profile ?? await this.store.get("profile");
+    if (job && archive?.profile && archive.captured >= cutoff && job.rows !== null) return true;
+    if (job?.rows==="same" && JSON.stringify(job.headers)!==JSON.stringify(archive?.rows.filter(r=>r[0]===0)))
+      throw Error("stale baseline");
     const capture = !archive || archive.captured < cutoff;
     // Even on a cache hit the profile must still be public before returning counters.
-    const rows = await collect(region,id,capture,archive?.rows);
+    const rows = job ? (job.rows==="same" ? archive?.rows : job.rows)
+                     : await collect(region,id,capture,archive?.rows);
+    if (job && !rows && rows!==null) throw Error("stale baseline");
     if (rows === null || (capture && !rows.length)) {
-      if (profile?.managed) await population(this.bindings).remove(Number(id));
+      if (profile?.managed && !job) await population(this.bindings).remove(Number(id));
       this.sql.exec("DELETE FROM history");
       await this.store.delete("profile");
       await this.store.deleteAlarm();
@@ -75,6 +70,27 @@ export class PlayerHistory extends DurableObject {
     const battles = list => list?.find(r=>r[0]===0 && r[1]===0)?.[2];
     if (managed && capture && battles(rows)>battles(archive?.rows)) requested = now;
     requested = Math.max(requested, this.lastLookup || 0);
+    if (managed) {
+      requested=Math.max(requested,profile?.requested || 0);
+      if (requested && now>=requested+31*day && job) {
+        this.sql.exec("DELETE FROM history");
+        await this.store.delete("profile");
+        await this.store.deleteAlarm();
+        return false;
+      }
+      if (!capture && archive.profile && requested < (profile.requested+day)) return true;
+      const next=capture ? append(archive,now,rows) : {...archive};
+      next.profile={region,id,managed:true,requested:requested || now,captured:next.captured};
+      const bytes=await pack(next);
+      this.sql.exec("INSERT INTO history VALUES(0,?) ON CONFLICT(captured) DO UPDATE SET counters=excluded.counters",bytes);
+      if (!archive?.profile && profile) {
+        this.sql.exec("DELETE FROM history WHERE captured > 0");
+        await this.store.delete("profile");
+        await this.store.deleteAlarm();
+      }
+      return true;
+    }
+    if (!capture && profile?.requested >= cutoff) return true;
     const expires = requested + 31 * day;
     const alarm = Math.min(expires,cutoff + day + (Math.imul(Number(id),2654435761) >>> 0) % (12*3600));
     if (capture && rows.length) {
@@ -95,9 +111,9 @@ export class PlayerHistory extends DurableObject {
       // A second client can encounter the same player. This write-only path never
       // returns stored data or contacts Vortex twice in one server day.
       if (watch) {
-        const profile = await this.store.get("profile");
+        const profile = await this.store.get("profile") ?? (await readArchive(this.sql))?.profile;
         const cutoff = boundary(region,this.lastLookup);
-        if (profile?.captured >= cutoff && profile.requested >= cutoff)
+        if (profile?.captured >= cutoff && (profile.managed || profile.requested >= cutoff))
           return new Response(null,{status:204});
       }
       if (!this.pending) {
@@ -107,7 +123,7 @@ export class PlayerHistory extends DurableObject {
       if (watch) return new Response(null,{status:204});
       const snapshot = select(await readArchive(this.sql),seconds()-days*day);
       return reply({region,id,...snapshot,
-        next:Math.floor((await this.store.getAlarm())/1000)});
+        next:Math.floor((await this.store.getAlarm())/1000) || boundary(region,seconds())+day});
     } catch (error) {
       return reply({error:"upstream",reason:/^(HTTP \d+|missing mode|missing pvp|inconsistent pvp\w*|counter \w+|statistics|account)$/.test(error.message) ? error.message : "unavailable"},503);
     }

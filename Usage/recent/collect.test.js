@@ -89,20 +89,20 @@ test("Shared counters, nightly capture, retries, privacy and expiry", async t =>
   await instance.alarm();
   assert.equal(calls,before+1);
   assert.equal((await read()).rows[0][6],3600);
-  assert.equal(await instance.enroll("123"),"ok");
-  assert.equal(storage.profile.managed,true);
-  now=storage.next/1000;
-  battles++;
-  await instance.alarm();
-  assert.equal(storage.profile.requested,now);
-  assert.ok(storage.next/1000 >= boundary("asia",now)+day);
-  assert.ok(storage.next/1000 < boundary("asia",now)+day+12*3600);
-  now=storage.next/1000;
-  hidden=true;
-  await instance.alarm();
-  assert.deepEqual(removed,[123]);
-  assert.equal(storage.profile,undefined);
+  const commit=async()=>instance.commitDaily("123",await (await import("./collect.js")).collect("asia","123",true),now,false);
+  assert.equal(await commit(),"ok");
   assert.equal(storage.next,null);
+  now+=day;battles++;
+  assert.equal(await commit(),"ok");
+  const {readArchive}=await import("./archive.js");
+  const headers=(await readArchive(storage.sql)).rows.filter(r=>r[0]===0);
+  assert.equal(headers[0][2],battles);
+  now+=day;
+  assert.equal(await instance.commitDaily("123","same",now,false,headers),"ok");
+  assert.equal((await read()).rows[0][2],battles);
+  now+=day;hidden=true;
+  assert.equal(await commit(),"skip");
+  assert.equal(await readArchive(storage.sql),undefined);
 });
 
 
@@ -148,10 +148,17 @@ test("Asia coordinator counts successful unique baselines, stops at target and r
   }};
   let now=400*day, throttle=false;
   t.mock.method(Date,"now",()=>now*1000);
-  t.mock.method(globalThis,"fetch",async url=>Response.json(url.includes("search") ?
+  t.mock.method(globalThis,"fetch",async url=>{
+    if(url.includes("vortex.")){
+      const id=url.split("/accounts/")[1].split("/")[0];
+      const pvp={battles_count:1,wins:1,damage_dealt:500,frags:0,original_exp:200,planes_killed:2};
+      const statistics=url.includes("/ships/") ? {555:{pvp}} : {pvp,pvp_solo:{},pvp_div2:{},pvp_div3:{}};
+      return Response.json({status:"ok",data:{[id]:{statistics}}});
+    }
+    return Response.json(url.includes("search") ?
     {clans:[{id:11,is_hidden_by_account:false,table_fields:{average_battles_daily:4}}]} :
-    {status:"ok",items:Array.from({length:40},(_,i)=>({id:101+i,is_hidden_statistics:false,battles_count:10,last_battle_time:now-10}))}));
-  const stub={async enroll(id){return throttle?"throttle":id==="102"?"skip":"ok";}};
+    {status:"ok",items:Array.from({length:40},(_,i)=>({id:101+i,is_hidden_statistics:false,battles_count:10,last_battle_time:now-10}))});});
+  const stub={async commitDaily(id){return throttle?"throttle":id==="102"?"skip":"ok";}};
   const env={HISTORY:{getByName(key){assert.match(key,/^v1\/asia\//);return stub;}}};
   let alarm=null;
   const storage={sql,getAlarm:()=>alarm,setAlarm:at=>{alarm=at;}};
@@ -159,26 +166,36 @@ test("Asia coordinator counts successful unique baselines, stops at target and r
   await cohort.ensureScheduled();
   assert.equal(alarm,now*1000+1000);
   await Promise.all([cohort.alarm(),cohort.tick()]);
-  assert.equal(alarm,now*1000+60000);
-  assert.equal(cohort.status().enrolled,11);
+  assert.equal(alarm,now*1000+15000);
+  assert.equal(cohort.status().enrolled,5);
   now+=60;
   const restarted=new Population({storage},env);
   await restarted.tick();
-  assert.equal(restarted.status().enrolled,23);
+  assert.equal(restarted.status().enrolled,11);
   await restarted.remove(101);await restarted.remove(101);
-  assert.equal(restarted.status().enrolled,22);
+  assert.equal(restarted.status().enrolled,10);
   now+=60;throttle=true;await restarted.tick();
   assert.ok(restarted.status().pausedUntil>now);
   throttle=false;now+=60;await restarted.tick();
-  assert.equal(restarted.status().enrolled,22);
+  assert.equal(restarted.status().enrolled,10);
   db.prepare("UPDATE progress SET size=?").run(target-1);
   now+=360;await restarted.tick();
-  assert.equal(restarted.status().enrolled,15000);
+  assert.equal(restarted.status().enrolled,40000);
   const last=restarted.status().checked;
   alarm=null;
   now+=60;await restarted.alarm();
-  assert.equal(alarm,null);
+  assert.ok(alarm>now*1000);
   assert.equal(restarted.status().checked,last);
-  await restarted.remove(103);
-  assert.equal(alarm,now*1000+1000);
+  now=Math.floor(alarm/1000);
+  await restarted.alarm();
+  assert.equal(restarted.status().refreshed,6);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM blocks").get().n,1);
+  now+=day;
+  await restarted.alarm();
+  assert.equal(restarted.status().refreshed,6);
+  db.exec("UPDATE progress SET cursor=json_set(cursor,'$.budget.writes',68000)");
+  now+=60;
+  await restarted.alarm();
+  assert.equal(restarted.status().refreshed,6);
+  assert.ok(restarted.status().pausedUntil>now);
 });
