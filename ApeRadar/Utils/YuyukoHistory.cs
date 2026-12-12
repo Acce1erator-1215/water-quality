@@ -14,7 +14,7 @@ namespace ApeRadar.Utils
 {
     internal static class YuyukoHistory
     {
-        internal sealed record Period(DateTimeOffset Start, ShipMode[] Ships);
+        internal sealed record Period(DateTimeOffset Start, ShipMode[] Ships, ShipMode[]? VerifiedScores = null);
         private static readonly HttpClient Client = new()
         {
             Timeout = TimeSpan.FromSeconds(12),
@@ -94,12 +94,18 @@ namespace ApeRadar.Utils
                 rows.Sum(row => row.Stats.Damage), rows.Sum(row => row.Stats.Frags), null, rows.Sum(row => row.Stats.Planes));
 
         internal static Period? Select(Period[] periods, DateOnly first, DateTimeOffset now,
-            ReplayStatsClient.AccountTotals? account)
+            ReplayStatsClient.AccountTotals? account, PlayerReports.Recent? snapshot = null)
         {
             var selected = periods.Where(row => row.Start <= now && DateOnly.FromDateTime(row.Start.LocalDateTime) >= first).ToArray();
             if (selected.Length == 0) return null;
+            // The latest set of battles in a player snapshot may be shorter than the public history.
+            // Attach its BXP to an exact suffix, never add its battles a second time.
+            var scores = new List<ShipMode>();
+            var start = selected.Min(row => row.Start);
+            var delta = snapshot is { HasTime: true } && snapshot.From >= start && snapshot.To == now &&
+                snapshot.Totals.Id == account?.Id ? snapshot.Totals.Ships.ToLookup(row => (row.ShipId, row.Stats.Mode)) : null;
             var lifetime = account?.Ships.ToDictionary(ship => (ship.ShipId, ship.Stats.Mode), ship => ship.Stats);
-            var ships = selected.SelectMany(row => row.Ships).GroupBy(row => (row.ShipId, row.Stats.Mode)).Select(group =>
+            var ships = selected.OrderByDescending(row => row.Start).SelectMany(row => row.Ships).GroupBy(row => (row.ShipId, row.Stats.Mode)).Select(group =>
             {
                 var sum = Sum(group.Key.Mode, group);
                 // Only an exact match of every non-XP counter proves the same ship/mode sample.
@@ -107,9 +113,26 @@ namespace ApeRadar.Utils
                     sum = all;
                 else if (group.All(row => row.Stats.Xp.HasValue))
                     sum = sum with { Xp = group.Sum(row => row.Stats.Xp) };
+                else if (delta?[group.Key].FirstOrDefault() is { Stats: { Xp: > 0 } } saved &&
+                    saved.Stats.Battles <= sum.Battles)
+                {
+                    var suffix = new List<ShipMode>();
+                    long count = 0;
+                    foreach (var ship in group)
+                    {
+                        suffix.Add(ship);
+                        count += ship.Stats.Battles;
+                        if (count >= saved.Stats.Battles) break;
+                    }
+                    if (Sum(group.Key.Mode, suffix) == (saved.Stats with { Xp = null }))
+                    {
+                        if (count == sum.Battles) sum = saved.Stats;
+                        else scores.Add(saved);
+                    }
+                }
                 return new ShipMode(group.Key.ShipId, sum);
             }).ToArray();
-            return new(selected.Min(row => row.Start), ships);
+            return new(start, ships, scores.ToArray());
         }
     }
 }

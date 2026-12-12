@@ -692,6 +692,7 @@
     <system:String x:Key="NavMatch">目前對局</system:String>
     <system:String x:Key="NavPlayerStats">查水表</system:String>
     <system:String x:Key="NavPlayerStatsHint">查看近期戰績與帳號總戰績</system:String>
+    <system:String x:Key="SettingsPreview">字級預覽</system:String>
     <system:String x:Key="SettingsGame">遊戲與連線</system:String>
     <system:String x:Key="SettingsLanguage">語言</system:String>
     <system:String x:Key="SettingsTable">戰績表格</system:String>

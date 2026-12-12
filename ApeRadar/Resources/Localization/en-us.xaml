@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <FontFamily x:Key="InterfaceFont">Segoe UI, Noto Sans TC, Microsoft JhengHei UI</FontFamily>
-    <system:String x:Key="WindowTitleConfig">Config</system:String>
+    <system:String x:Key="WindowTitleConfig">Settings</system:String>
     <system:String x:Key="WindowTitleApeRadar">水質檢測器</system:String>
 
     <system:String x:Key="DataGridHeaderPlayer">Player</system:String>
@@ -61,7 +61,7 @@
     <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center">Check<LineBreak/>for Updates</TextBlock>
     <system:String x:Key="BtnRefresh">Refresh</system:String>
     <system:String x:Key="BtnOpen">Open Replay</system:String>
-    <system:String x:Key="BtnConfig">Config</system:String>
+    <system:String x:Key="BtnConfig">Settings</system:String>
     <system:String x:Key="BtnScreenshot">Screenshot</system:String>
 
     <system:String x:Key="ComboBoxItemLanguageAuto">Auto</system:String>
@@ -387,7 +387,7 @@
     <system:String x:Key="ListItemShipWinrate">Ship Winrate</system:String>
     <system:String x:Key="ListItemShipAvgDmg">Ship Avg. Damage</system:String>
 
-    <system:String x:Key="ChkBoxSecondaryServerEnabled">Enemies from Different Server (for Cross-Server CW Only)</system:String>
+    <system:String x:Key="ChkBoxSecondaryServerEnabled">Enemy server for cross-server clan battles</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">Check for Updates on Startup</system:String>
     <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">Include Player Names only if Duplicate Ships Exists</system:String>
     <system:String x:Key="ChkBoxExcludeYourself">Exclude Yourself</system:String>
@@ -513,9 +513,9 @@
     <system:String x:Key="UseCustomFont">Use custom font</system:String>
     <system:String x:Key="FontSample">Team stats · Devastating Strike ds(202)</system:String>
     <system:String x:Key="AppearanceBackground">Background and transparency</system:String>
-    <system:String x:Key="UseBackgroundColor">Use custom background color</system:String>
+    <system:String x:Key="UseBackgroundColor">Custom color</system:String>
     <system:String x:Key="ChooseBackgroundColor">Choose color…</system:String>
-    <system:String x:Key="UseBackgroundImage">Use background image</system:String>
+    <system:String x:Key="UseBackgroundImage">Background image</system:String>
     <system:String x:Key="ImageVisibility">Image visibility</system:String>
     <system:String x:Key="UseGlass">Enable translucent glass</system:String>
     <system:String x:Key="GlassTransparency">Glass transparency</system:String>
@@ -583,7 +583,7 @@
     <system:String x:Key="PersonalSnapshotBxp">Vortex snapshots · avg. {0} BXP across {1} battles · {2} – {3}</system:String>
     <system:String x:Key="PersonalReplayBxp">Local replay scoreboards · avg. {0} BXP across {1} recorded battles</system:String>
     <system:String x:Key="PersonalReplayBxpShips">Replay BXP by ship</system:String>
-    <system:String x:Key="PersonalTableBxpCoverage">BXP with a fraction is the average from local replay scoreboards. The fraction shows replay scores / battles in the row.</system:String>
+    <system:String x:Key="PersonalTableBxpCoverage">Hover over BXP to see how many battles have verified scores.</system:String>
     <system:String x:Key="PersonalOnlineBxpUnavailable">Online history does not include BXP. This player has no readable local replay scores for the selected period.</system:String>
     <system:String x:Key="PersonalCheckingReplayBxp">Checking local replay scoreboards…</system:String>
     <system:String x:Key="PersonalSnapshotUnavailable">No complete breakdown for this period.</system:String>
@@ -744,6 +744,7 @@
     <system:String x:Key="NavMatch">Current battle</system:String>
     <system:String x:Key="NavPlayerStats">Player stats</system:String>
     <system:String x:Key="NavPlayerStatsHint">View recent and overall stats</system:String>
+    <system:String x:Key="SettingsPreview">Size preview</system:String>
     <system:String x:Key="SettingsGame">Game and connection</system:String>
     <system:String x:Key="SettingsLanguage">Language</system:String>
     <system:String x:Key="SettingsTable">Team table</system:String>

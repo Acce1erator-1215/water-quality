@@ -204,6 +204,17 @@ internal static class Program
             YuyukoHistory.Select(periods, onlineDay.AddDays(2), publicStart.AddDays(3), null) == null &&
             YuyukoHistory.Select(periods, onlineDay.AddDays(-1), publicStart.AddHours(-1), null) == null,
             "Only exact ship counters in range can supply missing base XP");
+        var snapshotEnd = publicStart.AddDays(1);
+        var oldPeriod = new YuyukoHistory.Period(publicStart.AddHours(-1), periods.Single().Ships);
+        var scoreSnapshot = new PlayerReports.Recent(publicStart.AddMinutes(-1), snapshotEnd, Career(totalsForShip), true, true);
+        YuyukoHistory.Period? WithSnapshot(PlayerReports.Recent recent) => YuyukoHistory.Select(
+            [oldPeriod, .. periods], onlineDay.AddDays(-1), snapshotEnd, Career(totalsForShip with { Battles = 8 }), recent);
+        var combinedScores = WithSnapshot(scoreSnapshot)!;
+        Check(combinedScores.Ships.Single().Stats is { Battles: 4, Xp: null } &&
+            combinedScores.VerifiedScores!.Single().Stats is { Battles: 2, Xp: 4270 } &&
+            WithSnapshot(scoreSnapshot with { Totals = Career(totalsForShip with { Planes = 20 }) })!.VerifiedScores!.Length == 0 &&
+            WithSnapshot(scoreSnapshot with { Totals = scoreSnapshot.Totals with { Id = "124" } })!.VerifiedScores!.Length == 0,
+            "Snapshot BXP covers only the matching suffix and never adds extra public battles");
         publicRecord["battleTypeInfoList"]!["PVP"]!["battleInfo"]!["battleInfo"]!["wins"] = 2;
         publicData["recentInfo"] = new JArray(publicRecord);
         Check(YuyukoHistory.Parse(publicData, "asia", "123").Length == 0, "Reject conflicting public ship totals");
@@ -220,6 +231,18 @@ internal static class Program
         var broader = scoped with { DailyShips = [new("123", 3, 4)], Trends = [new("123", [earlier, .. chartData], [])] };
         Check(OnlineRecent.Select([broader], onlineDay, 7)?.Ships.Single().Stats is { Battles: 2, Frags: null },
             "Recent keeps the ship and suppresses frags belonging to a broader period");
+        const string monthPage = """
+            <title>A · January 2026 | Battle Intel</title><tr><td><a href="/GlobalReports/Player/123/Ship/123">Test</a></td>
+            <td>8</td><td>2</td><td>50.00%</td><td>0</td><td><span title="40,123">40k</span></td><td>1.50</td><td>50%</td></tr>
+            """;
+        var monthStart = new DateOnly(2026, 1, 1);
+        var cards = OnlineRecent.ParseMonth(monthPage, "123", monthStart);
+        var partialShips = OnlineRecent.Select([broader], onlineDay, 7);
+        Check(OnlineRecent.FillMonthFrags(partialShips, cards)?.Ships.Single().Stats.Frags == 3 &&
+            OnlineRecent.ParseMonth(monthPage, "124", monthStart).Length == 0 &&
+            OnlineRecent.ParseMonth(monthPage, "123", monthStart.AddMonths(-1)).Length == 0 &&
+            OnlineRecent.FillMonthFrags(partialShips, [cards.Single() with { AvgDamage = 40127 }])!.Ships.Single().Stats.Frags == null,
+            "Monthly frags require matching account, month and ship counters");
         var shortWeek = new OnlineRecent.Mode("pvp_solo", chartData, chartData, shipTable, shipTable,
             [new("123", chartData, chartData)]);
         Check(OnlineRecent.Select([shortWeek], onlineDay, 27)?.Ships.Single().Stats.Battles == 2,

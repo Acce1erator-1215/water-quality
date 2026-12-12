@@ -178,7 +178,23 @@ namespace ApeRadar
         {
             InitializeComponent();
             SourceInitialized += (_, _) => App.ThemeCaption(this);
-            AppVersion.Text = ApplicationUpdate.Current.ToString();
+            bool dark = Properties.Settings.Default.DarkMode;
+            void BrushResource(string key, uint night, uint day)
+            {
+                uint rgb = dark ? night : day;
+                Resources[key] = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+            }
+            BrushResource("Canvas", 0x19212B, 0xFFFFFF);
+            BrushResource("Rail", 0x101820, 0xF0F5F7);
+            BrushResource("Surface", 0x24303E, 0xF3F6F8);
+            BrushResource("Edge", 0x384858, 0xD5DFE6);
+            BrushResource("Panel", 0x24303E, 0xEEF4F7);
+            BrushResource("Muted", 0xABBCCB, 0x516577);
+            BrushResource("Focus", 0x163B40, 0xD7F3F0);
+            BrushResource("Accent", 0x62E4D4, 0x00766A);
+            BrushResource("Action", 0x007F76, 0x006F66);
+            BrushResource("SwitchTrack", 0x536375, 0x75889B);
+            AppVersion.Text = "v" + ApplicationUpdate.Current;
             AutoDetectGamePath();
             LoadSettings();
             ComboBoxGamePath.AddHandler(System.Windows.Controls.TextBox.TextChangedEvent, new TextChangedEventHandler(GamePath_TextChanged));
@@ -226,10 +242,13 @@ namespace ApeRadar
 
         private void ShowAllFonts_Click(object sender, RoutedEventArgs e) => SetFontChoices(FontChoice.SelectedItem as string);
 
-        private void FontChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void FontChoice_SelectionChanged(object sender, RoutedEventArgs e)
         {
-            if (FontPreview != null && FontChoice.SelectedItem is string font)
-                FontPreview.FontFamily = Appearance.Font(font);
+            if (PreviewSurface == null) return;
+            if (CustomFontEnabled.IsChecked == true && FontChoice.SelectedItem is string font)
+                PreviewSurface.SetValue(TextBlock.FontFamilyProperty, Appearance.Font(font));
+            else
+                PreviewSurface.ClearValue(TextBlock.FontFamilyProperty);
         }
 
         private void BackgroundColorText_Changed(object sender, TextChangedEventArgs e) => SyncBackgroundPreset();

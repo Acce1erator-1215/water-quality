@@ -87,6 +87,69 @@ namespace ApeRadar.Utils
             }
         }
 
+        internal sealed record MonthlyShip(string Id, DateOnly Month, long Battles, long Wins, long AvgDamage, long Frags);
+
+        // The monthly card covers all modes. Only use rows whose complete sample is accounted for.
+        internal static async Task<MonthlyShip[]> LoadMonths(string id, Mode[] modes, CancellationToken token)
+        {
+            if (WoWsNumbers.AccountId(id) != id) return [];
+            var months = modes.SelectMany(mode => mode.Weekly).Where(row => row.Battles > 0)
+                .Select(row => row.To.AddDays(1)).Select(day => new DateOnly(day.Year, day.Month, 1))
+                .Distinct().OrderDescending().Take(3);
+            var cards = await Task.WhenAll(months.Select(async month =>
+            {
+                string key = month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                string page = await ReadPage($"https://api.battleintel.net/GlobalReports/Player/{id}/Month/{key}", token)
+                    .ConfigureAwait(false);
+                try { return ParseMonth(page, id, month); }
+                catch (RegexMatchTimeoutException) { return Array.Empty<MonthlyShip>(); }
+            })).ConfigureAwait(false);
+            return cards.SelectMany(card => card).ToArray();
+        }
+
+        internal static MonthlyShip[] ParseMonth(string html, string id, DateOnly month)
+        {
+            var title = month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+            if (!html.Contains(title + " | Battle Intel</title>", StringComparison.Ordinal)) return [];
+            var rows = new List<MonthlyShip>();
+            var timeout = TimeSpan.FromSeconds(1);
+            foreach (Match line in Regex.Matches(html, @"<tr>.*?</tr>", RegexOptions.Singleline, timeout))
+            {
+                var ship = Regex.Match(line.Value, $@"/GlobalReports/Player/{id}/Ship/(\d+)""").Groups[1].Value;
+                if (WoWsNumbers.AccountId(ship) != ship) continue;
+                var cells = Regex.Matches(line.Value, @"<td>(.*?)</td>", RegexOptions.Singleline, timeout)
+                    .Select(cell => cell.Groups[1].Value).ToArray();
+                if (cells.Length != 8) continue;
+                static string Plain(string value) => Regex.Replace(value, "<[^>]*>", "").Trim();
+                var exact = Regex.Match(cells[5], @"title=""([0-9,]+)""").Groups[1].Value;
+                if (!long.TryParse(cells[2], out var count) || count is <= 0 or > 100000 ||
+                    !double.TryParse(Plain(cells[3]).TrimEnd('%'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var wr) ||
+                    !long.TryParse(exact.Length > 0 ? exact : Plain(cells[5]), NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var damage) ||
+                    !double.TryParse(Plain(cells[6]), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var frags) ||
+                    wr is < 0 or > 100 || damage is < 0 or > 10000000 || frags is < 0 or > 100 ||
+                    WholeCount(count, wr / 100, .00005) is not long wins || WholeCount(count, frags, .005) is not long kills) continue;
+                rows.Add(new(ship, month, count, wins, damage, kills));
+            }
+            return rows.ToArray();
+        }
+
+        internal static Summary? FillMonthFrags(Summary? summary, MonthlyShip[] cards)
+        {
+            if (summary == null || cards.Length == 0) return summary;
+            var ships = summary.Ships.Select(ship =>
+            {
+                var row = ship.Stats;
+                if (row.Frags != null || row.Damage == null ||
+                    !summary.ShipIntervals.TryGetValue((row.Mode, ship.ShipId), out var buckets)) return ship;
+                var matches = cards.Where(card => card.Id == ship.ShipId && card.Battles == row.Battles &&
+                    card.Wins == row.Wins && Math.Abs(row.Damage.Value - card.AvgDamage * row.Battles) <= row.Battles &&
+                    buckets.Where(bucket => bucket.Battles > 0).All(bucket => bucket.From.AddDays(1) >= card.Month &&
+                        bucket.To.AddDays(1) < card.Month.AddMonths(1))).ToArray();
+                return matches.Length == 1 ? ship with { Stats = row with { Frags = matches[0].Frags } } : ship;
+            }).ToArray();
+            return summary with { Ships = ships };
+        }
+
         internal static ShipRow[] ParseShips(string html)
         {
             var table = Regex.Matches(html, @"<table\b[^>]*>(.*?)</table>", RegexOptions.Singleline, TimeSpan.FromSeconds(2))
