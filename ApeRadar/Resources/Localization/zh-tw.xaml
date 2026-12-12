@@ -711,4 +711,5 @@
     <system:String x:Key="NavRefresh">重讀最新對局</system:String>
     <system:String x:Key="AutoRecordEncounters">自動記錄對局玩家的公開戰績</system:String>
     <system:String x:Key="AutoRecordEncountersHint">將雙方玩家的伺服器與帳號 ID 送至雲端，每日更新。最後一次查詢或遭遇後保留 31 天。</system:String>
+    <system:String x:Key="EncounterRecordingNotice">公開戰績自動記錄已開啟，雙方玩家的伺服器與帳號 ID 會送至雲端。可在「設定 → 通用」關閉。</system:String>
 </ResourceDictionary>

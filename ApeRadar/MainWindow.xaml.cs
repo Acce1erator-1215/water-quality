@@ -273,6 +273,8 @@ namespace ApeRadar
             KDEChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
 
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
+            if (Properties.Settings.Default.RecordEncounters)
+                NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("EncounterRecordingNotice") as string);
             ApplyTheme();
             RefreshPresentation();
             ExportButton.IsEnabled = false;

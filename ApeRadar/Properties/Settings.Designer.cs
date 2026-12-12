@@ -80,7 +80,7 @@ namespace ApeRadar.Properties {
         }
 
         [global::System.Configuration.UserScopedSetting]
-        [global::System.Configuration.DefaultSettingValue("False")]
+        [global::System.Configuration.DefaultSettingValue("True")]
         public bool RecordEncounters {
             get => (bool)this[nameof(RecordEncounters)];
             set => this[nameof(RecordEncounters)] = value;

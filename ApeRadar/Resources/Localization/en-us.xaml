@@ -765,4 +765,5 @@
     <system:String x:Key="NavRefresh">Reload latest</system:String>
     <system:String x:Key="AutoRecordEncounters">Automatically track public stats for both teams</system:String>
     <system:String x:Key="AutoRecordEncountersHint">Sends player regions and account IDs to shared history. Updated daily and kept for 31 days after the last lookup or encounter.</system:String>
+    <system:String x:Key="EncounterRecordingNotice">Public stats tracking sends player regions and account IDs to the cloud. Turn off in Settings → General.</system:String>
 </ResourceDictionary>
