@@ -336,7 +336,8 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       budgets.set(b.date,b);
       now=Math.floor(store.alarm/1000);
     }
-    assert.ok(now<start+(cycle+1)*day);
+    assert.equal(runner.status().interval,3);
+    assert.ok(now<start+cycle*day+11*3600);
   }
   const {select}=await import("./archive.js");
   for(let slot=1;slot<=12500;slot++){
@@ -348,5 +349,56 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       assert.deepEqual(select(players[id],start-day).rows,rowsFor(id,1));
     }
   }
+  assert.equal(Array.from(budgets.values()).reduce((a,b)=>a+b.writes,0),100000);
   console.log("Simulated UTC budgets (mock network, no real duration):",Array.from(budgets.values()));
+});
+
+test("Adaptive pacing yields to foreground traffic, ramps back and charges only committed directory entries",async t=>{
+  const store=memory(t), g=new Groups({storage:memory(t)},{});
+  let now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  const net={n:2,hide:103};
+  mockNetwork(t,net);
+  const runner=new Population({storage:store},{HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}});
+  const tick=async()=>{await runner.alarm();now=store.alarm/1000;};
+  await tick();
+  assert.equal(runner.status().enrolled,7);
+  assert.equal(runner.status().budget.writes,10019);
+  await tick();
+  assert.equal(runner.status().enrolled,8);
+  assert.equal(runner.status().budget.writes,10026);
+  for(let i=0;i<10;i++)await tick();
+  assert.equal(runner.status().interval,4);
+  for(let i=0;i<4;i++)assert.equal(runner.route(101),1);
+  await tick();
+  assert.ok(runner.status().interval>=8);
+  assert.deepEqual((await g.read(1)).players[101].rows,rowsFor(101,2));
+  now+=60;
+  for(let i=0;i<24;i++)await tick();
+  assert.equal(runner.status().interval,4);
+});
+
+test("Interrupted final transaction rolls back directory edits and recovers all verified accounts",async t=>{
+  const store=memory(t), g=new Groups({storage:memory(t)},{});
+  let now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  mockNetwork(t,{n:2});
+  const env={HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
+  const runner=new Population({storage:store},env);
+  store.db.exec("CREATE TRIGGER interrupt BEFORE INSERT ON members WHEN NEW.id=105 BEGIN SELECT RAISE(ABORT,'interrupted'); END");
+  await assert.rejects(runner.alarm(),/interrupted/);
+  assert.equal(runner.status().enrolled,0);
+  assert.equal(store.db.prepare("SELECT count(*) n FROM members").get().n,0);
+  assert.equal(runner.route(101),-1);
+  store.db.exec("DROP TRIGGER interrupt");
+  now+=10;
+  const restart=new Population({storage:store},env);
+  await restart.alarm();
+  assert.equal(restart.status().enrolled,8);
+  const saved=await g.read(1);
+  assert.equal(saved.rev,1);
+  for(let id=101;id<=108;id++){
+    assert.equal(restart.route(id),1);
+    assert.deepEqual(saved.players[id].rows,rowsFor(id,2));
+  }
 });

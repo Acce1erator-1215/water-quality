@@ -6,6 +6,9 @@ import {shard,width as batch} from "./groups.js";
 export const target = 100000;
 // Keep ten percent outside the estimated background budget.
 const limits = {writes:90000, requests:90000, gbSeconds:11700};
+// Count one alarm, one bundle and two scheduler writes. Enrollment also
+// journals the handover and writes the directory row and its slot index.
+const dailyWrites=4, enrollmentWrites=5+2*batch;
 const utcDay = t=>Math.floor(t/day);
 const base = "https://clans.worldofwarships.asia/api/";
 const now = () => Math.floor(Date.now()/1000);
@@ -42,6 +45,11 @@ export class Population extends DurableObject {
     await this.storage.setAlarm(Date.now()+(state.pausedUntil ? delay*1000 : Math.max(1000,delay*1000-(Date.now()-state.updated*1000))));
   }
   route(id) {
+    // Keep pressure hints in memory. Reads must never queue behind background I/O.
+    const t=now();
+    this.lookups=(this.lookups||[]).filter(at=>at>t-10).slice(-3);
+    this.lookups.push(t);
+    if(this.lookups.length>=4) this.busyUntil=t+20;
     const moving=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor).transfer;
     if(moving?.ids.includes(id)) return -1;
     return this.sql.exec("SELECT slot FROM members WHERE id=?",id).toArray()[0]?.slot ?? 0;
@@ -57,7 +65,7 @@ export class Population extends DurableObject {
     const migrated=this.sql.exec("SELECT count(*) AS n FROM members WHERE slot=0").one().n;
     const {groupBytes,grouped,legacyAfter}=JSON.parse(cursor);
     const migrating=!!grouped && !!this.sql.exec("SELECT 1 FROM members WHERE slot=0 AND id>? LIMIT 1",legacyAfter??0).toArray().length;
-    return {grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
+    return {dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
       at,scanning:!!scanning,speed,elapsed,pace,batch,
       budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
       pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
@@ -101,7 +109,7 @@ export class Population extends DurableObject {
     const t=now();
     const {size,cursor}=this.sql.exec("SELECT size,cursor FROM progress WHERE id=1").one();
     const s={offset:0,clans:[],queue:[],checked:0,failures:0,nextSlot:1,free:[],...JSON.parse(cursor)};
-    if(s.pausedUntil>t || s.updated>=t-3) return;
+    if(s.pausedUntil>t || s.updated>=t-2) return;
     if(s.budget?.date!==utcDay(t)) s.budget={date:utcDay(t),writes:0,requests:0,gbSeconds:0};
     const budget=s.budget;
     if(!s.grouped){
@@ -157,9 +165,8 @@ export class Population extends DurableObject {
     const legacy=importing && !!ids.length;
     const fresh=importing && !legacy;
     s.updated=t;s.pausedUntil=null;
-    // Reserve both index writes for each directory change, plus journal,
-    // group, progress and alarm. Ordinary daily updates use five writes.
-    const writes=importing ? batch*2+9 : 5;
+    // Keep the older conservative reserve for changes to existing slot indexes.
+    const writes=legacy ? 3*batch+5 : fresh ? enrollmentWrites : dailyWrites;
     const requests=importing ? batch+4 : 3;
     const stop=Math.min(cycle+day,reset);
     if(budget.writes+writes+batch*6>limits.writes || budget.requests+requests+batch>limits.requests ||
@@ -176,7 +183,7 @@ export class Population extends DurableObject {
     budget.writes+=writes;budget.requests+=requests;budget.gbSeconds+=12;
     persist();
     const started=Date.now();
-    let added=0;
+    let added=0, commitDirectory=null;
     try {
       const selected=[];
       if(importing){
@@ -260,17 +267,27 @@ export class Population extends DurableObject {
       }
       if(legacy) s.refreshed+=ok.length;
       if(!fresh) budget.writes+=2*skipped.length;
-      this.storage.transactionSync(()=>{
+      // Commit the directory, journal removal, totals and timing together.
+      // Let transaction errors propagate so the persistent journal survives.
+      commitDirectory=()=>{
         if(!fresh) for(const id of skipped)
           added-=this.sql.exec("DELETE FROM members WHERE id=? AND slot=? RETURNING id",id,legacy?0:slot).toArray().length;
         if(importing) added+=adopt(slot,ok,legacy);
         else if(skipped.length) vacancies(slot,members(slot).length);
-        persist(added);
-      });
+        if(fresh) budget.writes-=2*(batch-added);
+      };
       if(throttled || failed.length>=4) throw Error("upstream");
-      s.good=failed.length ? 0 : (s.good||0)+1;
-      if(failed.length) s.interval=Math.max(8,s.interval);
-      else if(s.good>=5) s.interval=fresh ? 6 : 5;
+      const elapsed=Date.now()-started;
+      const floor=fresh ? 4 : 3;
+      if(failed.length || elapsed>6000 || this.busyUntil>now()){
+        s.good=0;s.interval=Math.min(30,Math.max(8,s.interval+2));
+      }else if(elapsed>floor*1000){
+        s.good=0;s.interval=Math.min(8,Math.ceil(elapsed/1000)+1);
+      }else{
+        s.good=(s.good||0)+1;
+        if(s.good>=5){s.interval=Math.max(floor,Math.min(8,s.interval)-1);s.good=0;}
+        s.interval=Math.max(floor,s.interval);
+      }
       s.failures=0;s.reason=null;
     }catch(error){
       s.reason=/^(roster HTTP [0-9]+|clans|members|response type|upstream|Invalid roster|invalid group|busy)$/.test(error.message)
@@ -281,16 +298,18 @@ export class Population extends DurableObject {
     }
     budget.gbSeconds+=Math.ceil((Date.now()-started)*0.015)/100+0.2-12;
     budget.gbSeconds=Math.ceil(budget.gbSeconds*100)/100;
-    // Reuse the progress write. Count successful inserts, not HTTP attempts.
-    const finished=now();
-    s.samples=(s.samples || []).filter(([ts])=>ts>=finished-300);
-    s.samples.push([finished,Math.max(0,added)]);
-    if (fresh && !s.failures && added>0) {
-      const weight=s.pace ? 0.1 : 1;
-      const blend=(key,value)=>Math.round(((s.pace?.[key]||0)*(1-weight)+value*weight)*100)/100;
-      s.pace={seconds:blend("seconds",Math.max(s.interval,finished-t+1)),
-        added:blend("added",added),gb:blend("gb",(Date.now()-started)*0.00015+0.2)};
-    }
-    persist();
+    this.storage.transactionSync(()=>{
+      commitDirectory?.();
+      const finished=now();
+      s.samples=(s.samples || []).filter(([ts])=>ts>=finished-300);
+      s.samples.push([finished,Math.max(0,added)]);
+      if (fresh && !s.failures && added>0) {
+        const weight=s.pace ? 0.1 : 1;
+        const blend=(key,value)=>Math.round(((s.pace?.[key]||0)*(1-weight)+value*weight)*100)/100;
+        s.pace={seconds:blend("seconds",Math.max(s.interval,finished-t+1)),
+          added:blend("added",added),gb:blend("gb",(Date.now()-started)*0.00015+0.2)};
+      }
+      persist(added);
+    });
   }
 }

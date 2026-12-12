@@ -182,14 +182,14 @@ function completion(d) {
     const reset=(Math.floor(t/day)+1)*day, rollover=(cycle(t)+1)*day-10800;
     const start=t, boundary=Math.min(reset,rollover);
     const grouped=d.grouped!=null;
-    const writes=grouped ? (due>0 ? 5 : 2*d.batch+9) : (due>0 ? d.batch+4 : 3*d.batch+4);
+    const writes=grouped ? (due>0 ? (d.dailyWrites??5) : (d.enrollmentWrites??(2*d.batch+9))) : (due>0 ? d.batch+4 : 3*d.batch+4);
     const requests=grouped ? (due>0 ? 3 : d.batch+4) : 8;
     if (d.pausedUntil>t) t=Math.min(boundary,d.pausedUntil);
     else if (t+45>=boundary || used.writes+writes+(grouped ? d.batch*6 : 0)>d.limits.writes ||
              used.requests+requests+(grouped ? d.batch : 0)>d.limits.requests || used.gbSeconds+(grouped ? 12 : 6)>d.limits.gbSeconds) t=boundary;
     else {
       used.writes+=writes; used.requests+=requests; used.gbSeconds+=d.pace.gb;
-      t+=grouped && due>0 ? 5 : d.pace.seconds;
+      t+=grouped && due>0 ? (d.dailyInterval??5) : d.pace.seconds;
       if (due>0) due=Math.max(0,due-d.batch);
       else n+=d.pace.added;
       if (n>=d.target) return t;
