@@ -216,7 +216,7 @@ async function refreshCloud(signal) {
     state.textContent=stale ? "排程延遲" : blocked ?
       (d.reason==="daily reserve" ? "保留每日更新額度" : d.reason==="storage" ? "儲存空間保護" : d.failures ? "排程重試中" : "等待額度或換日")+" · "+when(d.pausedUntil)+" 再檢查" :
       d.daily?.indexing ? "核對快照時間" : d.scanning ? "更新既有玩家" : d.migrating ? "移轉既有戰績中" : done ? "已達目標" : "建檔中";
-    el("cloud-total").textContent=fmt(d.enrolled)+" / "+fmt(d.target)+" 人 · "+(100*d.enrolled/d.target).toFixed(2)+"%";
+    el("cloud-total").textContent=fmt(d.enrolled)+" / "+fmt(d.target)+" 人 · "+(Math.floor(d.enrolled*10000/d.target)/100).toFixed(2)+"%";
     el("cloud-progress").max=d.target;
     el("cloud-progress").value=d.enrolled;
     el("cloud-window").textContent="實測新增速度";
@@ -243,7 +243,7 @@ async function refreshCloud(signal) {
     const panel=document.querySelector(".daily");
     if(panel)panel.hidden=!daily;
     if(daily && panel){
-      const pct=d.enrolled ? (daily.done/d.enrolled*100).toFixed(2) : "0.00";
+      const pct=d.enrolled ? (Math.floor(daily.done*10000/d.enrolled)/100).toFixed(2) : "0.00";
       el("daily-count").textContent=fmt(daily.done)+" / "+fmt(d.enrolled)+" 人 · "+pct+"% · 尚餘 "+fmt(daily.remaining)+" 人";
       el("daily-progress").max=d.enrolled||1;
       el("daily-progress").value=daily.done;
