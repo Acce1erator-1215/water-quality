@@ -171,22 +171,22 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) refr
 setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
 refresh();
 
-// Forecast by batches, including the Asia rollover (21 UTC) and daily budget reset (00 UTC).
+// Refresh and budget reset share UTC midnight. Game snapshots still roll at 21 UTC.
 function completion(d) {
   if (d.migrating || d.daily?.indexing || d.reason==="daily reserve" || d.reason==="storage" || !d.pace || !d.batch || d.enrolled>=d.target) return null;
   let t=d.at, n=d.enrolled, due=d.scanning ? Math.max(0,n-d.refreshed) : 0;
   let used={writes:0,requests:0,gbSeconds:0,...d.budget};
   const day=86400;
-  const cycle=t=>Math.floor((t+10800)/day);
   for (let i=0;i<250000 && t<d.at+day*45;i++) {
-    const reset=(Math.floor(t/day)+1)*day, rollover=(cycle(t)+1)*day-10800;
-    const start=t, boundary=Math.min(reset,rollover);
+    const reset=(Math.floor(t/day)+1)*day;
+    const boundary=Math.min(reset,(Math.floor((t+10800)/day)+1)*day-10800);
     const grouped=d.grouped!=null;
     const writes=grouped ? (due>0 ? (d.dailyWrites??5) : (d.enrollmentWrites??(2*d.batch+9))) : (due>0 ? d.batch+4 : 3*d.batch+4);
     const requests=grouped ? (due>0 ? 3 : d.batch+4) : 8;
-    if (d.pausedUntil>t) t=Math.min(boundary,d.pausedUntil);
-    else if (t+45>=boundary || used.writes+writes+(grouped ? d.batch*6 : 0)>d.limits.writes ||
-             used.requests+requests+(grouped ? d.batch : 0)>d.limits.requests || used.gbSeconds+(grouped ? 12 : 6)>d.limits.gbSeconds) t=boundary;
+    if (d.pausedUntil>t) t=Math.min(reset,d.pausedUntil);
+    else if (t+45>=boundary) t=boundary;
+    else if (used.writes+writes+(grouped ? d.batch*6 : 0)>d.limits.writes ||
+             used.requests+requests+(grouped ? d.batch : 0)>d.limits.requests || used.gbSeconds+(grouped ? 12 : 6)>d.limits.gbSeconds) t=reset;
     else {
       used.writes+=writes; used.requests+=requests; used.gbSeconds+=d.pace.gb;
       t+=grouped && due>0 ? (d.dailyInterval??5) : d.pace.seconds;
@@ -194,8 +194,7 @@ function completion(d) {
       else n+=d.pace.added;
       if (n>=d.target) return t;
     }
-    if (t>=reset) used={writes:0,requests:0,gbSeconds:0};
-    if (cycle(t)!==cycle(start)) due=n;
+    if (t>=reset){used={writes:0,requests:0,gbSeconds:0};due=n;}
   }
   return null;
 }

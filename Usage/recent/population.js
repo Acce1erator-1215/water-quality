@@ -70,15 +70,22 @@ export class Population extends DurableObject {
     if (ctx.blockConcurrencyWhile) ctx.blockConcurrencyWhile(() => this.ensureScheduled());
   }
   async ensureScheduled() {
-    if (await this.storage.getAlarm() === null)
+    // Only wake a previous release's reserve pause. Preserve budget, cursor,
+    // transfer journal and real backoffs, even if the object is restarted.
+    const alarm=await this.storage.getAlarm();
+    const state=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor);
+    if (state.reason==="daily reserve"){
+      await this.storage.setAlarm(Date.now()+1000);
+      this.sql.exec("UPDATE progress SET cursor=? WHERE id=1",JSON.stringify({...state,reason:null,pausedUntil:null}));
+    }else if (alarm===null)
       await this.storage.setAlarm(Date.now()+1000);
   }
   async alarm() {
     // On an exception the platform retries the alarm. Cron repairs missing alarms.
     await this.tick();
     const state=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor);
-    const delay=state.pausedUntil ? Math.max(15,state.pausedUntil-now()) : (state.interval || 6);
-    await this.storage.setAlarm(Date.now()+(state.pausedUntil ? delay*1000 : Math.max(1000,delay*1000-(Date.now()-state.updated*1000))));
+    const next=state.pausedUntil || (state.updated+(state.interval||6));
+    await this.storage.setAlarm(Math.max(Date.now()+1000,next*1000));
   }
   route(id) {
     // Keep pressure hints in memory. Reads must never queue behind background I/O.
@@ -108,7 +115,8 @@ export class Population extends DurableObject {
     return this.order.slots;
   }
   daily(at,size,s){
-    const cycle=boundary("asia",at);
+    const start=utcDay(at)*day;
+    const cycle=boundary("asia",start);
     if(!this.times){
       this.times=new Map();
       for(const row of this.sql.exec("SELECT slot,stamps FROM freshness").toArray())
@@ -122,7 +130,7 @@ export class Population extends DurableObject {
       if(ts>=cycle)done++;
       for(let i=0;i<3;i++)if(at-ts>(i+1)*day)overdue[i]++;
     }
-    return {indexing:!s.indexReady && !s.scanning,cycle,deadline:cycle+64800,done,unknown,overdue,remaining:size-done,
+    return {indexing:!s.indexReady && !s.scanning,cycle,start,deadline:start+64800,done,unknown,overdue,remaining:size-done,
       carried:s.cycle===cycle?s.carried||0:0,capacity:s.capacity??null,
       completed:s.cycle===cycle?s.completed||null:null};
   }
@@ -194,8 +202,12 @@ export class Population extends DurableObject {
       s.legacyAfter=0;s.scanAfter=0;s.retrySlots=[];s.scanning=true;s.refreshed=0;
       delete s.retries;
     }
-    const cycle=boundary("asia",t);
-    const reset=(utcDay(t)+1)*day;
+    // UTC midnight = 08:00 Taipei. Keep the existing 05:00 marker for
+    // persisted attempts so deployment cannot restart today's completed sweep.
+    const start=utcDay(t)*day;
+    const cycle=boundary("asia",start);
+    const snapshotDay=boundary("asia",t);
+    const reset=start+day;
     if(s.cycle!==cycle) {
       s.carried=s.cycle && s.scanning ? Math.max(0,size-(s.refreshed||0)) : s.missed||0;
       s.completed=null;s.roundStart=size;s.roundBatches=0;s.roundGb=0;
@@ -238,7 +250,7 @@ export class Population extends DurableObject {
     }
     // Backfill the timestamp index from verified summaries without rewriting history.
     if(!s.scanning && !s.indexReady && budget.writes+24<limits.writes &&
-        budget.requests+20<limits.requests && budget.gbSeconds+12<limits.gbSeconds && Math.min(reset,cycle+day)-t>45){
+        budget.requests+20<limits.requests && budget.gbSeconds+12<limits.gbSeconds && Math.min(reset,snapshotDay+day)-t>45){
       const slots=this.sql.exec("SELECT DISTINCT slot FROM members WHERE slot>? ORDER BY slot LIMIT 16",s.indexAfter||0).toArray();
       if(slots.length){
         budget.requests+=slots.length+1;budget.writes+=slots.length+3;budget.gbSeconds+=12;
@@ -255,16 +267,19 @@ export class Population extends DurableObject {
       }
       s.indexReady=true;
     }
-    const order=s.scanning?this.plan(cycle):[];
+    // Between 05:00 and 08:00 only enroll. The next sweep rebuilds
+    // priorities from the last confirmed timestamps, including overdue slots.
+    const between=snapshotDay!==cycle;
+    const order=s.scanning && !between?this.plan(cycle):[];
     let slot=order.at(-1)?.[0];
-    const retry=!slot && s.retrySlots.length>0;
+    const retry=!between && !slot && s.retrySlots.length>0;
     const retryEntry=retry ? s.retrySlots[0] : null;
     if(retry) slot=retryEntry.slot ?? retryEntry;
-    if(!slot && s.scanning){
+    if(!between && !slot && s.scanning){
       s.scanning=false;s.indexReady=true;
       if(!s.missed && s.roundStart && s.refreshed>=s.roundStart)s.completed=t;
       if(s.roundStart && s.roundBatches>=10){
-        const seconds=Math.max(3,(t-cycle)/s.roundBatches);
+        const seconds=Math.max(3,(t-start)/s.roundBatches);
         const gb=Math.max(0.2,s.roundGb/s.roundBatches);
         s.capacity=Math.min(target,Math.floor(Math.min(64800/seconds,limits.gbSeconds/gb,limits.writes/dailyWrites,limits.requests/3)*Math.min(batch,s.roundStart/s.roundBatches)));
       }
@@ -278,23 +293,20 @@ export class Population extends DurableObject {
     // Keep the older conservative reserve for changes to existing slot indexes.
     const writes=legacy ? 3*batch+6 : fresh ? enrollmentWrites : dailyWrites;
     const requests=importing ? batch+4 : 3;
-    const stop=Math.min(cycle+day,reset);
+    const stop=Math.min(snapshotDay+day,reset);
     if(budget.writes+writes+batch*6>limits.writes || budget.requests+requests+batch>limits.requests ||
-       budget.gbSeconds+12>limits.gbSeconds || stop-t<45) {
+       budget.gbSeconds+12>limits.gbSeconds) {
+      s.pausedUntil=reset;s.reason="budget or day boundary";persist();return;
+    }
+    if(stop-t<45) {
       s.pausedUntil=stop;s.reason="budget or day boundary";persist();return;
     }
     // Keep SQLite headroom for older individual histories, indexes and growth.
     if(s.groupBytes>=4250000000 || (fresh && s.groupBytes>=3900000000)){
-      s.pausedUntil=stop;s.reason="storage";persist();return;
-    }
-    // 05:00–08:00 in Taipei still uses the previous UTC budget.
-    const reserve=fresh && reset>cycle+day ? Math.min(3600,Math.ceil((size+batch)/batch)) : 0;
-    if(fresh && size<target && (size>=(s.capacity??target) || budget.writes+writes+reserve*dailyWrites+48>limits.writes ||
-        budget.requests+requests+reserve*3+8>limits.requests || budget.gbSeconds+12+reserve*0.94>limits.gbSeconds)){
-      s.pausedUntil=stop;s.reason="daily reserve";persist();return;
+      s.pausedUntil=reset;s.reason="storage";persist();return;
     }
     if(fresh && size>=target) {
-      s.pausedUntil=cycle+day;s.reason=null;persist();return;
+      s.pausedUntil=reset;s.reason=null;persist();return;
     }
     budget.writes+=writes;budget.requests+=requests;budget.gbSeconds+=12;
     persist();
@@ -347,9 +359,9 @@ export class Population extends DurableObject {
           const base=h?.captured ?? null;
           const last=h?.captured ?? seed?.captured;
           const previous=h?.headers ?? seed?.rows.filter(r=>r[0]===0);
-          const keep=last>=cycle;
+          const keep=last>=snapshotDay;
           const rows=await collect("asia",String(id),!keep,previous,api.get);
-          if(boundary("asia",now())!==cycle) throw Error("rollover");
+          if(boundary("asia",now())!==snapshotDay || now()>=reset) throw Error("rollover");
           const oldBattles=previous?.find(r=>r[1]===0)?.[2];
           const current=rows?.find(r=>r[0]===0 && r[1]===0)?.[2];
           const expired=h && !keep && current===oldBattles && h.requested+31*day<=t;

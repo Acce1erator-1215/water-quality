@@ -37,12 +37,12 @@
           <div><span>預計完成 · 台灣時間</span><strong id="cloud-eta"></strong><small id="cloud-remaining"></small></div>
         </div>
         <section class="daily" aria-labelledby="daily-title" hidden>
-          <div class="quota-head"><h3 id="daily-title">每日戰績更新</h3><small>台灣時間 05:00 開始 · 目標 23:00 前完成</small></div>
+          <div class="quota-head"><h3 id="daily-title">每日戰績更新</h3><small>台灣時間 08:00 開始 · 目標隔日 02:00 前完成</small></div>
           <strong id="daily-count"></strong>
           <progress id="daily-progress" aria-label="每日戰績更新完成率"></progress>
           <p id="daily-state" class="description"></p>
           <div class="api-stats ages" id="daily-ages"></div>
-          <p class="description">依背景排程確認的快照時間統計，含今日新建檔。逾期人數累計，超過 72 小時也計入 48 和 24 小時。待核對者不計入完成數。</p>
+          <p class="description">依 08:00 批次統計，含當天 05:00 起已確認的快照與本輪新建檔。逾期人數累計，超過 72 小時也計入 48 和 24 小時。待核對者不計入完成數。</p>
         </section>
         <div class="quota-head"><h3>每日背景額度 <small>估算</small></h3><small>每天 08:00 重置（台灣時間）</small></div>
         <div id="quotas"></div>
@@ -50,7 +50,7 @@
         <div class="quota-head"><h3>背景 API 監控 <small>近 5 分鐘</small></h3><small id="api-window">等待資料</small></div>
         <div class="api-stats" id="api-stats"></div>
         <p class="description">統計亞服公會名單與戰績 API，不含使用者查詢。平均耗時含下載和解析，失敗率包含逾時和 HTTP 429。</p>
-        <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度按最近 5 分鐘成功新增的人數換算。預計完成時間依近期批次表現推算，包含每天 05:00 優先更新既有玩家及額度用盡後的等待。來源限流、重試和玩家到期可能延後完成時間。<br>額度只計入亞服背景排程的預估消耗，分母是排程上限。一般查詢與其他服務另計，Cloudflare 帳戶總用量以官方報表為準。</p></details>
+        <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度按最近 5 分鐘成功新增的人數換算。預計完成時間依近期批次表現推算，亞服 05:00 換日，08:00 額度重置後優先更新既有玩家。預估包含等待額度重置的時間。來源限流、重試和玩家到期可能延後完成時間。<br>額度只計入亞服背景排程的預估消耗，分母是排程上限。一般查詢與其他服務另計，Cloudflare 帳戶總用量以官方報表為準。</p></details>
       </div>
     </section>
 

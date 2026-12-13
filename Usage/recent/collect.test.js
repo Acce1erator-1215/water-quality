@@ -274,7 +274,7 @@ test("Legacy migration, verified routing, recovery after a lost acknowledgement,
   store.db.exec("UPDATE progress SET size=100000");
   now+=60;await runner.alarm();
   assert.equal(runner.status().enrolled,target);
-  assert.equal(runner.status().pausedUntil,boundary("asia",now)+day);
+  assert.equal(runner.status().pausedUntil,(Math.floor(now/day)+1)*day);
   now+=day;await runner.alarm();
   assert.equal(runner.status().refreshed,8);
   assert.deepEqual(runner.status().limits,{writes:90000,requests:90000,gbSeconds:11700});
@@ -300,7 +300,7 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
   skip:process.env.FULL_COHORT!=="1",timeout:600000
 },async t=>{
   const store=memory(t), storage=memory(t), g=new Groups({storage},{});
-  let now=400*day+21*3600;
+  let now=400*day;
   t.mock.method(Date,"now",()=>now*1000);
   const net={n:2};
   mockNetwork(t,net);
@@ -446,10 +446,10 @@ test("Timeout retries independently, preserving peers and expiring metrics",asyn
 
 test("Oldest snapshot first, interrupted cycle resumes after rollover and restart",async t=>{
   const store=memory(t), g=new Groups({storage:memory(t)},{});
-  let now=400*day+21*3600;
+  let now=400*day;
   t.mock.method(Date,"now",()=>now*1000);
   const net={n:2};mockNetwork(t,net);
-  const env={HISTORY:{getByName:()=>null},GROUPS:{getByName:()=>g}};
+  const env={HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
   let runner=new Population({storage:store},env);
   for(const [slot,age] of [[1,36],[2,80],[3,60]]){
     const ts=now-age*3600;
@@ -479,6 +479,74 @@ test("Oldest snapshot first, interrupted cycle resumes after rollover and restar
   now+=10;
   store.db.exec("UPDATE progress SET cursor=json_set(cursor,'$.capacity',3)");
   await runner.alarm();
-  assert.equal(runner.status().reason,"daily reserve");
-  assert.equal(runner.status().enrolled,3);
+  assert.equal(runner.status().reason,null);
+  assert.ok(runner.status().enrolled>3);
+});
+
+test("Old reserve pause wakes immediately without resetting quota or touching a real backoff",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{});
+  const now=400*day+5*3600;
+  t.mock.method(Date,"now",()=>now*1000);
+  mockNetwork(t,{n:2});
+  const env={HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
+  const runner=new Population({storage:store},env);
+  const old={grouped:true,indexReady:true,cycle:boundary("asia",now),scanning:false,legacyAfter:1,retrySlots:[],
+    pausedUntil:now+16*3600,reason:"daily reserve",budget:{date:400,writes:71942,requests:44532,gbSeconds:2342}};
+  const save=()=>store.db.prepare("UPDATE progress SET cursor=?").run(JSON.stringify(old));
+  save();store.alarm=old.pausedUntil*1000;
+  await runner.ensureScheduled();
+  assert.equal(store.alarm,now*1000+1000);
+  assert.equal(runner.status().pausedUntil,null);
+  await runner.alarm();
+  assert.equal(runner.status().enrolled,8);
+  assert.equal(runner.status().budget.writes,71964);
+  for(const reason of ["storage","upstream","budget or day boundary"]){
+    old.reason=reason;save();store.alarm=old.pausedUntil*1000;
+    await runner.ensureScheduled();
+    assert.equal(store.alarm,old.pausedUntil*1000);
+    assert.equal(runner.status().reason,reason);
+  }
+});
+
+test("05:00 Asia queries and new enrollments precede 08:00 refresh without duplicate snapshots",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{});
+  const start=400*day;
+  let now=start;
+  t.mock.method(Date,"now",()=>now*1000);
+  const net={n:1};mockNetwork(t,net);
+  const env={HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
+  const runner=new Population({storage:store},env);
+  await runner.alarm();
+  const before=await g.read(1);
+  now=start+21*3600-10;
+  await runner.alarm();
+  assert.equal(store.alarm,(start+21*3600)*1000);
+  now+=10;net.n=2;
+  await runner.alarm();
+  assert.equal(runner.status().enrolled,16);
+  assert.deepEqual(await g.read(1),before);
+  assert.equal(runner.status().daily.start,start);
+  assert.equal(runner.status().budget.date,400);
+  now+=3600;
+  await g.lookup(1,"101",7,false);
+  const early=(await g.read(1)).players[101];
+  assert.equal(early.captured,now);
+  assert.equal(early.previous.length,1);
+  now=start+day-10;
+  await runner.alarm();
+  assert.equal(store.alarm,(start+day)*1000);
+  now+=10;net.n=3;
+  await runner.alarm();
+  assert.equal(runner.status().daily.start,now);
+  assert.equal(runner.status().daily.deadline,now+64800);
+  assert.equal(runner.status().daily.cycle,now-10800);
+  assert.equal(runner.status().budget.date,401);
+  assert.equal(runner.status().budget.writes,5);
+  const after=await g.read(1);
+  assert.deepEqual(after.players[101],early);
+  assert.deepEqual(after.players[102].rows,rowsFor(102,3));
+  assert.equal(after.players[102].previous.length,1);
+  now+=10;await runner.alarm();
+  assert.equal(runner.status().daily.done,16);
+  assert.equal((await g.read(2)).players[109].previous.length,0);
 });
