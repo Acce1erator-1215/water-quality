@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -174,22 +175,58 @@ namespace ApeRadar.Utils
             { return null; }
         }
 
+        // Period changes revisit the same files. Store just the answer for this
+        // identity, never a roster or a failure to read an expected scoreboard.
+        private readonly record struct RecentKey(string Path, string Account, string Player);
+        private static readonly Dictionary<RecentKey, (string Revision, ParticipantExperience? Score)> Recent = new();
+        private static readonly Queue<RecentKey> RecentOrder = new();
+
+        private static ParticipantExperience? RecentScore(string path, string account, string player, CancellationToken token)
+        {
+            var key = new RecentKey(Path.GetFullPath(path), account, player);
+            string revision = ReplayCatalog.Revision(new FileInfo(key.Path));
+            lock (Recent)
+                if (Recent.TryGetValue(key, out var hit) && hit.Revision == revision) return hit.Score;
+
+            var arena = FileUtils.ReadReplayArenaInfo(key.Path);
+            ParticipantExperience? result = null;
+            if (HistoryResults.IsRandom(ReplayCatalog.MatchGroup(arena)))
+            {
+                if (arena["vehicles"] is not JArray vehicles ||
+                    HistoryResults.Timestamp((string?)arena["dateTime"] ?? "") is not DateTime playedAt) return null;
+                var entry = vehicles.OfType<JObject>().FirstOrDefault(vehicle =>
+                    string.Equals((string?)vehicle["name"], player, StringComparison.OrdinalIgnoreCase));
+                if (entry != null)
+                {
+                    if ((string?)entry["shipId"] is not string ship ||
+                        ReadParticipantExperience(key.Path, account, player, ship, token) is not { } score) return null;
+                    result = score with { PlayedAt = new DateTimeOffset(playedAt) };
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            if (ReplayCatalog.Revision(new FileInfo(key.Path)) != revision) return null;
+            lock (Recent)
+            {
+                if (!Recent.ContainsKey(key))
+                {
+                    if (Recent.Count >= 2048) Recent.Remove(RecentOrder.Dequeue());
+                    RecentOrder.Enqueue(key);
+                }
+                Recent[key] = (revision, result);
+            }
+            return result;
+        }
+
         internal static ParticipantExperience[] ReadRecentExperience(string[] paths, string account, string player, CancellationToken token)
         {
-            var scores = new System.Collections.Generic.Dictionary<long, ParticipantExperience>();
+            var scores = new Dictionary<long, ParticipantExperience>();
             foreach (string path in paths)
             {
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    var arena = FileUtils.ReadReplayArenaInfo(path);
-                    if (!HistoryResults.IsRandom(ReplayCatalog.MatchGroup(arena)) || arena["vehicles"] is not JArray vehicles ||
-                        HistoryResults.Timestamp((string?)arena["dateTime"] ?? "") is not DateTime playedAt) continue;
-                    var entry = vehicles.OfType<JObject>().FirstOrDefault(vehicle =>
-                        string.Equals((string?)vehicle["name"], player, StringComparison.OrdinalIgnoreCase));
-                    if ((string?)entry?["shipId"] is string ship &&
-                        ReadParticipantExperience(path, account, player, ship, token) is { } score)
-                        scores.TryAdd(score.ArenaId, score with { PlayedAt = new DateTimeOffset(playedAt) });
+                    if (RecentScore(path, account, player, token) is { } score)
+                        scores.TryAdd(score.ArenaId, score);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FileFormatException or
                     ArgumentException or InvalidCastException)

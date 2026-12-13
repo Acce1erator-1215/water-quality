@@ -21,6 +21,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--bench-replays", string benchRoot])
+        {
+            ReplayParity.Benchmark(benchRoot);
+            return;
+        }
         if (args is ["--verify-saved", string savedRoot, string countText])
         {
             ReplayParity.VerifySaved(savedRoot, int.Parse(countText));

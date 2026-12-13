@@ -1,26 +1,16 @@
 //! Bounded streaming scanner for WoWS result packets. No persistent state or database access.
 mod accounting;
+mod blocks;
 mod result;
-use blowfish::{
-    cipher::{BlockDecrypt, KeyInit},
-    Blowfish,
-};
+mod schedule;
 use flate2::read::ZlibDecoder;
 use std::{
     ffi::OsString,
     fs::File,
-    io::{self, BufReader, Read, Seek},
+    io::{self, BufRead, BufReader, Read, Seek},
     os::windows::ffi::OsStringExt,
-    sync::LazyLock,
+    sync::Mutex,
 };
-
-static CIPHER: LazyLock<Blowfish> = LazyLock::new(|| {
-    Blowfish::new_from_slice(&[
-        0x29, 0xb7, 0xc9, 0x09, 0x38, 0x3f, 0x84, 0x88, 0xfa, 0x98, 0xec, 0x4e, 0x13, 0x19, 0x79,
-        0xfb,
-    ])
-    .unwrap()
-});
 
 fn word(r: &mut impl Read) -> io::Result<u32> {
     let mut buf = [0; 4];
@@ -46,11 +36,7 @@ impl Read for Decrypt {
         }
         let blocks = &mut buf[..n.next_multiple_of(8)];
         self.file.read_exact(blocks)?;
-        for chunk in blocks.chunks_exact_mut(8) {
-            CIPHER.decrypt_block(chunk.into());
-            self.previous ^= u64::from_le_bytes(chunk.try_into().unwrap());
-            chunk.copy_from_slice(&self.previous.to_le_bytes());
-        }
+        blocks::decode(blocks, &mut self.previous);
         self.remaining -= n;
         Ok(n)
     }
@@ -83,7 +69,7 @@ fn scan(mut file: File, cancelled: extern "C" fn() -> i32, out: &mut [u8]) -> io
             file.seek_relative(size as i64)?;
         }
     }
-    let mut left = word(&mut file)? as usize;
+    let left = word(&mut file)? as usize;
     let packed = word(&mut file)? as usize;
     if !(12..=160_000_000).contains(&left)
         || !(8..=48_000_000).contains(&packed)
@@ -98,29 +84,82 @@ fn scan(mut file: File, cancelled: extern "C" fn() -> i32, out: &mut [u8]) -> io
         remaining: packed,
         cancelled,
     };
-    let mut stream =
-        BufReader::with_capacity(65536, ZlibDecoder::new_with_buf(compressed, vec![0; 65536]));
-    let mut scratch = [0; 8192];
-    while left >= 12 {
-        let mut size = word(&mut stream)? as usize;
-        let kind = word(&mut stream)?;
-        word(&mut stream)?;
-        left = left.checked_sub(12 + size).ok_or(invalid)?;
-        if kind == 0x22 && (5..=5_000_000).contains(&size) {
-            if word(&mut stream)? as usize != size - 4 {
-                return Err(invalid.into());
-            }
-            let mut body = vec![0; size - 4];
-            stream.read_exact(&mut body)?;
-            return result::project(&body, id, out).ok_or_else(|| invalid.into());
-        }
-        while size > 0 {
-            let n = size.min(scratch.len());
-            stream.read_exact(&mut scratch[..n])?;
-            size -= n;
+    // Keep one reusable workspace for sequential scans. Concurrent callers take
+    // their own buffers, never waiting on another replay's IO or decompression.
+    let mut work = SPARE.lock().unwrap().take().unwrap_or_else(Workspace::new);
+    let result = work.read(compressed, left, id, out);
+    // Never keep file handles, callbacks or a partially decoded stream in the pool.
+    if result.is_ok() && work.body.capacity() <= 512 * 1024 {
+        let unread = work.stream.buffer().len();
+        work.stream.consume(unread);
+        work.stream.get_mut().reset(Source(None));
+        SPARE.lock().unwrap().get_or_insert(work);
+    }
+    result
+}
+
+struct Source(Option<Decrypt>);
+impl Read for Source {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0
+            .as_mut()
+            .ok_or(io::ErrorKind::InvalidInput)?
+            .read(buf)
+    }
+}
+
+struct Workspace {
+    stream: BufReader<ZlibDecoder<Source>>,
+    body: Vec<u8>,
+}
+
+static SPARE: Mutex<Option<Workspace>> = Mutex::new(None);
+
+impl Workspace {
+    fn new() -> Self {
+        Self {
+            stream: BufReader::with_capacity(
+                65536,
+                ZlibDecoder::new_with_buf(Source(None), vec![0; 65536]),
+            ),
+            body: Vec::new(),
         }
     }
-    Ok(0)
+
+    fn read(
+        &mut self,
+        compressed: Decrypt,
+        mut left: usize,
+        id: i64,
+        out: &mut [u8],
+    ) -> io::Result<usize> {
+        let invalid = io::ErrorKind::InvalidData;
+        let stream = &mut self.stream;
+        stream.get_mut().get_mut().0 = Some(compressed);
+        while left >= 12 {
+            let mut size = word(stream)? as usize;
+            let kind = word(stream)?;
+            word(stream)?;
+            left = left.checked_sub(12 + size).ok_or(invalid)?;
+            if kind == 0x22 && (5..=5_000_000).contains(&size) {
+                if word(stream)? as usize != size - 4 {
+                    return Err(invalid.into());
+                }
+                self.body.resize(size - 4, 0);
+                stream.read_exact(&mut self.body)?;
+                return result::project(&self.body, id, out).ok_or_else(|| invalid.into());
+            }
+            while size > 0 {
+                let n = size.min(stream.fill_buf()?.len());
+                if n == 0 {
+                    return Err(io::ErrorKind::UnexpectedEof.into());
+                }
+                stream.consume(n);
+                size -= n;
+            }
+        }
+        Ok(0)
+    }
 }
 
 // Positive length = projected report, zero = no report, negative = retry in C#.

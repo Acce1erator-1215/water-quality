@@ -20,13 +20,15 @@ internal sealed record NativeReplay(long Arena, string Owner, int? Winner, Playe
 
     [DllImport("water_replay.dll", CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Unicode, ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32)]
     private static extern int water_replay_v1(string path, nuint length, [Out] byte[] buffer,
         nuint capacity, Cancel cancelled, out ulong allocated);
 
     private static volatile bool unavailable;
     private static readonly Dictionary<string, (string Revision, NativeReplay Value)> Cache =
         new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Queue<string> Order = new();
 
     internal static bool ReadCached(string path, CancellationToken token, out NativeReplay? value)
     {
@@ -49,7 +51,11 @@ internal sealed record NativeReplay(long Arena, string Owner, int? Winner, Playe
         {
             lock (Cache)
             {
-                if (Cache.Count >= 16) Cache.Clear();
+                if (!Cache.ContainsKey(path))
+                {
+                    if (Cache.Count >= 8) Cache.Remove(Order.Dequeue());
+                    Order.Enqueue(path);
+                }
                 Cache[path] = (revision, value);
             }
         }

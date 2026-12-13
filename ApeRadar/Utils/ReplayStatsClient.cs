@@ -29,7 +29,7 @@ namespace ApeRadar.Utils
             fleets.Clear();
         }
 
-        private async Task<JToken?> Fetch(string url, CancellationToken token, bool background, bool retain = true)
+        private async Task<JToken?> Fetch(string url, CancellationToken token, bool background, bool retain = true, string? searchName = null)
         {
             token.ThrowIfCancellationRequested();
             var now = DateTimeOffset.UtcNow;
@@ -38,7 +38,7 @@ namespace ApeRadar.Utils
                 foreach (var entry in cache.OrderBy(entry => entry.Value.Until).Take(64))
                     cache.TryRemove(entry);
             }
-            var next = new Cached(now.AddMinutes(5), new Lazy<Task<JToken?>>(() => Download(url, background)));
+            var next = new Cached(now.AddMinutes(5), new Lazy<Task<JToken?>>(() => Download(url, background, searchName)));
             var cached = cache.AddOrUpdate(url, next, (_, old) => old.Until > now ? old : next);
             try
             {
@@ -53,18 +53,24 @@ namespace ApeRadar.Utils
             }
         }
 
-        private async Task<JToken?> Download(string url, bool background)
+        private async Task<JToken?> Download(string url, bool background, string? searchName)
         {
             if (background) await replayRequests.WaitAsync().ConfigureAwait(false);
             try
             {
                 var reply = await getJson(url, CancellationToken.None).ConfigureAwait(false);
-                return (string?)reply["status"] switch
+                var data = (string?)reply["status"] switch
                 {
                     "ok" => reply["data"],
                     "not_found" => null,
                     _ => throw new HttpRequestException("HttpRequestFailed")
                 };
+                if (searchName == null) return data;
+                // Keeping even a child JToken retains the whole search result via Parent.
+                // Retain only an independent scalar for the exact account in this region.
+                var found = (data as JArray)?.OfType<JObject>().FirstOrDefault(row =>
+                    string.Equals((string?)row["name"], searchName, StringComparison.OrdinalIgnoreCase));
+                return WoWsNumbers.AccountId((string?)found?["spa_id"]) is string id ? new JValue(id) : null;
             }
             finally { if (background) replayRequests.Release(); }
         }
@@ -233,10 +239,8 @@ namespace ApeRadar.Utils
 
         private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background)
         {
-            var found = (await Fetch(root + "search/" + Uri.EscapeDataString(name), token, background).ConfigureAwait(false) as JArray)?
-                .OfType<JObject>().FirstOrDefault(row => string.Equals((string?)row["name"], name, StringComparison.OrdinalIgnoreCase));
-            return uint.TryParse((string?)found?["spa_id"], out uint id) && id != 0
-                ? id.ToString(CultureInfo.InvariantCulture) : null;
+            return (string?)await Fetch(root + "search/" + Uri.EscapeDataString(name), token, background,
+                searchName: name).ConfigureAwait(false);
         }
 
         public async Task<int?> QueryDevastatingStrikes(Player player, Server server, CancellationToken token = default, bool background = false)

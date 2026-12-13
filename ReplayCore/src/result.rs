@@ -81,7 +81,7 @@ struct Report<'a> {
     winner: Option<i32>,
     players: Vec<Player<'a>>,
     divisions: Vec<Option<i64>>,
-    economy: Option<&'a Raw>,
+    economy: Option<&'a [&'a Raw]>,
 }
 
 fn scalar(v: &Raw) -> &str {
@@ -210,13 +210,19 @@ pub fn project(body: &[u8], id: i64, out: &mut [u8]) -> Option<usize> {
         });
         divisions.push(group(row[14]).or_else(|| group(row[8])));
     }
+    // C# uses fields 4 and 7..9 only. Omit the large, unrelated private
+    // statistics tail before crossing the ABI or retaining a cached report.
+    let economy: Option<Row> = match doc.economy {
+        Some(data) if data.get().starts_with('[') => Some(from_str(data.get()).ok()?),
+        _ => None,
+    };
     let report = Report {
         arena: id,
         owner,
         winner,
         players,
         divisions,
-        economy: doc.economy,
+        economy: economy.as_ref().and_then(|fields| fields.get(..10)),
     };
     let mut writer = std::io::Cursor::new(out);
     serde_json::to_writer(&mut writer, &report).ok()?;

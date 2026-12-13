@@ -25,12 +25,15 @@ dotnet run --project .\Regression\ApeRadar.Regression.csproj -c Release
 
 Rust 負責串流解密、解壓縮與結算欄位擷取。計分、淨收入、歷史資料庫和畫面由 C# 處理。缺少 DLL 或遇到不支援的格式會交回 C# 解析。打包腳本會測試並核對兩個版本的 DLL 雜湊。
 
-使用本機重播驗證時，請將路徑換成遊戲根目錄。第一項會比對兩條解析路徑，略過快取並交替先後順序，合計 C# 和 Rust 的配置量。第二項會唯讀比對已有戰報，請將 649 改為預期對得上的戰報筆數。
+使用本機重播驗證時，請將路徑換成遊戲根目錄。第一項量測預熱後的完整解析與重掃成本。第二項略過戰報快取並交替兩套解析器的先後順序，比對結算與 Recent，合計 C# 和 Rust 的配置量。第三項會唯讀比對已有戰報，請將 649 改為預期對得上的戰報筆數。
 
 ~~~powershell
+dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ~~~
+
+ReplayCore/schedule.py 可重建遊戲重播格式使用的固定 Blowfish 查找表。一般建置直接使用已提交的表格，測試時會與 RustCrypto 逐區塊比對。
 
 專案預設使用 Vortex 取得公開戰績。若選用 Wargaming Public API，可用環境變數 `WATER_QUALITY_WG_APP_ID` 設定自己的 application ID。沒有設定時會使用 Vortex。
 

@@ -55,7 +55,7 @@ namespace ApeRadar
                 pr.HasValue ? Math.Truncate(pr.Value) : null, null, null, null);
         }
 
-        private string? currentReplayRevision;
+        private string? currentReplayRevision, summaryGamePath;
         private DateTime nextReplayCheck;
         private bool checkingCurrentReplay;
 
@@ -81,12 +81,18 @@ namespace ApeRadar
             var context = CurrentReplayContext(archive);
             string gamePath = Properties.Settings.Default.GamePath;
             string? revision = currentReplayRevision;
+            string? previousPath = summaryGamePath == gamePath && (context.Link == null || context.Link == summaryReplayPath)
+                ? summaryReplayPath : null;
             checkingCurrentReplay = true;
             nextReplayCheck = DateTime.UtcNow.AddSeconds(6);
             try
             {
                 var result = await Task.Run(() =>
                 {
+                    // The banner already matched this battle. Avoid enumerating every
+                    // replay every six seconds until the linked file changes or moves.
+                    if (previousPath != null && File.Exists(previousPath) &&
+                        previousPath + "|" + ReplayCatalog.Revision(new FileInfo(previousPath)) == revision) return null;
                     string? path = ReplayCatalog.ResolveCurrent(gamePath, context.Link, context.Stamp, context.Player, context.Ship);
                     if (path == null) return null;
                     string key = path + "|" + ReplayCatalog.Revision(new FileInfo(path));
@@ -107,6 +113,7 @@ namespace ApeRadar
                     return;
                 }
                 currentReplayRevision = result.key;
+                summaryGamePath = gamePath;
                 summaryReplayPath = result.path;
                 summaryBuild = ((string?)result.arena["clientVersionFromExe"])?.Split(',').LastOrDefault();
                 CurrentReplayBanner.Background = ReplayHeading(SummaryResult, SummaryDetails, result.arena, result.header);

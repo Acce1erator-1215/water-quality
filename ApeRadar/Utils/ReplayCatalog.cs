@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Enumeration;
 using System.Linq;
 using ApeRadar.Models;
 using Newtonsoft.Json.Linq;
@@ -11,7 +12,10 @@ namespace ApeRadar.Utils
     internal static class ReplayCatalog
     {
         internal sealed record Item(string Path, string Stamp, string Player, string Map, string Ship, string Revision, string MatchGroup, string? ArenaId);
-        private sealed record Cached(string Revision, Item? Item);
+        private sealed record Cached(string Revision, Item? Item)
+        {
+            public object? Seen { get; set; }
+        }
         private static readonly object Gate = new();
         private static readonly Dictionary<string, Cached> Files = new(StringComparer.OrdinalIgnoreCase);
         private static string? root;
@@ -32,10 +36,25 @@ namespace ApeRadar.Utils
                 .FirstOrDefault()?.Path;
         }
 
+        // Directory enumeration already provides the size and modification time.
+        // Test the cached path and revision on the stack before allocating a FileInfo.
+        private static bool NeedsRead(ref FileSystemEntry file, object scan)
+        {
+            if (file.IsDirectory || !file.FileName.EndsWith(".wowsreplay", StringComparison.OrdinalIgnoreCase)) return false;
+            Span<char> path = stackalloc char[512];
+            Span<char> revision = stackalloc char[33];
+            if (!Path.TryJoin(file.Directory, file.FileName, path, out int length) ||
+                !Files.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(path[..length], out var cached) ||
+                !revision.TryWrite($"{file.Length:X}:{file.LastWriteTimeUtc.UtcTicks:X}", out int written) ||
+                !revision[..written].SequenceEqual(cached.Revision)) return true;
+            cached.Seen = scan;
+            return false;
+        }
+
         public static List<Item> Scan(string gamePath, string? cacheDb = null)
         {
             if (string.IsNullOrWhiteSpace(gamePath)) return [];
-            string folder = Path.Combine(gamePath, "replays");
+            string folder = Path.GetFullPath(Path.Combine(gamePath, "replays"));
             if (!Directory.Exists(folder)) return [];
             lock (Gate)
             {
@@ -53,31 +72,32 @@ namespace ApeRadar.Utils
                             Ship.Length: > 0, Map: not null, MatchGroup: not null })
                             Files[saved.Path] = new Cached(saved.Revision, saved);
                 }
-                var current = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.wowsreplay", new EnumerationOptions {
-                    RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint
-                }))
+                var scan = new object();
+                var changedFiles = new FileSystemEnumerable<FileInfo>(folder, (ref FileSystemEntry entry) => (FileInfo)entry.ToFileSystemInfo(),
+                    new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                {
+                    ShouldIncludePredicate = (ref FileSystemEntry entry) => NeedsRead(ref entry, scan)
+                };
+                foreach (var file in changedFiles)
                 {
                     string path = file.FullName;
-                    current.Add(path);
+                    changed = true;
                     try
                     {
                         var revision = Revision(file);
-                        if (Files.TryGetValue(path, out var existing) && existing.Revision == revision) continue;
-                        changed = true;
-                        Files[path] = new Cached(revision, ReadItem(path, revision));
+                        Files[path] = new Cached(revision, ReadItem(path, revision)) { Seen = scan };
                     }
                     catch (Exception ex) when (ex is FileFormatException or ArgumentException or InvalidCastException)
                     {
-                        try { Files[path] = new Cached(Revision(new FileInfo(path)), null); }
+                        try { Files[path] = new Cached(Revision(new FileInfo(path)), null) { Seen = scan }; }
                         catch (Exception readError) when (readError is IOException or UnauthorizedAccessException) { Files.Remove(path); }
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     { Files.Remove(path); }
                 }
 
-                foreach (var path in Files.Keys.Where(path => !current.Contains(path)).ToArray())
-                    changed |= Files.Remove(path);
+                foreach (var pair in Files)
+                    if (pair.Value.Seen != scan) changed |= Files.Remove(pair.Key);
                 var items = Files.Values.Select(value => value.Item).OfType<Item>().ToList();
                 if (changed && cacheDb != null) HistoryStore.SaveScanCache(cacheDb, "headers", items);
                 return items;
@@ -93,6 +113,14 @@ namespace ApeRadar.Utils
                 try
                 {
                     var revision = Revision(new FileInfo(path));
+                    lock (Gate)
+                    {
+                        if (Files.TryGetValue(path, out var hit) && hit.Revision == revision && hit.Item != null)
+                        {
+                            items.Add(hit.Item);
+                            continue;
+                        }
+                    }
                     if (ReadItem(path, revision) is Item item) items.Add(item);
                 }
                 catch (Exception ex) when (ex is IOException or FileFormatException or ArgumentException or UnauthorizedAccessException)
