@@ -16,3 +16,4 @@ Usage/node_modules/
 Usage/.wrangler/
 Usage/.env*
 Usage/.dev.vars*
+/ReplayCore/target/

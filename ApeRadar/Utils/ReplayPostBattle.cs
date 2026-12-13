@@ -49,11 +49,16 @@ namespace ApeRadar.Utils
         }
 
         private static Result? ReadFile(string path, string player, string ship, CancellationToken token)
-            => FindResult(path, (document, _) => Decode(document, player, ship), token);
+            => NativeReplay.ReadCached(path, token, out var replay) ? replay?.Own(player, ship)
+                : FindResult(path, (document, _) => Decode(document, player, ship), token);
 
         internal static Scoreboard? ReadScoreboard(string path, CancellationToken token = default)
         {
-            try { return FindResult(path, (document, _) => DecodeScoreboard(document), token); }
+            try
+            {
+                return NativeReplay.ReadCached(path, token, out var replay) ? replay?.Board()
+                    : FindResult(path, (document, _) => DecodeScoreboard(document), token);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or
                 ArgumentException or InvalidOperationException or InvalidCastException or InvalidDataException or OverflowException)
             { return null; }
@@ -160,6 +165,7 @@ namespace ApeRadar.Utils
         {
             try
             {
+                if (NativeReplay.ReadCached(path, token, out var replay)) return replay?.Participant(account, player, ship);
                 return FindResult(path, (document, arena) =>
                     DecodeParticipantExperience(document, arena, account, player, ship), token);
             }
@@ -192,7 +198,7 @@ namespace ApeRadar.Utils
             return scores.Values.ToArray();
         }
 
-        private static T? FindResult<T>(string path, Func<JObject, long, T?> decode, CancellationToken token) where T : class
+        internal static T? FindResult<T>(string path, Func<JObject, long, T?> decode, CancellationToken token) where T : class
         {
             using var packets = ReplayPackets.Open(path, out int expanded, out long? arenaId, token);
             if (arenaId == null) return null;

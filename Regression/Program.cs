@@ -21,6 +21,16 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--verify-saved", string savedRoot, string countText])
+        {
+            ReplayParity.VerifySaved(savedRoot, int.Parse(countText));
+            return;
+        }
+        if (args is ["--replay-parity", string parityRoot, ..])
+        {
+            ReplayParity.Run(parityRoot, args.Length > 2 ? int.Parse(args[2]) : null);
+            return;
+        }
         if (args is ["--open-replay", string uiReplay])
         {
             VerifyReplayWindow(uiReplay);
@@ -320,6 +330,7 @@ internal static class Program
             "Read an exact participant's battle results while rejecting a mismatched account");
         Check(ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Enemy", "3298768880") is
             { Won: false, Planes: 4, Experience: 1490 }, "Recent uses the queried player's team for wins");
+        ReplayParity.VerifyFixture(root, replayResults);
         var scoreboard = ReplayPostBattle.DecodeScoreboard(replayResults)!;
         Check(scoreboard is { OwnerTeam: 0, Winner: 0 } && scoreboard.Players.Length == 3 &&
             scoreboard.Players.Single(player => player.Team == 1) is { Experience: 1490, Damage: 87000, Frags: 2 },

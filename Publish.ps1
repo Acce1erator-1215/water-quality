@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.4.31',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.0',
     [switch]$GitHubAssets
 )
 
@@ -26,6 +26,15 @@ function New-Archive($root, $name) {
 function Copy-Notices($publish, $selfContained) {
     $notices = Join-Path $publish 'ThirdParty'
     New-Item -ItemType Directory -Path $notices | Out-Null
+    foreach ($crate in $metadata.packages) {
+        if (!$crate.source) { continue }
+        $folder = Split-Path -Parent $crate.manifest_path
+        $legal = Get-ChildItem -LiteralPath $folder -File | Where-Object Name -Match '^(LICENSE|COPYING|NOTICE|COPYRIGHT)'
+        if (!$legal) { throw "Missing license for $($crate.name)" }
+        $destination = Join-Path $notices "Rust/$($crate.name)-$($crate.version)"
+        New-Item -ItemType Directory -Path $destination -Force | Out-Null
+        foreach ($file in $legal) { Copy-Item -LiteralPath $file.FullName -Destination $destination }
+    }
     $locks = Get-Content -LiteralPath (Join-Path $projectRoot 'ApeRadar/packages.win-x64.lock.json') -Raw | ConvertFrom-Json -AsHashtable
     $versions = [ordered]@{}
     foreach ($framework in $locks.dependencies.Values) {
@@ -60,6 +69,17 @@ function Copy-Notices($publish, $selfContained) {
 
 New-Item -ItemType Directory -Path $stage | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
+$manifest = Join-Path $projectRoot 'ReplayCore/Cargo.toml'
+$env:CARGO_TARGET_DIR = Join-Path $projectRoot 'ReplayCore/target'
+$env:RUSTFLAGS = '-C target-feature=+crt-static'
+if ((rustc -vV) -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Use x64 MSVC Rust for Windows releases.' }
+cargo test --release --locked --manifest-path $manifest
+if ($LASTEXITCODE) { throw 'Rust tests failed' }
+cargo build --release --locked --manifest-path $manifest
+if ($LASTEXITCODE) { throw 'Rust build failed' }
+$metadata = cargo metadata --locked --manifest-path $manifest --format-version 1 | ConvertFrom-Json
+if ($LASTEXITCODE -or !$metadata.packages) { throw 'Rust metadata failed' }
+$nativeHash = (Get-FileHash (Join-Path $env:CARGO_TARGET_DIR 'release/water_replay.dll')).Hash
 Run-DotNet run --project (Join-Path $projectRoot 'Regression/ApeRadar.Regression.csproj') -c Release
 
 $lightName = if ($GitHubAssets) { 'water-quality-windows-x64-lite.zip' } else { '水質檢測器-Windows-x64_lite.zip' }
@@ -76,13 +96,14 @@ $archives = foreach ($job in $jobs) {
     Get-ChildItem -LiteralPath $publish -Recurse -File -Filter '*.pdb' |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if ($job.Style -eq 'light') { New-Item -ItemType File -Path (Join-Path $publish 'edition-lite') | Out-Null }
+    if ((Get-FileHash (Join-Path $publish 'water_replay.dll')).Hash -ne $nativeHash) { throw 'Replay DLL mismatch' }
     Copy-Notices $publish ($job.SelfContained -eq 'true')
     New-Archive $container $job.Name
 }
 
 $sourceRoot = Join-Path $stage 'source/水質檢測器'
 New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
-foreach ($path in 'ApeRadar', 'Regression', 'Usage', 'ThirdParty', 'ApeRadar.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
+foreach ($path in 'ApeRadar', 'ReplayCore', 'Regression', 'Usage', 'ThirdParty', 'ApeRadar.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
     $original = Join-Path $projectRoot $path
     if (Test-Path -LiteralPath $original -PathType Leaf) {
         Copy-Item -LiteralPath $original -Destination $sourceRoot
@@ -90,7 +111,7 @@ foreach ($path in 'ApeRadar', 'Regression', 'Usage', 'ThirdParty', 'ApeRadar.sln
     else {
         Get-ChildItem -LiteralPath $original -File -Recurse | ForEach-Object {
             $relative = [IO.Path]::GetRelativePath($projectRoot, $_.FullName)
-            if ($relative -notmatch '(^|[\\/])(obj|bin|\.vs|Log|Screenshot|node_modules|\.wrangler)([\\/]|$)' -and
+            if ($relative -notmatch '(^|[\\/])(obj|bin|target|\.vs|Log|Screenshot|node_modules|\.wrangler)([\\/]|$)' -and
                 $_.Name -notmatch '^(\.env|\.dev\.vars)(\.|$)' -and $_.Name -notin @('user.config','matches.db','placement.config')) {
                 $destination = Join-Path $sourceRoot $relative
                 New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null

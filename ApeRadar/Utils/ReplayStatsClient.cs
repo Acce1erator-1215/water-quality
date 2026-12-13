@@ -272,7 +272,9 @@ namespace ApeRadar.Utils
                 bool complete = true;
                 async Task<JToken?> Optional(string url)
                 {
-                    try { return await Fetch(url, token, background).ConfigureAwait(false); }
+                    // Archive scans traverse hundreds of distinct accounts. Share requests in flight
+                    // but do not pin the full account, clan and ship JSON trees after projection.
+                    try { return await Fetch(url, token, background, retain: !background).ConfigureAwait(false); }
                     catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex))
                     {
                         complete = false;

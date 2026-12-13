@@ -15,12 +15,22 @@
 
 ## 從原始碼編譯
 
-使用 Windows x64 與 .NET 10 SDK。從解壓縮的原始碼資料夾執行：
+完整建置需要 Windows x64、.NET 10 SDK、PowerShell 7、Rust stable（x86_64-pc-windows-msvc）及 MSVC C++ 建置工具。請從原始碼根目錄執行下列指令。正式發行包已附上重播核心，玩家不需要安裝 Rust。
 
 ```powershell
+cargo build --manifest-path .\ReplayCore\Cargo.toml --release --locked
 dotnet run --project .\Regression\ApeRadar.Regression.csproj -c Release
 .\Publish.ps1 -OutputDirectory .\publish
 ```
+
+Rust 負責串流解密、解壓縮與結算欄位擷取。計分、淨收入、歷史資料庫和畫面由 C# 處理。缺少 DLL 或遇到不支援的格式會交回 C# 解析。打包腳本會測試並核對兩個版本的 DLL 雜湊。
+
+使用本機重播驗證時，請將路徑換成遊戲根目錄。第一項會比對兩條解析路徑，略過快取並交替先後順序，合計 C# 和 Rust 的配置量。第二項會唯讀比對已有戰報，請將 649 改為預期對得上的戰報筆數。
+
+~~~powershell
+dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
+dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
+~~~
 
 專案預設使用 Vortex 取得公開戰績。若選用 Wargaming Public API，可用環境變數 `WATER_QUALITY_WG_APP_ID` 設定自己的 application ID。沒有設定時會使用 Vortex。
 
