@@ -180,21 +180,26 @@ namespace ApeRadar.Utils
 
         public static string[][][] Decode(string raw)
         {
-            var rows = raw.TrimStart().StartsWith("{", StringComparison.Ordinal)
-                ? ReadVersioned(raw)
-                : JsonConvert.DeserializeObject<string[][][]>(raw);
+            if (raw.TrimStart().StartsWith("{", StringComparison.Ordinal)) return ReadVersioned(raw);
+            var rows = JsonConvert.DeserializeObject<string[][][]>(raw);
             if (rows is not { Length: 2 } || rows.Any(team => team == null || team.Any(row => row is not { Length: >= 2 })))
                 throw new InvalidDataException("Invalid stored battle");
             return rows.Select(team => team.Select(row => HistoryRow.FromCells(row).Cells()).ToArray()).ToArray();
         }
 
-        private static string[][][]? ReadVersioned(string raw)
+        private static string[][][] ReadVersioned(string raw)
         {
             var record = JsonConvert.DeserializeObject<StoredBattle>(raw);
-            if (record == null || record.Version != 2 || record.Teams == null ||
+            if (record == null || record.Version != 2 || record.Teams is not { Length: 2 } ||
                 record.Teams.Any(team => team == null || team.Any(row => row == null)))
                 throw new InvalidDataException("Unsupported battle format");
-            return record.Teams.Select(team => team.Select(row => row.Cells()).ToArray()).ToArray();
+            return record.Teams.Select(team => team.Select(row =>
+            {
+                var cells = row.Cells();
+                // Preserve legacy defaults without creating a second HistoryRow and array.
+                for (int i = 0; i < cells.Length; i++) cells[i] ??= i is >= 2 and <= 8 ? "—" : "";
+                return cells;
+            }).ToArray()).ToArray();
         }
     }
 
@@ -217,7 +222,7 @@ namespace ApeRadar.Utils
 
         public static HistoryRow FromCells(string[] row)
         {
-            string Cell(int i) => row.ElementAtOrDefault(i) ?? (i is >= 2 and <= 8 ? "—" : "");
+            string Cell(int i) => (i < row.Length ? row[i] : null) ?? (i is >= 2 and <= 8 ? "—" : "");
             return new HistoryRow(Cell(0), Cell(1), Cell(2), Cell(3), Cell(4), Cell(5), Cell(6), Cell(7), Cell(8),
                 Cell(9), Cell(10), Cell(11), Cell(12), Cell(13), Cell(14), Cell(15), Cell(16), Cell(17), Cell(18), Cell(19));
         }

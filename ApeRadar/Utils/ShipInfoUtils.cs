@@ -11,27 +11,24 @@ namespace ApeRadar.Utils
 {
     static internal class ShipInfoUtils
     {
-        public static JObject? ShipInfo;
-        private static JObject traditionalNames = new();
+        private sealed record Catalog(JObject? Ships, JObject Traditional);
+        private static Lazy<Catalog> catalog = new(() => Load(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json")));
+        private static JObject? ShipInfo => catalog.Value.Ships;
+        private static JObject traditionalNames => catalog.Value.Traditional;
 
-        public static void ReadShipInfoFile(string filename)
+        internal static void ReadShipInfoFile(string filename)
+        {
+            var loaded = Load(filename);
+            catalog = new Lazy<Catalog>(() => loaded);
+        }
+
+        private static Catalog Load(string filename)
         {
             using FileStream fs = new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using StreamReader sr = new(fs);
-            string ShipInfoStr = sr.ReadToEnd();
-            ShipInfo = JsonUtils.Parse(ShipInfoStr);
+            var ships = JsonUtils.Parse(sr.ReadToEnd());
             string namesFile = Path.Combine(Path.GetDirectoryName(filename)!, "ships_zh-tw.json");
-            if (File.Exists(namesFile)) traditionalNames = JObject.Parse(File.ReadAllText(namesFile));
-        }
-
-        public static string GetShipInfoVersion()
-        {
-            return ShipInfo!["version"]!.Value<string>()!;
-        }
-
-        public static string GetShipInfoDate()
-        {
-            return ShipInfo!["date"]!.Value<string>()!;
+            return new Catalog(ships, File.Exists(namesFile) ? JObject.Parse(File.ReadAllText(namesFile)) : new JObject());
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]

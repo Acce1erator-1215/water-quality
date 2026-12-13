@@ -1220,8 +1220,16 @@ namespace ApeRadar
                 exportList.IsEnabled = visible.Count > 0;
             }
             string DailyKey(DateOnly? day) => day?.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture) ?? T("HistoryUnknownDate");
+            bool accountPending = false;
             void SelectHistoryAccount(bool keepExpanded = false)
             {
+                // Selecting a hidden match also starts network queries for both teams.
+                if (tabs.SelectedItem != matchesTab)
+                {
+                    accountPending = true;
+                    return;
+                }
+                accountPending = false;
                 var selected = accountChoice.SelectedItem as HistoryAccount;
                 accountEntries = selected == null ? [] : entries.Where(selected.Matches).ToList();
                 var expanded = keepExpanded ? days.ToDictionary(day => day.Key, day => day.Value.IsExpanded) : null;
@@ -1231,6 +1239,11 @@ namespace ApeRadar
                         expanded?.GetValueOrDefault(day.Key) ?? (days.Count == 0), selectedDay => Filter(selectedDay)));
                 Filter();
             }
+            tabs.SelectionChanged += (_, e) =>
+            {
+                if (e.Source == tabs && tabs.SelectedItem == matchesTab && accountPending)
+                    SelectHistoryAccount();
+            };
             accountChoice.SelectionChanged += (_, _) => { filteredExpansion.Clear(); SelectHistoryAccount(); };
             void ResetFilters() { filteredExpansion.Clear(); Filter(); }
             search.TextChanged += (_, _) => ResetFilters();
@@ -1285,7 +1298,7 @@ namespace ApeRadar
                     await EnsureReplaySnapshotsLoaded();
                     var cachedFiles = replayStats.Keys.ToArray();
                     var resolved = await Task.Run(() => ResolveHistoryOutcomes(
-                        AddMissingReplays(ReadMatchCatalog(), gamePath, cachedFiles), gamePath));
+                        AddMissingReplays(ReadMatchCatalog(), gamePath, cachedFiles, LocalDb), gamePath, LocalDb));
                     if (!win.IsLoaded) return;
                     var realms = HistoryRealms(resolved);
                     encounterEntries = resolved.Select(entry => ApplyHistoryRealm(entry, realms)).ToList();
@@ -1316,7 +1329,17 @@ namespace ApeRadar
                         })
                         .OrderByDescending(entry => entry.Day).ThenByDescending(entry => HistoryResults.Timestamp(entry.Stamp))
                         .ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
-                    var pending = await Task.Run(() => ApplySavedBattleReports(entries), reportToken);
+                    var pending = await Task.Run(() =>
+                    {
+                        // Only skip a confirmed empty result from this parser and exact replay revision.
+                        var empty = HistoryStore.ReadEmptyReplays(LocalDb);
+                        return ApplySavedBattleReports(entries).Where(i =>
+                        {
+                            var entry = entries[i];
+                            return !empty.Contains(new HistoryStore.EmptyReplay(entry.LookupPath!, entry.ReplayRevision!,
+                                entry.PlayerName, ShipId(entry)!));
+                        }).ToArray();
+                    }, reportToken);
                     if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
                     setPersonalMatches(entries);
                     var names = entries.Where(entry => WoWsNumbers.IsPlayer(entry.PlayerName))
@@ -1345,10 +1368,12 @@ namespace ApeRadar
                         var source = entries;
                         var completed = await Task.Run(() => CompleteBattleReports(source, batch, reportToken), reportToken);
                         if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
-                        entries = restoredReports.Count == 0 ? completed : completed.Select(entry =>
-                            restoredReports.TryGetValue(ReportKey(entry), out var report) ? ApplyBattleReport(entry, report) : entry).ToList();
                         finished += batch.Length;
                         reportStatus.Text = string.Format(T("HistoryReadingReports"), finished, pending.Length);
+                        // Missing result packets are common. Do not rebuild an unchanged roster.
+                        if (batch.All(i => ReferenceEquals(source[i], completed[i]))) continue;
+                        entries = restoredReports.Count == 0 ? completed : completed.Select(entry =>
+                            restoredReports.TryGetValue(ReportKey(entry), out var report) ? ApplyBattleReport(entry, report) : entry).ToList();
                         RefreshReportViews();
                     }
                 }

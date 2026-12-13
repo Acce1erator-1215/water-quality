@@ -26,6 +26,11 @@ internal static class Program
             ReplayParity.Benchmark(benchRoot);
             return;
         }
+        if (args is ["--verify-history"])
+        {
+            VerifyHistorySnapshots();
+            return;
+        }
         if (args is ["--verify-saved", string savedRoot, string countText])
         {
             ReplayParity.VerifySaved(savedRoot, int.Parse(countText));
@@ -681,6 +686,24 @@ internal static class Program
         fleetClient.ClearCache();
         fleetClient.QueryAccountTotals(Server.ASIA, "PlayerOne", default, false).GetAwaiter().GetResult();
         Check(fleets == 2 && profiles == 2, "Explicit refresh clears projected statistics and account replies");
+        const string fleetResponse = """
+            {"status":"ok","data":{"1":{"statistics":{
+              "100":{"pvp":{"battles_count":9,"wins":7,"damage_dealt":500000,"frags":3,"original_exp":11990,
+                       "premium_exp":16000,"planes_killed":0,"max_exp":2345,"unused":[123]},
+                     "pvp_solo":{"wins":3,"battles_count":4,"frags":-1}},
+              "101":{"pvp_div2":{"battles_count":4,"wins":2},"pvp_div3":{"battles_count":1,"wins":2}},
+              "102":{"pvp":{"battles_count":0,"wins":0}},
+              "103":{"pvp":{"battles_count":"2","wins":1}}
+            }}}}
+            """;
+        var classicFleet = ReplayStatsClient.ReadShipModes((JObject)JObject.Parse(fleetResponse)["data"]!["1"]!["statistics"]!).ToArray();
+        var projected = ReplayStatsClient.ParseFleet(fleetResponse, "1");
+        Check(projected.Length == 3 && projected.SequenceEqual(classicFleet) &&
+            ReplayStatsClient.CalculateCareerRating(classicFleet, benchmarks, 9) ==
+            ReplayStatsClient.CalculateCareerRating(projected, benchmarks, 9), "Fleet projection preserves counters and PR");
+        Check(ReplayStatsClient.ParseFleet(fleetResponse, "2").Length == 0 &&
+            ReplayStatsClient.ParseFleet(fleetResponse.Replace("\"statistics\"", "\"hidden_profile\":true,\"statistics\""), "1").Length == 0,
+            "Fleet projection respects hidden or missing accounts");
         var malformedCareer = new ReplayStatsClient((_, _) => Task.FromResult(JObject.Parse(
             """{"status":"ok","data":{"1":{"statistics":{"100":{"pvp":{"battles_count":10000000000000000000,"wins":1}}}}}}""")));
         Check(malformedCareer.QueryCareerRating(Server.ASIA, "PlayerOne", "1", 1, benchmarks, CancellationToken.None)
@@ -1041,10 +1064,43 @@ internal static class Program
         Console.WriteLine("Update tests passed: interrupted connections, ignored resume ranges, checksum recovery and Windows file locks.");
     }
 
+    // Opt-in verification against the local database. Never include player names in test output.
+    private static void VerifyHistorySnapshots()
+    {
+        using var db = HistoryStore.Open(HistoryStore.LocalDb, true);
+        using var query = db.CreateCommand();
+        query.CommandText = "SELECT data FROM replay_supplements";
+        using var reader = query.ExecuteReader();
+        int battles = 0, players = 0;
+        while (reader.Read())
+        {
+            var raw = reader.GetString(0);
+            var token = JToken.Parse(raw);
+            var original = token is JObject obj
+                ? obj["Teams"]!.ToObject<HistoryRow[][]>()!.Select(team => team.Select(row => row.Cells()).ToArray()).ToArray()
+                : token.ToObject<string[][][]>()!;
+            var expected = original.Select(team => team.Select(row => HistoryRow.FromCells(row).Cells()).ToArray()).ToArray();
+            var loaded = HistoryStore.Decode(raw);
+            Check(JToken.DeepEquals(JToken.FromObject(expected), JToken.FromObject(loaded)), "Snapshot cells changed");
+            battles++;
+            players += loaded.Sum(team => team.Length);
+        }
+        Check(battles > 0, "Missing replay snapshots");
+        Console.WriteLine($"Matched snapshots={battles} player rows={players}");
+    }
+
     private static void VerifyEncounterHistory()
     {
         var first = new DateTime(2026, 12, 4, 20, 10, 0);
         var latest = first.AddHours(27);
+        var sparse = HistoryStore.Decode("""{"Version":2,"Teams":[[{"Player":"Mate","Ship":"Ship"}],[]]}""");
+        Check(sparse[0][0].SequenceEqual(HistoryRow.FromCells(["Mate", "Ship"]).Cells()), "Missing snapshot fields retain legacy defaults");
+        try
+        {
+            HistoryStore.Decode("""{"Version":2,"Teams":[[]]}""");
+            throw new InvalidDataException("Invalid team count accepted");
+        }
+        catch (InvalidDataException ex) when (ex.Message == "Unsupported battle format") { }
         var opponent = new HistoryEncounters.Participant("OldName", "33", "TAG", "100");
         var renamed = opponent with { Name = "NewName", ClanTag = "NEWTAG" };
         var result = HistoryEncounters.Count([

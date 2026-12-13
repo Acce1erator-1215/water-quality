@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.1',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.2',
     [switch]$GitHubAssets
 )
 
@@ -92,7 +92,7 @@ $jobs = @(
 $archives = foreach ($job in $jobs) {
     $container = Join-Path $stage $job.Style
     $publish = Join-Path $container '水質檢測器'
-    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' "-p:Version=$Version" "-p:WATER_QUALITY_USAGE_URL=$usageOrigin" -o $publish | Out-Host
+    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' '-p:PublishReadyToRun=true' "-p:Version=$Version" "-p:WATER_QUALITY_USAGE_URL=$usageOrigin" -o $publish | Out-Host
     Get-ChildItem -LiteralPath $publish -Recurse -File -Filter '*.pdb' |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if ($job.Style -eq 'light') { New-Item -ItemType File -Path (Join-Path $publish 'edition-lite') | Out-Null }

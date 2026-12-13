@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text.Json;
 using ApeRadar.Models;
 using Newtonsoft.Json.Linq;
 
@@ -17,6 +18,7 @@ namespace ApeRadar.Utils
         private sealed record Cached(DateTimeOffset Until, Lazy<Task<JToken?>> Value);
         private readonly ConcurrentDictionary<string, Cached> cache = new();
         private readonly ConcurrentDictionary<string, (DateTimeOffset Until, ShipMode[] Ships)> fleets = new();
+        private readonly ConcurrentDictionary<string, Lazy<Task<ShipMode[]>>> fleetDownloads = new();
         private readonly SemaphoreSlim replayRequests = new(4);
         private readonly SemaphoreSlim careerRequests = new(3);
         private readonly Func<string, CancellationToken, Task<JObject>> getJson;
@@ -27,6 +29,7 @@ namespace ApeRadar.Utils
         {
             cache.Clear();
             fleets.Clear();
+            fleetDownloads.Clear();
         }
 
         private async Task<JToken?> Fetch(string url, CancellationToken token, bool background, bool retain = true, string? searchName = null)
@@ -113,16 +116,68 @@ namespace ApeRadar.Utils
             string url = $"{root}{id}/ships/{mode}/";
             var now = DateTimeOffset.UtcNow;
             if (fleets.TryGetValue(url, out var cached) && cached.Until > now) return cached.Ships;
-            var data = await Fetch(url, token, background: false, retain: false).ConfigureAwait(false);
-            if (data is not JObject accounts || accounts[id] is not JObject account ||
-                account["hidden_profile"] is JValue { Value: true } || account["statistics"] is not JObject stats)
-                return [];
-            var ships = ReadShipModes(stats).ToArray();
+            // Share only the projected results. Cancelling one window must not cancel another caller.
+            var request = fleetDownloads.GetOrAdd(url, _ => new Lazy<Task<ShipMode[]>>(() => DownloadFleet(url, id)));
+            ShipMode[] ships;
+            try { ships = await request.Value.WaitAsync(token).ConfigureAwait(false); }
+            finally { fleetDownloads.TryRemove(new KeyValuePair<string, Lazy<Task<ShipMode[]>>>(url, request)); }
             if (fleets.Count >= 48)
                 foreach (var pair in fleets.OrderBy(item => item.Value.Until).Take(8))
                     fleets.TryRemove(pair);
             if (ships.Length > 0) fleets[url] = (now.AddMinutes(5), ships);
             return ships;
+        }
+
+        private async Task<ShipMode[]> DownloadFleet(string url, string id)
+        {
+            string text = getJson == NetworkUtils.GetJson
+                ? await NetworkUtils.HttpGet(url).ConfigureAwait(false)
+                : (await getJson(url, CancellationToken.None).ConfigureAwait(false)).ToString(Newtonsoft.Json.Formatting.None);
+            return ParseFleet(text, id);
+        }
+
+        // A fleet may contain hundreds of ships. Avoid allocating a JToken for each unused field.
+        internal static ShipMode[] ParseFleet(string text, string id)
+        {
+            using var doc = JsonDocument.Parse(text);
+            static JsonElement Field(JsonElement parent, string key) =>
+                parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(key, out var value) ? value : default;
+            static long? Count(JsonElement row, string key)
+            {
+                var value = Field(row, key);
+                return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long n) && n >= 0 ? n : null;
+            }
+
+            var status = Field(doc.RootElement, "status");
+            if (status.ValueKind == JsonValueKind.String && status.ValueEquals("not_found")) return [];
+            if (status.ValueKind != JsonValueKind.String || !status.ValueEquals("ok")) throw new HttpRequestException("HttpRequestFailed");
+            var account = Field(Field(doc.RootElement, "data"), id);
+            var stats = Field(account, "statistics");
+            if (Field(account, "hidden_profile").ValueKind == JsonValueKind.True || stats.ValueKind != JsonValueKind.Object)
+                return [];
+
+            var ships = new List<ShipMode>();
+            var seen = new HashSet<string>();
+            foreach (var ship in stats.EnumerateObject())
+            {
+                string shipId = ship.Name;
+                if (WoWsNumbers.AccountId(shipId) == null) continue;
+                // As in JObject, the last occurrence of a duplicate ship key wins.
+                if (!seen.Add(shipId))
+                    return ReadShipModes((JObject)JObject.Parse(text)["data"]![id]!["statistics"]!).ToArray();
+                foreach (var mode in RandomModes)
+                {
+                    var row = Field(ship.Value, mode);
+                    if (Count(row, "battles_count") is not long battles || battles == 0 ||
+                        Count(row, "wins") is not long wins || wins > battles) continue;
+                    ships.Add(new ShipMode(shipId, new AccountMode(mode, battles, wins, Count(row, "damage_dealt"),
+                        Count(row, "frags"), Count(row, "original_exp"), Count(row, "planes_killed")))
+                    {
+                        PremiumXp = Count(row, "premium_exp"), MaxBaseXp = Count(row, "max_exp")
+                    });
+                }
+            }
+            return ships.ToArray();
         }
 
         internal async Task<PersonalRating.Rating?> QueryCareerRating(Server server, string name, string? accountId,
@@ -343,7 +398,7 @@ namespace ApeRadar.Utils
         }
 
         private static string Root(Server server) => $"https://vortex.{ServerExt.GetFullUrlStringByServer(server)}/api/accounts/";
-        private static bool IsLookupFailure(Exception ex) => ex is HttpRequestException or TaskCanceledException or Newtonsoft.Json.JsonException;
+        private static bool IsLookupFailure(Exception ex) => ex is HttpRequestException or TaskCanceledException or Newtonsoft.Json.JsonException or JsonException;
         private static double BattleCount(JObject? row) => row is { Count: 0 } ? 0 : Metric(row, "battles_count");
         private static double Metric(JObject? row, string key) =>
             row?[key] is JValue { Type: JTokenType.Integer or JTokenType.Float } value ? value.Value<double>() : -1;

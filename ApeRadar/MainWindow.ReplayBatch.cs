@@ -71,6 +71,9 @@ namespace ApeRadar
                 FROM replay_supplements s LEFT JOIN replay_cache_metadata m
                 ON s.replay_path=m.replay_path AND s.queried_at=m.queried_at";
             using var reader = cmd.ExecuteReader();
+            var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
+            if (language == Models.Language.AUTO) language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
+            language = LanguageExt.Resolve(language);
             var snapshots = new Dictionary<string, ReplayStatsSnapshot>(StringComparer.OrdinalIgnoreCase);
             while (reader.Read())
             {
@@ -79,7 +82,7 @@ namespace ApeRadar
                     if (!DateTimeOffset.TryParseExact(reader.GetString(1), "O", CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var when)) continue;
                     var rows = HistoryStore.Decode(reader.GetString(2));
-                    ArchivedShips.Restore(rows, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage));
+                    ArchivedShips.Restore(rows, language);
                     snapshots[reader.GetString(0)] = new ReplayStatsSnapshot(rows, when, reader.GetBoolean(3),
                         reader.IsDBNull(4) ? null : reader.GetString(4));
                 }

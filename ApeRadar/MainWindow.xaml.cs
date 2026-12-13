@@ -265,10 +265,6 @@ namespace ApeRadar
                 StatusLine.Text = NotificationMessageUtils.NotificationMessageCollection.LastOrDefault()?.Message ?? "";
             NetworkUtils.InitializeHttpClient();
 
-            ShipInfoUtils.ReadShipInfoFile(@".\Resources\Json\ships.json");
-            LogUtils.WriteInfo($"ShipInfoFileVersion: {ShipInfoUtils.GetShipInfoVersion()}");
-            LogUtils.WriteInfo($"ShipInfoFileDate: {ShipInfoUtils.GetShipInfoDate()}");
-
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
             if (Properties.Settings.Default.RecordEncounters)
                 NotificationMessageUtils.CreateMessage(MessageType.INFO, FindResource("EncounterRecordingNotice") as string);

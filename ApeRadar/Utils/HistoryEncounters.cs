@@ -18,7 +18,7 @@ namespace ApeRadar.Utils
         internal sealed record Summary(string Name, string? ClanTag, Server Server, string? Id, DateTime?[] Times)
         {
             public int Count => Times.Length;
-            public DateTime? LastSeen => Times.Max();
+            public DateTime? LastSeen { get; } = Times.Max();
             public int CountSince(DateTime? cutoff) => cutoff == null ? Count : Times.Count(time => time >= cutoff);
         }
         internal sealed record Result(Summary[] Players, Summary[] Clans);
@@ -67,7 +67,8 @@ namespace ApeRadar.Utils
                 if (relation is not ("1" or "2")) continue;
                 string name = ArchivedShips.Scalar(vehicle["name"]) ?? "";
                 int team = relation == "1" ? 0 : 1;
-                participants.Add(details?[team][name].Take(2).ToArray() is [var found] ? found : new Participant(name));
+                var candidates = details?[team][name];
+                participants.Add(candidates != null && candidates.Count() == 1 ? candidates.First() : new Participant(name));
             }
             return participants.ToArray();
         }
@@ -104,6 +105,11 @@ namespace ApeRadar.Utils
                 })
                 .Select(group =>
                 {
+                    if (group.Count() == 1)
+                    {
+                        var single = group.First();
+                        return new Summary(single.Label, single.ClanTag, group.Key.Server, group.Key.Id, [single.Time]);
+                    }
                     var latest = group.OrderByDescending(appearance => appearance.Time)
                         .ThenByDescending(appearance => !string.IsNullOrWhiteSpace(appearance.ClanTag)).First();
                     // Imported records, local rows, and replays can refer to the same battle.

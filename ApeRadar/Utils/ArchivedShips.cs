@@ -44,7 +44,7 @@ namespace ApeRadar.Utils
                 for (int index = 0; index < teams[team].Length; index++)
                 {
                     var row = HistoryRow.FromCells(teams[team][index]);
-                    string? replayId = replayShips.GetValueOrDefault((team, PlayerName(row.Player).ToUpperInvariant()));
+                    string? replayId = replayShips.Count == 0 ? null : replayShips.GetValueOrDefault((team, PlayerName(row.Player).ToUpperInvariant()));
                     string id = replayId ?? (uint.TryParse(row.ShipId, out uint storedId) && storedId > 0
                         ? row.ShipId : ShipInfoUtils.FindArchivedShipId(row.Ship) ?? "-1");
                     int tier = ShipInfoUtils.GetShipTierByID(id);
