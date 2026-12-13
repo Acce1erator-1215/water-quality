@@ -10,7 +10,7 @@ namespace ApeRadar.Utils
 {
     internal static class ReplayCatalog
     {
-        internal sealed record Item(string Path, string Stamp, string Player, string Map, string Ship, string Revision, string MatchGroup);
+        internal sealed record Item(string Path, string Stamp, string Player, string Map, string Ship, string Revision, string MatchGroup, string? ArenaId);
         private sealed record Cached(string Revision, Item? Item);
         private static readonly object Gate = new();
         private static readonly Dictionary<string, Cached> Files = new(StringComparer.OrdinalIgnoreCase);
@@ -32,7 +32,7 @@ namespace ApeRadar.Utils
                 .FirstOrDefault()?.Path;
         }
 
-        public static List<Item> Scan(string gamePath)
+        public static List<Item> Scan(string gamePath, string? cacheDb = null)
         {
             if (string.IsNullOrWhiteSpace(gamePath)) return [];
             string folder = Path.Combine(gamePath, "replays");
@@ -44,16 +44,27 @@ namespace ApeRadar.Utils
                     Files.Clear();
                     root = folder;
                 }
+                // Only use metadata for paths enumerated below, with matching size and last write time.
+                bool changed = false;
+                if (cacheDb != null && Files.Count == 0)
+                {
+                    foreach (var saved in HistoryStore.ReadScanCache<Item[]>(cacheDb, "headers") ?? [])
+                        if (saved is { Path.Length: > 0, Revision.Length: > 0, Stamp.Length: > 0, Player.Length: > 0,
+                            Ship.Length: > 0, Map: not null, MatchGroup: not null })
+                            Files[saved.Path] = new Cached(saved.Revision, saved);
+                }
                 var current = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var path in Directory.EnumerateFiles(folder, "*.wowsreplay", new EnumerationOptions {
+                foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.wowsreplay", new EnumerationOptions {
                     RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint
                 }))
                 {
+                    string path = file.FullName;
                     current.Add(path);
                     try
                     {
-                        var revision = Revision(new FileInfo(path));
+                        var revision = Revision(file);
                         if (Files.TryGetValue(path, out var existing) && existing.Revision == revision) continue;
+                        changed = true;
                         Files[path] = new Cached(revision, ReadItem(path, revision));
                     }
                     catch (Exception ex) when (ex is FileFormatException or ArgumentException or InvalidCastException)
@@ -65,8 +76,11 @@ namespace ApeRadar.Utils
                     { Files.Remove(path); }
                 }
 
-                foreach (var path in Files.Keys.Where(path => !current.Contains(path)).ToArray()) Files.Remove(path);
-                return Files.Values.Select(value => value.Item).OfType<Item>().ToList();
+                foreach (var path in Files.Keys.Where(path => !current.Contains(path)).ToArray())
+                    changed |= Files.Remove(path);
+                var items = Files.Values.Select(value => value.Item).OfType<Item>().ToList();
+                if (changed && cacheDb != null) HistoryStore.SaveScanCache(cacheDb, "headers", items);
+                return items;
             }
         }
 
@@ -87,9 +101,19 @@ namespace ApeRadar.Utils
             return items;
         }
 
+        internal static string? LogArenaId(string path)
+        {
+            string revision = Revision(new FileInfo(path));
+            lock (Gate)
+                if (Files.TryGetValue(path, out var existing) && existing.Revision == revision && existing.Item != null)
+                    return existing.Item.ArenaId;
+            FileUtils.ReadCatalogHeader(path, out var arenaId);
+            return arenaId;
+        }
+
         private static Item? ReadItem(string path, string revision)
         {
-            var arena = FileUtils.ReadReplayArenaInfo(path);
+            var arena = FileUtils.ReadCatalogHeader(path, out var arenaId);
             if ((string?)arena["playerName"] is not { Length: > 0 } player ||
                 !DateTime.TryParseExact((string?)arena["dateTime"], "dd.MM.yyyy HH:mm:ss",
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
@@ -99,7 +123,7 @@ namespace ApeRadar.Utils
             string ship = (string?)vehicles.FirstOrDefault(vehicle => (int?)vehicle["relation"] == 0)?["shipId"] ?? "-1";
             string map = (string?)arena["mapDisplayName"] ?? (string?)arena["mapName"] ?? "";
             return new Item(path, date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), player, map, ship, revision,
-                MatchGroup(arena));
+                MatchGroup(arena), arenaId);
         }
 
         internal static string MatchGroup(JObject arena, string fallback = "")

@@ -64,20 +64,23 @@ namespace ApeRadar
                 owner?.Name ?? "", map, owner?.ShipName ?? "", Rows(battle), battle.BattleType);
         }
 
-        private static List<MatchEntry> Matches(string path,bool imported)
+        private static List<MatchEntry> Matches(string path, bool imported, bool background = false)
         {
             var list=new List<MatchEntry>();
             if(!File.Exists(path)) return list;
             using var db=OpenDb(path,true); using var cmd=db.CreateCommand();
             var previous = new Dictionary<(string Region, string Player, string Ship), (int Index, ShipSnapshot Stats)>();
             bool hasSnapshots = false;
-            if (imported)
+            if (imported && !background)
             {
                 cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('matches') WHERE lower(name) IN ('json','statsmode')";
                 hasSnapshots = Convert.ToInt32(cmd.ExecuteScalar()) == 2;
             }
             cmd.CommandText = imported
-                ? "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo," +
+                ? background
+                    // Replay headers provide the mode. Enemy/ally snapshots and win inference are history-only.
+                    ? "SELECT Id,Date,Map,Ship,Player,NULL,Region,MatchGroup,NULL,NULL FROM matches ORDER BY Date,Id"
+                    : "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo," +
                   (hasSnapshots ? "(SELECT p.value FROM json_each(CASE WHEN m.StatsMode='pvp' AND json_valid(m.Json) THEN m.Json END, '$.team1.players') p " +
                     "WHERE p.type='object' AND json_extract(p.value,'$.name')=m.Player LIMIT 1)" : "NULL") +
                   " FROM matches m ORDER BY Date,Id"
@@ -237,6 +240,15 @@ namespace ApeRadar
             return pending.ToArray();
         }
 
+        private static HistoryStore.CachedReport? RecoverBattleReport(MatchEntry entry, CancellationToken token)
+        {
+            if (entry.LookupPath is not string path || entry.ReplayRevision is not string revision || ShipId(entry) is not string ship ||
+                ReplayPostBattle.Read(path, revision, entry.PlayerName, ship, token) is not { } report)
+                return null;
+            if (!HistoryResults.IsKnown(report.Outcome) && ApplyBattleReport(entry, report) == entry) return null;
+            return new HistoryStore.CachedReport(ReportKey(entry), revision, report);
+        }
+
         private static List<MatchEntry> CompleteBattleReports(List<MatchEntry> entries, int[] pending, CancellationToken token)
         {
             var updated = entries.ToArray();
@@ -244,13 +256,9 @@ namespace ApeRadar
             Parallel.For(0, pending.Length, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token }, i =>
             {
                 var entry = entries[pending[i]];
-                if (entry.LookupPath is not string path || entry.ReplayRevision is not string revision || ShipId(entry) is not string ship ||
-                    ReplayPostBattle.Read(path, revision, entry.PlayerName, ship, token) is not { } report)
-                    return;
-                var improved = ApplyBattleReport(entry, report);
-                if (improved == entry && !HistoryResults.IsKnown(report.Outcome)) return;
-                updated[pending[i]] = improved;
-                recovered[i] = new HistoryStore.CachedReport(ReportKey(entry), revision, report);
+                if (RecoverBattleReport(entry, token) is not { } report) return;
+                updated[pending[i]] = ApplyBattleReport(entry, report.Report);
+                recovered[i] = report;
             });
             try { HistoryStore.SaveReports(LocalDb, recovered.OfType<HistoryStore.CachedReport>().ToArray()); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
@@ -258,13 +266,13 @@ namespace ApeRadar
             return updated.ToList();
         }
 
-        private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null)
+        private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null, string? cacheDb = null)
         {
             var known = entries.Select((entry, index) => (entry, index))
                 .ToLookup(item => HistoryResults.MatchKey(item.entry.Stamp, item.entry.PlayerName), item => item.index);
             var replayKeys = new HashSet<(string, string)>();
             var result = new List<MatchEntry>(entries);
-            var replays = ReplayCatalog.Scan(gamePath);
+            var replays = ReplayCatalog.Scan(gamePath, cacheDb);
             if (cachedFiles is { Length: > 0 })
             {
                 var indexed = replays.Select(replay => replay.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -544,7 +552,7 @@ namespace ApeRadar
             return grid;
         }
 
-        private static List<MatchEntry> ResolveHistoryOutcomes(List<MatchEntry> entries, string gamePath)
+        private static List<MatchEntry> ResolveHistoryOutcomes(List<MatchEntry> entries, string gamePath, string? cacheDb = null)
         {
             var saved = new Dictionary<(string Stamp, string Player), ReplayOutcomes.BattleResult>();
             Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
@@ -568,7 +576,7 @@ namespace ApeRadar
                     entry.Damage == null || entry.Frags == null))
                 .DistinctBy(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName))
                 .ToDictionary(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName), entry => entry.LookupPath!);
-            var discovered = ReplayOutcomes.Find(gamePath, wanted);
+            var discovered = ReplayOutcomes.Find(gamePath, wanted, cacheDb);
             if (discovered.Count > 0)
             {
                 using var transaction = db.BeginTransaction();
@@ -651,23 +659,23 @@ namespace ApeRadar
         }
         private readonly Dictionary<string, ReplayStatsSnapshot> replayStats = new(StringComparer.OrdinalIgnoreCase);
 
-        private async System.Threading.Tasks.Task<ReplayStatsSnapshot> QueryReplayStats(MatchEntry entry)
+        private async System.Threading.Tasks.Task<ReplayStatsSnapshot> QueryReplayStats(MatchEntry entry, Server? fallback, CancellationToken token)
         {
-            JObject arena = await Task.Run(() => FileUtils.ReadReplayArenaInfo(entry.LookupPath!));
+            JObject arena = await Task.Run(() => FileUtils.ReadReplayArenaInfo(entry.LookupPath!), token);
             if (arena["vehicles"] is not JArray vehicles || vehicles.Count == 0)
                 throw new FileFormatException("FileFormatIncorrect");
 
             var settings = Properties.Settings.Default;
-            Server primary = ResolveArchiveServer(entry);
+            Server primary = ResolveArchiveServer(entry, fallback);
             if (primary == Server.AUTO) throw new IOException("ServerAutoDetectionFailed");
             string revision = SnapshotRevision(entry, primary);
             string matchGroup = ReplayCatalog.MatchGroup(arena, entry.MatchGroup);
             Server? secondary = ResolveRosterSecondaryServer(matchGroup, primary);
-            var result = await replayLookupClient.QueryRoster(vehicles, primary, secondary, includeShipStats: entry.ReplayOnly, background: true);
+            var result = await replayLookupClient.QueryRoster(vehicles, primary, secondary, includeShipStats: entry.ReplayOnly, token: token, background: true);
             var players = result.Players;
             if (settings.ShowDevastatingStrikes)
                 await Task.WhenAll(players.Where(player => !player.IsHidden && !player.Name.StartsWith(":")).Select(async player =>
-                    player.DevastatingStrikeCount = await replayLookupClient.QueryDevastatingStrikes(player, player.Server)));
+                    player.DevastatingStrikeCount = await replayLookupClient.QueryDevastatingStrikes(player, player.Server, token, background: true)));
 
             var start = new DateTimeOffset(HistoryResults.Timestamp(entry.Stamp) ?? throw new InvalidDataException("Invalid replay date."));
             // Retry unresolved participants only for games played after opting in this session.

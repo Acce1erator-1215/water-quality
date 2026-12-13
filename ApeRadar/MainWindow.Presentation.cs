@@ -10,6 +10,7 @@ using ApeRadar.Utils;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
+using CartesianChart = LiveChartsCore.SkiaSharpView.WPF.CartesianChart;
 
 namespace ApeRadar
 {
@@ -170,6 +171,26 @@ namespace ApeRadar
 
         private sealed record AnalysisShipRow(string ShipClass, string Allies, string Enemies);
 
+        private CartesianChart? winrateChart;
+        private CartesianChart? distributionChart;
+
+        // Keep Skia surfaces out of startup and live roster updates until the analysis is requested.
+        [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(winrateChart), nameof(distributionChart))]
+        private void EnsureAnalysisCharts()
+        {
+            if (winrateChart != null && distributionChart != null) return;
+            winrateChart = (CartesianChart)((DataTemplate)AnalysisPlots.Resources["WinratePlot"]).LoadContent();
+            distributionChart = (CartesianChart)((DataTemplate)AnalysisPlots.Resources["DistributionPlot"]).LoadContent();
+            winrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
+            winrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
+            distributionChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0.#%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
+            distributionChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
+
+            AnalysisPlots.Children.Add(winrateChart);
+            AnalysisPlots.Children.Add(distributionChart);
+            ApplyChartTheme();
+        }
+
         private void RefreshBattleAnalysis(Battlefield? battle, int chartType)
         {
             string metric = T(Properties.Settings.Default.WinrateTypeUsed == 0 ? "ListItemAccountWinrate" : "ListItemWeightedWinrate");
@@ -207,22 +228,24 @@ namespace ApeRadar
             AnalysisEmpty.Text = T(battle == null ? "AnalysisNoBattle" : "AnalysisNoRates");
             if (battle == null || valid.Length == 0)
             {
-                WinrateChart.Series = [];
-                WinrateChart.Sections = [];
-                KDEChart.Series = [];
+                if (winrateChart == null || distributionChart == null) return;
+                winrateChart.Series = [];
+                winrateChart.Sections = [];
+                distributionChart.Series = [];
                 return;
             }
 
+            EnsureAnalysisCharts();
             double lower = Math.Max(0, Math.Floor((valid.Min() - .035) * 20) / 20);
             double upper = Math.Min(1, Math.Ceiling((valid.Max() + .035) * 20) / 20);
-            foreach (Axis axis in WinrateChart.YAxes.Concat(KDEChart.XAxes))
+            foreach (Axis axis in winrateChart.YAxes.Concat(distributionChart.XAxes))
             {
                 axis.MinLimit = lower;
                 axis.MaxLimit = upper;
             }
-            WinrateChart.Series = ChartUtils.GetWinrateChartSeries(battle, chartType);
-            WinrateChart.Sections = ChartUtils.GetWinrateChartSections(battle, chartType);
-            KDEChart.Series = ChartUtils.GetKDEChartSeries(battle, lower, upper);
+            winrateChart.Series = ChartUtils.GetWinrateChartSeries(battle, chartType);
+            winrateChart.Sections = ChartUtils.GetWinrateChartSections(battle, chartType);
+            distributionChart.Series = ChartUtils.GetKDEChartSeries(battle, lower, upper);
         }
 
         private void ApplyTheme()
@@ -235,14 +258,22 @@ namespace ApeRadar
                 Source = new Uri($"/{typeof(MainWindow).Assembly.GetName().Name};component/Resources/Themes/{name}.xaml", UriKind.Relative)
             };
             ApplyAppearance();
+            SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
+        }
+
+        private void ApplyChartTheme()
+        {
+            if (winrateChart == null || distributionChart == null) return;
+            bool dark = Properties.Settings.Default.DarkMode;
+            var chartFont = ((FontFamily)FindResource("InterfaceFont")).Source.Split(',')[0];
+            winrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, SKTypeface = SKTypeface.FromFamilyName(chartFont) };
             var text = dark ? new SKColor(192,205,215) : new SKColor(58,78,93);
             var grid = dark ? new SKColor(57,70,80) : new SKColor(206,216,221);
-            foreach (Axis axis in WinrateChart.YAxes.Concat(KDEChart.XAxes))
+            foreach (Axis axis in winrateChart.YAxes.Concat(distributionChart.XAxes))
             {
                 axis.LabelsPaint = new SolidColorPaint(text);
                 axis.SeparatorsPaint = new SolidColorPaint(grid);
             }
-            if (DataContext is Battlefield battle) RefreshBattleAnalysis(battle, Properties.Settings.Default.WinrateChartType);
         }
 
         private void ApplyAppearance()
@@ -314,10 +345,7 @@ namespace ApeRadar
             {
                 SetResourceReference(BackgroundProperty, "Canvas");
             }
-
-            var chartFont = ((FontFamily)FindResource("InterfaceFont")).Source.Split(',')[0];
-            if (WinrateChart.TooltipTextPaint is SolidColorPaint paint)
-                paint.SKTypeface = SKTypeface.FromFamilyName(chartFont);
+            if (winrateChart != null) ApplyChartTheme();
         }
 
         private void Theme_Changed(object sender, RoutedEventArgs e)

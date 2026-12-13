@@ -16,21 +16,26 @@ namespace ApeRadar.Utils
         internal sealed record RosterResult(List<Player> Players, bool Complete);
         private sealed record Cached(DateTimeOffset Until, Lazy<Task<JToken?>> Value);
         private readonly ConcurrentDictionary<string, Cached> cache = new();
-        private readonly SemaphoreSlim replayRequests = new(8);
-        private readonly SemaphoreSlim careerRequests = new(6);
+        private readonly ConcurrentDictionary<string, (DateTimeOffset Until, ShipMode[] Ships)> fleets = new();
+        private readonly SemaphoreSlim replayRequests = new(4);
+        private readonly SemaphoreSlim careerRequests = new(3);
         private readonly Func<string, CancellationToken, Task<JObject>> getJson;
         public ReplayStatsClient() : this(NetworkUtils.GetJson) { }
         internal ReplayStatsClient(Func<string, CancellationToken, Task<JObject>> getJson) => this.getJson = getJson;
 
-        public void ClearCache() => cache.Clear();
+        public void ClearCache()
+        {
+            cache.Clear();
+            fleets.Clear();
+        }
 
-        private async Task<JToken?> Fetch(string url, CancellationToken token, bool background)
+        private async Task<JToken?> Fetch(string url, CancellationToken token, bool background, bool retain = true)
         {
             token.ThrowIfCancellationRequested();
             var now = DateTimeOffset.UtcNow;
-            if (cache.Count >= 2048)
+            if (cache.Count >= 512)
             {
-                foreach (var entry in cache.OrderBy(entry => entry.Value.Until).Take(256))
+                foreach (var entry in cache.OrderBy(entry => entry.Value.Until).Take(64))
                     cache.TryRemove(entry);
             }
             var next = new Cached(now.AddMinutes(5), new Lazy<Task<JToken?>>(() => Download(url, background)));
@@ -38,12 +43,12 @@ namespace ApeRadar.Utils
             try
             {
                 var data = await cached.Value.Value.WaitAsync(token).ConfigureAwait(false);
-                if (data is null or JArray { Count: 0 }) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
+                if (!retain || data is null or JArray { Count: 0 }) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
                 return data;
             }
             catch
             {
-                if (!token.IsCancellationRequested) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
+                if (!retain || !token.IsCancellationRequested) cache.TryRemove(new KeyValuePair<string, Cached>(url, cached));
                 throw;
             }
         }
@@ -95,6 +100,25 @@ namespace ApeRadar.Utils
         }
         private static readonly string[] RandomModes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
 
+        // Keep only projected counters, never a fleet's full JSON tree. Career lookups have
+        // their own semaphore so an old replay queue cannot stall the current match.
+        private async Task<ShipMode[]> FetchFleet(string root, string id, string mode, CancellationToken token)
+        {
+            string url = $"{root}{id}/ships/{mode}/";
+            var now = DateTimeOffset.UtcNow;
+            if (fleets.TryGetValue(url, out var cached) && cached.Until > now) return cached.Ships;
+            var data = await Fetch(url, token, background: false, retain: false).ConfigureAwait(false);
+            if (data is not JObject accounts || accounts[id] is not JObject account ||
+                account["hidden_profile"] is JValue { Value: true } || account["statistics"] is not JObject stats)
+                return [];
+            var ships = ReadShipModes(stats).ToArray();
+            if (fleets.Count >= 48)
+                foreach (var pair in fleets.OrderBy(item => item.Value.Until).Take(8))
+                    fleets.TryRemove(pair);
+            if (ships.Length > 0) fleets[url] = (now.AddMinutes(5), ships);
+            return ships;
+        }
+
         internal async Task<PersonalRating.Rating?> QueryCareerRating(Server server, string name, string? accountId,
             long? battles, JObject? expected, CancellationToken token)
         {
@@ -105,12 +129,10 @@ namespace ApeRadar.Utils
             {
                 string root = Root(server);
                 string? id = WoWsNumbers.AccountId(accountId) ??
-                    await FindAccount(root, name, token, background: true).ConfigureAwait(false);
+                    await FindAccount(root, name, token, background: false).ConfigureAwait(false);
                 if (id == null) return null;
-                var data = await Fetch($"{root}{id}/ships/pvp/", token, background: true).ConfigureAwait(false);
-                if (data is not JObject accounts || accounts[id] is not JObject account ||
-                    account["hidden_profile"] is JValue { Value: true }) return null;
-                return CalculateCareerRating(ReadShipModes(account["statistics"] as JObject), expected, battles);
+                var ships = await FetchFleet(root, id, "pvp", token).ConfigureAwait(false);
+                return ships.Length == 0 ? null : CalculateCareerRating(ships, expected, battles);
             }
             catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
             finally { careerRequests.Release(); }
@@ -134,15 +156,20 @@ namespace ApeRadar.Utils
 
             var modes = ReadModes(stats).ToArray();
             if (!modes.Any(mode => mode.Mode == "pvp")) throw new HttpRequestException("HttpRequestFailed");
-            async Task<JToken?> Optional(string suffix)
+            async Task<JToken?> Clan()
             {
-                try { return await Fetch(root + id + suffix, token, background: false).ConfigureAwait(false); }
+                if (!includeIdentity) return null;
+                try { return await Fetch(root + id + "/clans/", token, background: false).ConfigureAwait(false); }
                 catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
             }
-            var clanTask = includeIdentity ? Optional("/clans/") : Task.FromResult<JToken?>(null);
-            var details = await Task.WhenAll(modes.Where(mode => mode.Battles > 0)
-                .Select(mode => Optional($"/ships/{mode.Mode}/"))).ConfigureAwait(false);
-            var ships = details.SelectMany(detail => ReadShipModes((detail as JObject)?[id]?["statistics"] as JObject))
+            var clanTask = Clan();
+            async Task<ShipMode[]> ShipDetails(AccountMode mode)
+            {
+                try { return await FetchFleet(root, id, mode.Mode, token).ConfigureAwait(false); }
+                catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return []; }
+            }
+            var details = await Task.WhenAll(modes.Where(mode => mode.Battles > 0).Select(ShipDetails)).ConfigureAwait(false);
+            var ships = details.SelectMany(detail => detail)
                 .DistinctBy(ship => (ship.ShipId, ship.Stats.Mode)).ToArray();
             var clan = (await clanTask.ConfigureAwait(false) as JObject)?["clan"] as JObject;
             return new AccountTotals(id, false, FillBaseExperience(modes, ships), ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
@@ -212,15 +239,15 @@ namespace ApeRadar.Utils
                 ? id.ToString(CultureInfo.InvariantCulture) : null;
         }
 
-        public async Task<int?> QueryDevastatingStrikes(Player player, Server server, CancellationToken token = default)
+        public async Task<int?> QueryDevastatingStrikes(Player player, Server server, CancellationToken token = default, bool background = false)
         {
             const string achievementId = "4282573744";
             string root = Root(server);
             try
             {
-                string? id = player.ID == "-1" ? await FindAccount(root, player.Name, token, false).ConfigureAwait(false) : player.ID;
+                string? id = player.ID == "-1" ? await FindAccount(root, player.Name, token, background).ConfigureAwait(false) : player.ID;
                 if (id == null) return null;
-                var data = await Fetch($"{root}{id}/achievements/", token, false).ConfigureAwait(false);
+                var data = await Fetch($"{root}{id}/achievements/", token, background, retain: false).ConfigureAwait(false);
                 var achievements = (data as JObject)?[id]?.SelectToken("statistics.achievements") as JObject;
                 if (achievements == null) return null;
                 return achievements.TryGetValue(achievementId, out var entry) ? (int?)entry["count"] : 0;

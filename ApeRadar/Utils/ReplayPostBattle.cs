@@ -25,6 +25,12 @@ namespace ApeRadar.Utils
         private sealed record Cached(string Revision, string Player, string Ship, Result? Value);
         private static readonly ConcurrentDictionary<string, Cached> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+        // Only a normal scan that reached the end may suppress a later background scan.
+        // IO failures, malformed packets and cancellations never enter Cache.
+        internal static bool ScannedWithoutResult(string path, string revision, string player, string ship) =>
+            Cache.TryGetValue(path, out var cached) && cached.Value == null && cached.Revision == revision &&
+                cached.Player == player && cached.Ship == ship;
+
         public static Result? Read(string path, string revision, string player, string ship, CancellationToken token = default)
         {
             if (Cache.TryGetValue(path, out var cached) && cached.Revision == revision &&

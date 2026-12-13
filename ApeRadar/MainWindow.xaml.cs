@@ -18,9 +18,6 @@ using ApeRadar.Utils;
 using ApeRadar.Utils.Sorters;
 
 using Newtonsoft.Json.Linq;
-using LiveChartsCore.SkiaSharpView;
-using LiveChartsCore.SkiaSharpView.Painting;
-using SkiaSharp;
 using System.Globalization;
 
 namespace ApeRadar
@@ -31,8 +28,6 @@ namespace ApeRadar
         private void SwitchLanguage(Language language)
         {
             Application.Current.Resources.MergedDictionaries[0] = LanguageExt.GetResourceDictionaryByLanguage(language);
-            var chartFont = ((FontFamily)FindResource("InterfaceFont")).Source.Split(',')[0];
-            WinrateChart.TooltipTextPaint = new SolidColorPaint { Color = SKColors.Black, SKTypeface = SKTypeface.FromFamilyName(chartFont) };
             LabelGamePathIsSetOrNot.GetBindingExpression(ContentProperty).UpdateTarget();
 
             ComboBoxLanguage.SelectionChanged -= ComboBoxLanguage_SelectionChanged;
@@ -126,10 +121,7 @@ namespace ApeRadar
 
         private void SwitchWinrateChartType(int chartType)
         {
-            if (this.DataContext is not Battlefield battlefield)
-            {
-                return;
-            }
+            if (AnalysisView.Visibility != Visibility.Visible || DataContext is not Battlefield battlefield) return;
             RefreshBattleAnalysis(battlefield, chartType);
         }
 
@@ -276,11 +268,6 @@ namespace ApeRadar
             ShipInfoUtils.ReadShipInfoFile(@".\Resources\Json\ships.json");
             LogUtils.WriteInfo($"ShipInfoFileVersion: {ShipInfoUtils.GetShipInfoVersion()}");
             LogUtils.WriteInfo($"ShipInfoFileDate: {ShipInfoUtils.GetShipInfoDate()}");
-
-            WinrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
-            WinrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
-            KDEChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0.#%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
-            KDEChart.YAxes = new Axis[] { new Axis { IsVisible = false } };
 
             SwitchLanguage(LanguageExt.GetLanguageByName(Properties.Settings.Default.Language));
             if (Properties.Settings.Default.RecordEncounters)

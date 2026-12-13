@@ -435,6 +435,20 @@ internal static class Program
         var anotherRealm = oldReport with { Key = oldReport.Key with { Region = "EU" }, Report = oldReport.Report with { Outcome = "loss" } };
         HistoryStore.SaveReports(reportDb, [anotherRealm]);
         Check(HistoryStore.ReadReports(reportDb).Count == 2, "Account regions retain separate saved battle reports");
+        var emptyScan = new HistoryStore.EmptyReplay(normal, "rev1", "PlayerOne", "1");
+        Check(HistoryStore.ReadEmptyReplays(reportDb).Count == 0, "Existing history needs no scan cache migration");
+        HistoryStore.SaveEmptyReplays(reportDb, [emptyScan]);
+        var emptyScans = HistoryStore.ReadEmptyReplays(reportDb);
+        Check(emptyScans.Contains(emptyScan) && !emptyScans.Contains(emptyScan with { Revision = "rev2" }) &&
+            !emptyScans.Contains(emptyScan with { Player = "Other" }) && !emptyScans.Contains(emptyScan with { Ship = "2" }),
+            "Only an identical replay, revision, owner and ship can skip background decoding");
+        HistoryStore.SaveEmptyReplays(reportDb, []);
+        Check(HistoryStore.ReadEmptyReplays(reportDb).Count == 0 && HistoryStore.ReadReports(reportDb)[oldReport.Key] == oldReport,
+            "Pruning the empty replay cache leaves confirmed reports intact");
+        var missingFile = Path.Combine(folder, "missing.wowsreplay");
+        Check(ReplayPostBattle.Read(missingFile, "v1", "PlayerOne", "1") == null &&
+            !ReplayPostBattle.ScannedWithoutResult(missingFile, "v1", "PlayerOne", "1"),
+            "A missing or inaccessible replay remains retryable");
         string playersDb = Path.Combine(root, "players.db");
         var favorite = new PlayerReports.Favorite("Example_Player", Server.ASIA);
         PlayerReports.SetFavorite(favorite, true, playersDb);
@@ -629,6 +643,28 @@ internal static class Program
         var fetched = fake.QueryRoster((JArray)JObject.Parse(valid)["vehicles"]!, Server.ASIA, null, true).GetAwaiter().GetResult();
         Check(!fetched.Complete && fetched.Players.Single() is { Karma: 21, AccountWinrate: 0.6, ClanTag: "[DEMO]", ClanID: "404", ShipWinrate: -1 },
             "One unavailable endpoint preserves usable fields and marks the roster partial");
+        int fleets = 0, profiles = 0;
+        var fleetClient = new ReplayStatsClient((url, _) =>
+        {
+            if (url.Contains("search/")) return Task.FromResult(JObject.Parse("""{"status":"ok","data":[{"name":"PlayerOne","spa_id":"1"}]}"""));
+            if (url.EndsWith("/ships/pvp/"))
+            {
+                fleets++;
+                return Task.FromResult(JObject.Parse("""{"status":"ok","data":{"1":{"statistics":{"100":{"pvp":{"battles_count":2,"wins":1,"original_exp":2300,"planes_killed":3}}}}}}"""));
+            }
+            profiles++;
+            return Task.FromResult(JObject.Parse("""{"status":"ok","data":{"1":{"statistics":{"pvp":{"battles_count":2,"wins":1}}}}}"""));
+        });
+        for (int i = 0; i < 2; i++)
+        {
+            var totals = fleetClient.QueryAccountTotals(Server.ASIA, "PlayerOne", default, false).GetAwaiter().GetResult();
+            Check(totals?.Modes.Single().Xp == 2300 && totals.Ships.Single().Stats.Planes == 3,
+                "Fleet projection preserves BXP and planes");
+        }
+        Check(fleets == 1 && profiles == 1, "Projected fleet statistics avoid repeated downloads");
+        fleetClient.ClearCache();
+        fleetClient.QueryAccountTotals(Server.ASIA, "PlayerOne", default, false).GetAwaiter().GetResult();
+        Check(fleets == 2 && profiles == 2, "Explicit refresh clears projected statistics and account replies");
         var malformedCareer = new ReplayStatsClient((_, _) => Task.FromResult(JObject.Parse(
             """{"status":"ok","data":{"1":{"statistics":{"100":{"pvp":{"battles_count":10000000000000000000,"wins":1}}}}}}""")));
         Check(malformedCareer.QueryCareerRating(Server.ASIA, "PlayerOne", "1", 1, benchmarks, CancellationToken.None)
@@ -1174,6 +1210,27 @@ internal static class Program
         var matches = ReplayOutcomes.Find(root, new Dictionary<(string, string), string> { [key] = backup });
         Check(matches.GetValueOrDefault(key) is { Outcome: "draw", Damage: 2300, Frags: 1 },
             "An explicit backup replay can use the exact arena's game-log result, including draws");
+        string indexed = Path.Combine(root, "replays", "indexed.wowsreplay");
+        File.Copy(backup, indexed);
+        string scanDb = Path.Combine(root, "replay-index.db");
+        var cold = ReplayCatalog.Scan(root, scanDb);
+        Check(HistoryStore.ReadScanCache<ReplayCatalog.Item[]>(scanDb, "headers")?.Length == cold.Count,
+            "The startup cache contains only readable headers");
+        ReplayCatalog.Scan(Path.Combine(root, "alternate")); // Reset the in-process catalog.
+        var warm = ReplayCatalog.Scan(root, scanDb);
+        Check(cold.OrderBy(x => x.Path).SequenceEqual(warm.OrderBy(x => x.Path)), "Disk and live headers agree");
+        Check(ReplayCatalog.LogArenaId(indexed) == "123456789", "Catalog scan retains the exact game-log identifier");
+        WriteReplay(indexed, header);
+        Check(ReplayCatalog.LogArenaId(indexed) == null, "A replaced replay cannot reuse an older identifier");
+        ReplayCatalog.Scan(Path.Combine(root, "alternate"));
+        Check(ReplayCatalog.Scan(root, scanDb).Single(x => x.Path == indexed).ArenaId == null,
+            "A changed file invalidates the persistent header too");
+        using var database = HistoryStore.Open(scanDb, false);
+        using var corrupt = database.CreateCommand();
+        corrupt.CommandText = "UPDATE replay_scan_cache SET data='{' WHERE name='headers'";
+        corrupt.ExecuteNonQuery();
+        ReplayCatalog.Scan(Path.Combine(root, "alternate"));
+        Check(ReplayCatalog.Scan(root, scanDb).Count == cold.Count, "Unreadable cache falls back to original replays");
     }
 
     private static void WriteReplay(string path, string header)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using ApeRadar.Models;
@@ -14,7 +15,7 @@ namespace ApeRadar
     partial class MainWindow
     {
         private readonly ReplayStatsClient replayLookupClient = new();
-        private readonly Dictionary<string, Task> pendingReplayLookups = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Task<bool>> pendingReplayLookups = new(StringComparer.OrdinalIgnoreCase);
         private event Action<string>? ReplayStatsReady;
         private bool replayBatchRunning;
         private Task? replaySnapshotsLoading;
@@ -22,11 +23,41 @@ namespace ApeRadar
 
         private void StartAutomaticReplayLookup()
         {
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            timer.Tick += async (_, _) => await RunReplayBatch();
-            Closed += (_, _) => timer.Stop();
+            // Let the live roster and first render finish before starting archive work.
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(8) };
+            var stop = new CancellationTokenSource();
+            timer.Tick += async (_, _) =>
+            {
+                timer.Interval = TimeSpan.FromMinutes(1);
+                await RunReplayBatch(stop.Token);
+            };
+            Closed += (_, _) => { timer.Stop(); stop.Cancel(); };
             timer.Start();
-            _ = RunReplayBatch();
+        }
+
+        private readonly record struct SnapshotInfo(DateTimeOffset QueriedAt, bool Complete, string? Revision)
+        {
+            public bool NeedsRefresh(string revision) => Revision != revision ||
+                !Complete && DateTimeOffset.Now - QueriedAt > TimeSpan.FromMinutes(5);
+        }
+
+        private static Dictionary<string, SnapshotInfo> ReadSnapshotIndex()
+        {
+            var index = new Dictionary<string, SnapshotInfo>(StringComparer.OrdinalIgnoreCase);
+            if (!File.Exists(LocalDb)) return index;
+            using var db = OpenDb(LocalDb, false);
+            lock (SnapshotWriteLock)
+                EnsureReplaySnapshotTable(db);
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = @"SELECT s.replay_path,s.queried_at,COALESCE(m.complete,0),m.revision
+                FROM replay_supplements s LEFT JOIN replay_cache_metadata m
+                ON s.replay_path=m.replay_path AND s.queried_at=m.queried_at";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                if (DateTimeOffset.TryParseExact(reader.GetString(1), "O", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var when))
+                    index[reader.GetString(0)] = new(when, reader.GetBoolean(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+            return index;
         }
 
         private static Dictionary<string, ReplayStatsSnapshot> ReadReplaySnapshots()
@@ -95,25 +126,25 @@ namespace ApeRadar
             FindReplaySnapshot(entry) is { IncludesPlayerDetails: true } snapshot &&
             snapshot.Revision == SnapshotRevision(entry, ResolveArchiveServer(entry, fallback));
 
-        private async Task LoadAndSaveReplayStats(MatchEntry entry, bool force = false)
+        private async Task<bool> LoadAndSaveReplayStats(MatchEntry entry, bool force = false, Server? fallback = null, CancellationToken token = default)
         {
             string path = entry.LookupPath!;
-            if (!force && SnapshotComplete(entry)) return;
+            if (!force && SnapshotComplete(entry, fallback)) return true;
             if (force) replayLookupClient.ClearCache();
             if (pendingReplayLookups.TryGetValue(path, out var pending))
             {
-                await pending;
-                return;
+                return await pending;
             }
 
             var task = CollectAndSave();
             pendingReplayLookups.Add(path, task);
-            try { await task; }
+            try { return await task; }
             finally { pendingReplayLookups.Remove(path); }
 
-            async Task CollectAndSave()
+            async Task<bool> CollectAndSave()
             {
-                var snapshot = await QueryReplayStats(entry);
+                var snapshot = await QueryReplayStats(entry, fallback, token);
+                token.ThrowIfCancellationRequested();
                 if (!snapshot.IncludesPlayerDetails && FindReplaySnapshot(entry) is { IncludesPlayerDetails: true } previous &&
                     previous.Revision == snapshot.Revision)
                     throw new System.Net.Http.HttpRequestException("HttpRequestFailed");
@@ -123,27 +154,25 @@ namespace ApeRadar
                     lock (SnapshotWriteLock)
                         WriteReplaySnapshot(path, snapshot);
                 });
-                replayStats[path] = snapshot;
+                // If history is open (or loading), a new write must win over its earlier DB read.
+                if (replaySnapshotsLoading != null || force) replayStats[path] = snapshot;
                 ReplayStatsReady?.Invoke(path);
                 if (activeArchive is MatchEntry selected && selected.LookupPath == path)
                     ShowArchivedBattle(selected, GetArchivedRows(selected));
+                return snapshot.IncludesPlayerDetails;
             }
         }
 
-        private static List<MatchEntry> ReadMatchCatalog()
+        private static List<MatchEntry> ReadMatchCatalog(bool background = false)
         {
             var entries = new List<MatchEntry>();
             foreach (var (path, imported) in new[] { (LocalDb, false), (PotatoDb, true) })
             {
-                try { entries.AddRange(Matches(path, imported)); }
+                try { entries.AddRange(Matches(path, imported, background)); }
                 catch (Microsoft.Data.Sqlite.SqliteException ex) { LogUtils.WriteError("Read replay catalog", ex); }
             }
             return entries;
         }
-
-        private bool ShouldRefreshSnapshot(MatchEntry entry, Server fallback) =>
-            FindReplaySnapshot(entry) is not { } snapshot || snapshot.Revision != SnapshotRevision(entry, ResolveArchiveServer(entry, fallback)) ||
-            !snapshot.IncludesPlayerDetails && DateTimeOffset.Now - snapshot.QueriedAt > TimeSpan.FromMinutes(5);
 
         private async Task EnsureReplaySnapshotsLoaded()
         {
@@ -162,7 +191,7 @@ namespace ApeRadar
             }
         }
 
-        private async Task RunReplayBatch()
+        private async Task RunReplayBatch(CancellationToken token)
         {
             if (replayBatchRunning) return;
             string gamePath = Properties.Settings.Default.GamePath;
@@ -171,20 +200,33 @@ namespace ApeRadar
             replayBatchRunning = true;
             try
             {
-                await EnsureReplaySnapshotsLoaded();
-                var knownReplays = replayStats.Keys.ToArray();
-                var entries = await Task.Run(() => AddMissingReplays(ReadMatchCatalog(), gamePath, knownReplays));
-
+                var (index, entries, fallback) = await Task.Run(() =>
+                {
+                    var saved = ReadSnapshotIndex();
+                    var catalog = AddMissingReplays(ReadMatchCatalog(background: true), gamePath, saved.Keys.ToArray(), LocalDb);
+                    return (saved, catalog, ResolveConfiguredArchiveServer());
+                }, token);
+                token.ThrowIfCancellationRequested();
                 var replays = entries.Where(entry => entry.LookupPath != null)
                     .OrderByDescending(entry => entry.Stamp)
                     .ThenByDescending(entry => !string.IsNullOrWhiteSpace(entry.Region))
                     .DistinctBy(entry => entry.LookupPath, StringComparer.OrdinalIgnoreCase).ToArray();
                 if (replays.Length == 0) return;
 
-                // Save reports locally while the existing account lookups run.
-                var savingReports = Task.Run(() => SaveBackgroundReports(entries, gamePath));
-                Server fallback = await Task.Run(ResolveConfiguredArchiveServer);
-                int completed = replays.Count(entry => SnapshotComplete(entry, fallback));
+                int completed = 0;
+                var pending = new List<MatchEntry>();
+                foreach (var entry in replays)
+                {
+                    var info = index.GetValueOrDefault(entry.LookupPath!);
+                    if (FindReplaySnapshot(entry) is { } current)
+                        info = new(current.QueriedAt, current.IncludesPlayerDetails, current.Revision);
+                    else if (replaySnapshotsLoading?.IsCompletedSuccessfully == true)
+                        info = default; // Full history rejected this snapshot as unreadable.
+                    if (info.NeedsRefresh(SnapshotRevision(entry, ResolveArchiveServer(entry, fallback))))
+                        pending.Add(entry);
+                    else if (info.Complete) completed++;
+                }
+
                 ReplayBatchFooter.Visibility = System.Windows.Visibility.Visible;
                 ReplayBatchProgress.Maximum = replays.Length;
                 void Progress()
@@ -193,28 +235,29 @@ namespace ApeRadar
                     ReplayBatchStatus.Text = string.Format(T("AutoReplayProgress"), completed, replays.Length);
                 }
                 Progress();
-                var queue = new Queue<MatchEntry>(replays.Where(entry => ShouldRefreshSnapshot(entry, fallback)));
-                await Task.WhenAll(Enumerable.Range(0, Math.Min(4, queue.Count)).Select(_ => RunWorker()).Append(savingReports));
+                await Task.WhenAll(Task.Run(() => SaveBackgroundReports(entries, gamePath, token), token), LookupPending());
 
-                async Task RunWorker()
+                async Task LookupPending()
                 {
-                    while (queue.TryDequeue(out var entry))
+                    foreach (var entry in pending)
                     {
+                        token.ThrowIfCancellationRequested();
                         try
                         {
-                            await LoadAndSaveReplayStats(entry);
-                            if (SnapshotComplete(entry, fallback)) completed++;
+                            if (await LoadAndSaveReplayStats(entry, fallback: fallback, token: token)) completed++;
                             Progress();
                         }
-                        catch (Exception ex)
+                        catch (Exception ex) when (!token.IsCancellationRequested)
                         {
                             LogUtils.WriteError("Replay lookup pending", ex);
                         }
+                        await Task.Delay(150, token);
                     }
                 }
                 if (completed < replays.Length)
                     ReplayBatchStatus.Text = string.Format(T("AutoReplayRetry"), completed, replays.Length);
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 LogUtils.WriteError("Automatic replay lookup", ex);
@@ -224,16 +267,41 @@ namespace ApeRadar
             finally { replayBatchRunning = false; }
         }
 
-        private static void SaveBackgroundReports(List<MatchEntry> entries, string gamePath)
+        private static async Task SaveBackgroundReports(List<MatchEntry> entries, string gamePath, CancellationToken token)
         {
             try
             {
                 var realms = HistoryRealms(entries);
-                var reports = ResolveHistoryOutcomes(entries, gamePath).Where(entry => entry.LookupPath != null)
+                var reports = ResolveHistoryOutcomes(entries, gamePath, LocalDb).Where(entry => entry.LookupPath != null)
                     .Select(entry => ApplyHistoryRealm(entry, realms))
                     .DistinctBy(ReportKey).OrderByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
-                foreach (var batch in ApplySavedBattleReports(reports).Chunk(64))
-                    reports = CompleteBattleReports(reports, batch, default);
+                var missing = ApplySavedBattleReports(reports);
+                var previous = HistoryStore.ReadEmptyReplays(LocalDb);
+                var empty = new HashSet<HistoryStore.EmptyReplay>();
+                var recovered = new List<HistoryStore.CachedReport>(8);
+                foreach (int i in missing)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var entry = reports[i];
+                    var key = new HistoryStore.EmptyReplay(entry.LookupPath!, entry.ReplayRevision!, entry.PlayerName, ShipId(entry)!);
+                    if (previous.Contains(key))
+                    {
+                        empty.Add(key);
+                        continue;
+                    }
+                    if (RecoverBattleReport(entry, token) is { } result)
+                        recovered.Add(result);
+                    else if (ReplayPostBattle.ScannedWithoutResult(key.Path, key.Revision, key.Player, key.Ship))
+                        empty.Add(key);
+                    if (recovered.Count == 8)
+                    {
+                        HistoryStore.SaveReports(LocalDb, recovered);
+                        recovered.Clear();
+                    }
+                    await Task.Delay(100, token).ConfigureAwait(false);
+                }
+                HistoryStore.SaveReports(LocalDb, recovered);
+                if (!previous.SetEquals(empty)) HistoryStore.SaveEmptyReplays(LocalDb, empty);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or JsonException)
             { LogUtils.WriteError("Save reports in replay background scan", ex); }

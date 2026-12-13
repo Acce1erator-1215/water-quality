@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
-using Newtonsoft.Json.Linq;
 
 namespace ApeRadar.Utils
 {
@@ -14,42 +13,29 @@ namespace ApeRadar.Utils
 
         private static readonly object Gate = new();
         internal sealed record BattleResult(string Outcome, long? Damage, int? Frags);
-        private static readonly Dictionary<string, (string Revision, Dictionary<string, BattleResult> Results)> Logs =
+        private sealed record LogData(string Revision, Dictionary<string, BattleResult> Results);
+        private static readonly Dictionary<string, LogData> Logs =
             new(StringComparer.OrdinalIgnoreCase);
         private static string? cachedProfile;
 
         public static Dictionary<(string Stamp, string Player), BattleResult> Find(
-            string gamePath, IReadOnlyDictionary<(string Stamp, string Player), string> wanted)
+            string gamePath, IReadOnlyDictionary<(string Stamp, string Player), string> wanted, string? cacheDb = null)
         {
             var resolved = new Dictionary<(string Stamp, string Player), BattleResult>();
             string profile = Path.Combine(gamePath, "profile");
             if (string.IsNullOrWhiteSpace(gamePath) || wanted.Count == 0 || !Directory.Exists(profile))
                 return resolved;
 
-            var outcomes = ReadResults(profile);
+            var outcomes = ReadResults(profile, cacheDb);
             if (outcomes.Count == 0) return resolved;
             foreach (var (key, path) in wanted)
             {
                 try
                 {
-                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    using var reader = new BinaryReader(stream);
-                    if (reader.ReadUInt32() != 0x11343212 || reader.ReadUInt32() < 3) continue;
-                    int length = reader.ReadInt32();
-                    if (length is <= 0 or > 2_000_000) continue;
-                    var arena = JObject.Parse(System.Text.Encoding.UTF8.GetString(reader.ReadBytes(length)));
-                    if ((int?)arena["teamsCount"] != 2) continue;
-                    int extraSize = reader.ReadInt32();
-                    if (extraSize < 0 || extraSize > stream.Length - stream.Position - sizeof(int)) continue;
-                    stream.Seek(extraSize, SeekOrigin.Current);
-                    int idSize = reader.ReadInt32();
-                    if (idSize is < 3 or > 48) continue;
-                    string identifier = System.Text.Encoding.ASCII.GetString(reader.ReadBytes(idSize));
-                    int dot = identifier.IndexOf('.');
-                    if (dot > 0 && outcomes.TryGetValue(identifier[(dot + 1)..], out var result))
+                    if (ReplayCatalog.LogArenaId(path) is string id && outcomes.TryGetValue(id, out var result))
                         resolved[key] = result;
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or InvalidCastException or ArgumentException)
+                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or InvalidCastException or ArgumentException)
                 {
                     LogUtils.WriteDebug("Could not read replay result");
                 }
@@ -57,7 +43,7 @@ namespace ApeRadar.Utils
             return resolved;
         }
 
-        private static Dictionary<string, BattleResult> ReadResults(string profile)
+        private static Dictionary<string, BattleResult> ReadResults(string profile, string? cacheDb)
         {
             lock (Gate)
             {
@@ -67,21 +53,36 @@ namespace ApeRadar.Utils
                     cachedProfile = profile;
                 }
 
+                if (cacheDb != null && Logs.Count == 0)
+                {
+                    var saved = HistoryStore.ReadScanCache<Dictionary<string, LogData>>(cacheDb, "logs");
+                    if (saved != null)
+                        foreach (var pair in saved)
+                            if (pair.Value is { Results: not null }) Logs[pair.Key] = pair.Value;
+                }
+                bool changed = false;
                 var existing = new HashSet<string>(Directory.EnumerateFiles(profile, "python*.log"), StringComparer.OrdinalIgnoreCase);
+                foreach (string oldPath in new List<string>(Logs.Keys))
+                    if (!existing.Contains(oldPath)) changed |= Logs.Remove(oldPath);
                 foreach (string file in existing)
                 {
                     try
                     {
                         string revision = ReplayCatalog.Revision(new FileInfo(file));
                         if (!Logs.TryGetValue(file, out var old) || old.Revision != revision)
-                            Logs[file] = (revision, ReadLog(file));
+                        {
+                            Logs[file] = new(revision, ReadLog(file));
+                            changed = true;
+                        }
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
+                        changed |= Logs.Remove(file);
                         LogUtils.WriteDebug("Could not read battle results from a game log");
                     }
                 }
 
+                if (changed && cacheDb != null) HistoryStore.SaveScanCache(cacheDb, "logs", Logs);
                 var results = new Dictionary<string, BattleResult>();
                 foreach (string file in existing)
                     if (Logs.TryGetValue(file, out var cached))

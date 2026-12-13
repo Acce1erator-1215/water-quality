@@ -16,7 +16,32 @@ namespace ApeRadar.Utils
         {
             using var stream = Open(filename);
             using var reader = new BinaryReader(stream);
-            return ReadReplay(reader);
+            return ReadReplay(reader, out _);
+        }
+
+        // Read the optional game-log key from the same stream as the catalog header.
+        internal static JObject ReadCatalogHeader(string filename, out string? arenaId)
+        {
+            using var stream = Open(filename);
+            using var reader = new BinaryReader(stream);
+            var arena = ReadReplay(reader, out uint blocks);
+            arenaId = null;
+            if (blocks >= 3 && arena["teamsCount"]?.ToString() == "2")
+            {
+                try
+                {
+                    int extra = reader.ReadInt32();
+                    if (extra < 0 || extra > stream.Length - stream.Position - sizeof(int)) return arena;
+                    stream.Seek(extra, SeekOrigin.Current);
+                    int length = reader.ReadInt32();
+                    if (length is < 3 or > 48 || length > stream.Length - stream.Position) return arena;
+                    string identifier = Encoding.ASCII.GetString(reader.ReadBytes(length));
+                    int dot = identifier.IndexOf('.');
+                    if (dot > 0 && identifier.Length == length) arenaId = identifier[(dot + 1)..];
+                }
+                catch (IOException) { /* A growing replay can still provide a usable roster. */ }
+            }
+            return arena;
         }
 
         public static JObject ReadTempArenaInfoFile(string filename)
@@ -26,7 +51,7 @@ namespace ApeRadar.Utils
             if (stream.ReadByte() == 0x12)
             {
                 stream.Position = 0;
-                return ReadReplay(reader);
+                return ReadReplay(reader, out _);
             }
             stream.Position = 0;
             if (stream.Length > MaxArenaBytes) throw Invalid();
@@ -38,10 +63,10 @@ namespace ApeRadar.Utils
         private static FileStream Open(string filename) =>
             new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
-        private static JObject ReadReplay(BinaryReader reader)
+        private static JObject ReadReplay(BinaryReader reader, out uint blocks)
         {
             var stream = reader.BaseStream;
-            if (stream.Length < 12 || reader.ReadUInt32() != 0x11343212 || reader.ReadUInt32() == 0)
+            if (stream.Length < 12 || reader.ReadUInt32() != 0x11343212 || (blocks = reader.ReadUInt32()) == 0)
                 throw Invalid();
 
             int length = reader.ReadInt32();

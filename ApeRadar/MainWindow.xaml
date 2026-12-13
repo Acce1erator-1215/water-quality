@@ -698,6 +698,15 @@
                 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
                     <Grid Margin="0,0,12,0" Background="{DynamicResource Surface}">
                         <Grid x:Name="AnalysisPlots" Visibility="Collapsed" Margin="10">
+                            <Grid.Resources>
+                                <DataTemplate x:Key="WinratePlot">
+                                    <lvc:CartesianChart Grid.Row="1" Background="{DynamicResource Surface}"
+                                                        TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="2"/>
+                                </DataTemplate>
+                                <DataTemplate x:Key="DistributionPlot">
+                                    <lvc:CartesianChart Grid.Row="3" Background="{DynamicResource Surface}" Margin="2"/>
+                                </DataTemplate>
+                            </Grid.Resources>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/></Grid.RowDefinitions>
                             <DockPanel Margin="4,3,4,4">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -706,10 +715,7 @@
                                 </StackPanel>
                                 <TextBlock x:Name="AnalysisPlotTitle" FontSize="16" FontWeight="SemiBold"/>
                             </DockPanel>
-                            <lvc:CartesianChart x:Name="WinrateChart" Grid.Row="1" Background="{DynamicResource Surface}"
-                                               TooltipTextSize="13" TooltipFindingStrategy="CompareAllTakeClosest" Margin="2"/>
                             <TextBlock Grid.Row="2" Text="{DynamicResource AnalysisDistribution}" FontSize="15" FontWeight="SemiBold" Margin="4,10,4,3"/>
-                            <lvc:CartesianChart x:Name="KDEChart" Grid.Row="3" Background="{DynamicResource Surface}" Margin="2"/>
                         </Grid>
                         <TextBlock x:Name="AnalysisEmpty" Text="{DynamicResource AnalysisNoBattle}" TextWrapping="Wrap"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"

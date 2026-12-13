@@ -37,6 +37,7 @@ namespace ApeRadar
             using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
             try
             {
+                await Task.Delay(TimeSpan.FromSeconds(20), stop.Token);
                 do
                 {
                     PlayerReports.Favorite[] favorites;

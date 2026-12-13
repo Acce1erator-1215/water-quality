@@ -98,6 +98,56 @@ namespace ApeRadar.Utils
             }
         }
 
+        internal readonly record struct EmptyReplay(string Path, string Revision, string Player, string Ship);
+
+        // Derived metadata only. Reject entries from another parser build and fall back to real files.
+        internal static T? ReadScanCache<T>(string path, string key) where T : class
+        {
+            if (!File.Exists(path)) return null;
+            try
+            {
+                using var db = Open(path, true);
+                using var cmd = db.CreateCommand();
+                cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='replay_scan_cache'";
+                if (cmd.ExecuteScalar() == null) return null;
+                cmd.CommandText = "SELECT data FROM replay_scan_cache WHERE name=$name AND build=$build";
+                cmd.Parameters.AddWithValue("$name", key);
+                cmd.Parameters.AddWithValue("$build", typeof(ReplayPostBattle).Module.ModuleVersionId.ToString());
+                return cmd.ExecuteScalar() is string data ? JsonConvert.DeserializeObject<T>(data) : null;
+            }
+            catch (Exception ex) when (ex is SqliteException or JsonException or IOException or UnauthorizedAccessException)
+            {
+                LogUtils.WriteError("Read replay scan cache", ex);
+                return null;
+            }
+        }
+
+        internal static void SaveScanCache<T>(string path, string key, T rows)
+        {
+            try
+            {
+                using var db = Open(path, false);
+                using var cmd = db.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE IF NOT EXISTS replay_scan_cache (
+                        name TEXT PRIMARY KEY, build TEXT NOT NULL, data TEXT NOT NULL);
+                    INSERT OR REPLACE INTO replay_scan_cache(name,build,data) VALUES($name,$build,$data);
+                    """;
+                cmd.Parameters.AddWithValue("$name", key);
+                cmd.Parameters.AddWithValue("$build", typeof(ReplayPostBattle).Module.ModuleVersionId.ToString());
+                cmd.Parameters.AddWithValue("$data", JsonConvert.SerializeObject(rows));
+                cmd.ExecuteNonQuery();
+            }
+            catch (Exception ex) when (ex is SqliteException or JsonException or IOException or UnauthorizedAccessException)
+            { LogUtils.WriteError("Save replay scan cache", ex); }
+        }
+
+        internal static HashSet<EmptyReplay> ReadEmptyReplays(string path) =>
+            ReadScanCache<HashSet<EmptyReplay>>(path, "empty") ?? [];
+
+        internal static void SaveEmptyReplays(string path, HashSet<EmptyReplay> rows) =>
+            SaveScanCache(path, "empty", rows);
+
         public static void Save(BattleRecord record)
         {
             lock (WriteLock)
