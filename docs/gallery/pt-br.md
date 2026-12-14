@@ -1,3 +1,11 @@
-# Avalie os adversários no início da batalha
+# Water Quality para World of Warships
 
-**[→ Water Quality · Guia ilustrado](../manual/pt-br.md)**
+**[→ Da escalação das equipes ao replay](../README.pt-BR.md#guide)**
+
+**Primeiros passos** | **Batalhas e replays** | **Estatísticas**
+:--- | :--- | :---
+[Instalação e idioma](../README.pt-BR.md#install) | [Equipes](../README.pt-BR.md#teams) | [Carma](../README.pt-BR.md#karma)
+[Configurações → Geral](../README.pt-BR.md#settings) | [Comparar equipes](../README.pt-BR.md#compare) | [Estatísticas](../README.pt-BR.md#stats)
+[Aparência](../README.pt-BR.md#appearance) | [Histórico](../README.pt-BR.md#history) | [Geral](../README.pt-BR.md#overall)
+[Ocultar barra lateral](../README.pt-BR.md#wide) | [Chat da batalha](../README.pt-BR.md#chat) | [Monitoramento](../README.pt-BR.md#tracker)
+[Atualizações](../README.pt-BR.md#updates) | [Relatório](../README.pt-BR.md#report) | [Histórico compartilhado e dados locais](../README.pt-BR.md#data)
