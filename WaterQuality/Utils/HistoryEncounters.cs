@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using WaterQuality.Models;
 using Newtonsoft.Json.Linq;
 
@@ -33,6 +34,39 @@ namespace WaterQuality.Utils
                 .Where(player => !string.Equals(player.Name, owner, StringComparison.OrdinalIgnoreCase))
                 .Concat(teams[1].Select(StoredParticipant)).ToArray();
 
+        // Keep only identity fields; detailed statistics belong to the selected battle.
+        internal static Participant[]? ImportedParticipants(string raw, string owner)
+        {
+            if (!WoWsNumbers.IsPlayer(owner)) return null;
+            try
+            {
+                using var document = JsonDocument.Parse(raw);
+                var root = document.RootElement;
+                var first = root.Child("team1").Child("players");
+                var second = root.Child("team2").Child("players");
+                if (first.ValueKind != JsonValueKind.Array || second.ValueKind != JsonValueKind.Array) return null;
+                bool IsOwner(JsonElement player) => string.Equals(player.Scalar("name"), owner, StringComparison.OrdinalIgnoreCase);
+                bool ownFirst = first.EnumerateArray().Any(IsOwner);
+                if (ownFirst == second.EnumerateArray().Any(IsOwner)) return null;
+                var participants = new List<Participant>(first.GetArrayLength() + second.GetArrayLength());
+                void ReadTeam(JsonElement team, bool allies)
+                {
+                    foreach (var player in team.EnumerateArray())
+                    {
+                        if (player.ValueKind != JsonValueKind.Object || (allies && IsOwner(player))) continue;
+                        var clan = player.Child("clan");
+                        var account = WoWsNumbers.ReadRecordedProfile(player.Scalar("wows_numbers_link"));
+                        participants.Add(new(player.Scalar("name") ?? "", account.Id, clan.Scalar("tag"),
+                            WoWsNumbers.AccountId(clan.Scalar("id") ?? clan.Scalar("clan_id")), account.Server));
+                    }
+                }
+                ReadTeam(ownFirst ? first : second, true);
+                ReadTeam(ownFirst ? second : first, false);
+                return participants.ToArray();
+            }
+            catch (JsonException) { return ImportedParticipants(JObject.Parse(raw), owner); }
+        }
+
         internal static Participant[]? ImportedParticipants(JObject match, string owner)
         {
             if (match["team1"]?["players"] is not JArray first || match["team2"]?["players"] is not JArray second ||
@@ -55,11 +89,17 @@ namespace WaterQuality.Utils
             }).ToArray();
         }
 
-        internal static Participant[] ReplayParticipants(JObject arena, string[][][]? snapshot = null)
+        internal static Participant[][] Identities(string[][][] snapshot) =>
+            snapshot.Select(team => team.Select(StoredParticipant).ToArray()).ToArray();
+
+        internal static Participant[] ReplayParticipants(JObject arena, string[][][]? snapshot = null) =>
+            WithIdentities(arena, snapshot == null ? null : Identities(snapshot));
+
+        internal static Participant[] WithIdentities(JObject arena, Participant[][]? snapshot)
         {
             if (arena["vehicles"] is not JArray vehicles) return [];
             var details = snapshot?.Select(team =>
-                team.Select(StoredParticipant).ToLookup(player => player.Name, StringComparer.OrdinalIgnoreCase)).ToArray();
+                team.ToLookup(player => player.Name, StringComparer.OrdinalIgnoreCase)).ToArray();
             var participants = new List<Participant>();
             foreach (var vehicle in vehicles.OfType<JObject>())
             {

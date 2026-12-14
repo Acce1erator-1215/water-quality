@@ -154,11 +154,23 @@ namespace WaterQuality.Utils
                 MatchGroup(arena), arenaId);
         }
 
-        internal static string MatchGroup(JObject arena, string fallback = "")
+        internal static string MatchGroup(string raw, string fallback)
         {
-            string? group = ArchivedShips.Scalar(arena["matchGroup"])?.Trim();
-            string? type = ArchivedShips.Scalar(arena["gameType"])?.Trim();
-            string? scenario = ArchivedShips.Scalar(arena["scenario"]);
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(raw);
+                var arena = doc.RootElement;
+                return MatchGroup(arena.Scalar("matchGroup")?.Trim(), arena.Scalar("gameType")?.Trim(), arena.Scalar("scenario"), fallback);
+            }
+            catch (System.Text.Json.JsonException) { return MatchGroup(JObject.Parse(raw), fallback); }
+        }
+
+        internal static string MatchGroup(JObject arena, string fallback = "") =>
+            MatchGroup(ArchivedShips.Scalar(arena["matchGroup"])?.Trim(), ArchivedShips.Scalar(arena["gameType"])?.Trim(),
+                ArchivedShips.Scalar(arena["scenario"]), fallback);
+
+        private static string MatchGroup(string? group, string? type, string? scenario, string fallback)
+        {
             // ST_Test training replays can carry RandomBattle / pvp even with human-defined bots.
             if (string.Equals(scenario, "ST_Test", StringComparison.OrdinalIgnoreCase) ||
                 type?.StartsWith("Training", StringComparison.OrdinalIgnoreCase) == true) return "training";

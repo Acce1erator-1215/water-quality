@@ -21,7 +21,7 @@ namespace WaterQuality
     partial class MainWindow
     {
         private static HistoryEncounters.Result ReadEncounters(IEnumerable<MatchEntry> entries,
-            IReadOnlyDictionary<string, ReplayStatsSnapshot> snapshots, CancellationToken token)
+            CancellationToken token)
         {
             var battles = new List<HistoryEncounters.Battle>();
             void Add(MatchEntry entry, HistoryEncounters.Participant[]? participants)
@@ -30,13 +30,19 @@ namespace WaterQuality
                     battles.Add(new(HistoryResults.Timestamp(entry.Stamp), WoWsNumbers.ReadServer(entry.Region), participants));
             }
 
+            // Only replay-only matches need supplemental clan and account data.
+            var wanted = entries.Where(entry => entry.ReplayOnly).Select(entry => entry.File)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var snapshots = new Dictionary<string, HistoryEncounters.Participant[][]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, snapshot) in ReadReplaySnapshots(wanted, token))
+                if (snapshot != null) snapshots[path] = HistoryEncounters.Identities(snapshot.Rows);
             foreach (var entry in entries.Where(entry => entry.ReplayOnly))
             {
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    var snapshot = snapshots.GetValueOrDefault(entry.File);
-                    Add(entry, HistoryEncounters.ReplayParticipants(FileUtils.ReadReplayArenaInfo(entry.File), snapshot?.Rows));
+                    snapshots.Remove(entry.File, out var rows);
+                    Add(entry, HistoryEncounters.WithIdentities(FileUtils.ReadReplayArenaInfo(entry.File), rows));
                 }
                 catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException)
                 { LogUtils.WriteError("Read encounter replay", ex); }
@@ -63,7 +69,7 @@ namespace WaterQuality
                                 continue;
                             }
                             var participants = reader.IsDBNull(1) ? null :
-                                HistoryEncounters.ImportedParticipants(JObject.Parse(reader.GetString(1)), match.PlayerName);
+                                HistoryEncounters.ImportedParticipants(reader.GetString(1), match.PlayerName);
                             if (participants == null && !reader.IsDBNull(2) &&
                                 reader.GetString(2) is { Length: > 0 and <= FileUtils.MaxArenaBytes } arena)
                                 participants = HistoryEncounters.ReplayParticipants(JObject.Parse(arena));
@@ -315,8 +321,7 @@ namespace WaterQuality
                     try
                     {
                         var entries = matches().Where(account.Matches).ToArray();
-                        var snapshots = new Dictionary<string, ReplayStatsSnapshot>(replayStats, StringComparer.OrdinalIgnoreCase);
-                        var computed = await Task.Run(() => ReadEncounters(entries, snapshots, request.Token), request.Token);
+                        var computed = await Task.Run(() => ReadEncounters(entries, request.Token), request.Token);
                         if (request.IsCancellationRequested) return;
                         result = cache[account] = computed;
                     }

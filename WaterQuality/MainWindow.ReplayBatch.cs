@@ -18,7 +18,7 @@ namespace WaterQuality
         private readonly Dictionary<string, Task<bool>> pendingReplayLookups = new(StringComparer.OrdinalIgnoreCase);
         private event Action<string>? ReplayStatsReady;
         private bool replayBatchRunning;
-        private Task? replaySnapshotsLoading;
+        private readonly HashSet<string> unreadableSnapshots = new(StringComparer.OrdinalIgnoreCase);
         private static readonly object SnapshotWriteLock = new();
 
         private void StartAutomaticReplayLookup()
@@ -60,36 +60,68 @@ namespace WaterQuality
             return index;
         }
 
-        private static Dictionary<string, ReplayStatsSnapshot> ReadReplaySnapshots()
+        // Read just the selected match, or stream the rows needed by the tracker. Keep the
+        // connection scoped to the read so a background save cannot leave a stale reader.
+        internal static IEnumerable<(string Path, ReplayStatsSnapshot? Snapshot)> ReadReplaySnapshots(
+            HashSet<string> wanted, CancellationToken token = default)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
-            using var db = OpenDb(LocalDb, false);
-            lock (SnapshotWriteLock)
-                EnsureReplaySnapshotTable(db);
+            if (wanted.Count == 0 || !File.Exists(LocalDb)) yield break;
+            using var db = OpenDb(LocalDb, true);
             using var cmd = db.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='replay_supplements'";
+            if (cmd.ExecuteScalar() == null) yield break;
             cmd.CommandText = @"SELECT s.replay_path,s.queried_at,s.data,COALESCE(m.complete,0),m.revision
                 FROM replay_supplements s LEFT JOIN replay_cache_metadata m
                 ON s.replay_path=m.replay_path AND s.queried_at=m.queried_at";
+            if (wanted.Count == 1)
+            {
+                db.CreateCollation("PATH_NOCASE", StringComparer.OrdinalIgnoreCase.Compare);
+                cmd.CommandText += " WHERE s.replay_path=$path COLLATE PATH_NOCASE";
+                cmd.Parameters.AddWithValue("$path", wanted.Single());
+            }
             using var reader = cmd.ExecuteReader();
-            var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
-            if (language == Models.Language.AUTO) language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
-            language = LanguageExt.Resolve(language);
-            var snapshots = new Dictionary<string, ReplayStatsSnapshot>(StringComparer.OrdinalIgnoreCase);
             while (reader.Read())
             {
+                token.ThrowIfCancellationRequested();
+                var path = reader.GetString(0);
+                if (!wanted.Contains(path)) continue;
+                ReplayStatsSnapshot? snapshot = null;
                 try
                 {
-                    if (!DateTimeOffset.TryParseExact(reader.GetString(1), "O", CultureInfo.InvariantCulture,
-                        DateTimeStyles.None, out var when)) continue;
-                    var rows = HistoryStore.Decode(reader.GetString(2));
-                    ArchivedShips.Restore(rows, language);
-                    snapshots[reader.GetString(0)] = new ReplayStatsSnapshot(rows, when, reader.GetBoolean(3),
-                        reader.IsDBNull(4) ? null : reader.GetString(4));
+                    if (DateTimeOffset.TryParseExact(reader.GetString(1), "O", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var when))
+                        snapshot = new(HistoryStore.Decode(reader.GetString(2)), when, reader.GetBoolean(3),
+                            reader.IsDBNull(4) ? null : reader.GetString(4));
                 }
                 catch (Exception ex) when (ex is JsonException or InvalidDataException)
                 { LogUtils.WriteError("Skipped unreadable replay snapshot", ex); }
+                yield return (path, snapshot);
             }
-            return snapshots;
+        }
+
+        private void LoadSelectedSnapshot(MatchEntry entry)
+        {
+            if (entry.LookupPath is not string path || replayStats.ContainsKey(path)) return;
+            foreach (var (_, snapshot) in ReadReplaySnapshots(new(StringComparer.OrdinalIgnoreCase) { path }))
+            {
+                if (snapshot == null) { unreadableSnapshots.Add(path); continue; }
+                var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
+                if (language == Models.Language.AUTO) language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
+                ArchivedShips.Restore(snapshot.Rows, LanguageExt.Resolve(language));
+                RememberSnapshot(path, snapshot);
+            }
+        }
+
+        private void RememberSnapshot(string path, ReplayStatsSnapshot snapshot)
+        {
+            unreadableSnapshots.Remove(path);
+            replayStats[path] = snapshot;
+            if (replayStats.Count > 12)
+            {
+                var victim = replayStats.Keys.First(key => !StringComparer.OrdinalIgnoreCase.Equals(key, path) &&
+                    !StringComparer.OrdinalIgnoreCase.Equals(key, activeArchive?.LookupPath));
+                replayStats.Remove(victim);
+            }
         }
 
         private static void EnsureReplaySnapshotTable(Microsoft.Data.Sqlite.SqliteConnection db)
@@ -104,6 +136,7 @@ namespace WaterQuality
 
         private static void WriteReplaySnapshot(string file, ReplayStatsSnapshot snapshot)
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
             using var db = OpenDb(LocalDb, false);
             EnsureReplaySnapshotTable(db);
             using var cmd = db.CreateCommand();
@@ -157,8 +190,9 @@ namespace WaterQuality
                     lock (SnapshotWriteLock)
                         WriteReplaySnapshot(path, snapshot);
                 });
-                // If history is open (or loading), a new write must win over its earlier DB read.
-                if (replaySnapshotsLoading != null || force) replayStats[path] = snapshot;
+                unreadableSnapshots.Remove(path);
+                if (force || replayStats.ContainsKey(path) || activeArchive?.LookupPath == path)
+                    RememberSnapshot(path, snapshot);
                 ReplayStatsReady?.Invoke(path);
                 if (activeArchive is MatchEntry selected && selected.LookupPath == path)
                     ShowArchivedBattle(selected, GetArchivedRows(selected));
@@ -175,23 +209,6 @@ namespace WaterQuality
                 catch (Microsoft.Data.Sqlite.SqliteException ex) { LogUtils.WriteError("Read replay catalog", ex); }
             }
             return entries;
-        }
-
-        private async Task EnsureReplaySnapshotsLoaded()
-        {
-            var loading = replaySnapshotsLoading ??= Load();
-            try { await loading; }
-            catch
-            {
-                if (ReferenceEquals(replaySnapshotsLoading, loading)) replaySnapshotsLoading = null;
-                throw;
-            }
-
-            async Task Load()
-            {
-                foreach (var saved in await Task.Run(ReadReplaySnapshots))
-                    replayStats.TryAdd(saved.Key, saved.Value);
-            }
         }
 
         private async Task RunReplayBatch(CancellationToken token)
@@ -223,7 +240,7 @@ namespace WaterQuality
                     var info = index.GetValueOrDefault(entry.LookupPath!);
                     if (FindReplaySnapshot(entry) is { } current)
                         info = new(current.QueriedAt, current.IncludesPlayerDetails, current.Revision);
-                    else if (replaySnapshotsLoading?.IsCompletedSuccessfully == true)
+                    else if (unreadableSnapshots.Contains(entry.LookupPath!))
                         info = default; // Full history rejected this snapshot as unreadable.
                     if (info.NeedsRefresh(SnapshotRevision(entry, ResolveArchiveServer(entry, fallback))))
                         pending.Add(entry);

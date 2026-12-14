@@ -81,8 +81,7 @@ namespace WaterQuality
                     // Replay headers provide the mode. Enemy/ally snapshots and win inference are history-only.
                     ? "SELECT Id,Date,Map,Ship,Player,NULL,Region,MatchGroup,NULL,NULL FROM matches ORDER BY Date,Id"
                     : "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo," +
-                  (hasSnapshots ? "(SELECT p.value FROM json_each(CASE WHEN m.StatsMode='pvp' AND json_valid(m.Json) THEN m.Json END, '$.team1.players') p " +
-                    "WHERE p.type='object' AND json_extract(p.value,'$.name')=m.Player LIMIT 1)" : "NULL") +
+                  (hasSnapshots ? "CASE WHEN m.StatsMode='pvp' THEN m.Json END" : "NULL") +
                   " FROM matches m ORDER BY Date,Id"
                 : "SELECT rowid,stamp,map,ship,owner,CASE WHEN json_valid(data) THEN json_extract(data,'$.MatchGroup') END FROM battles";
             using var reader=cmd.ExecuteReader();
@@ -117,7 +116,7 @@ namespace WaterQuality
                 string mode = reader[imported ? 7 : 5].ToString() ?? "";
                 if (imported && HistoryResults.IsRandom(mode) && reader[8].ToString() is { Length: > 0 } arena)
                 {
-                    try { mode = ReplayCatalog.MatchGroup(JObject.Parse(arena), mode); }
+                    try { mode = ReplayCatalog.MatchGroup(arena, mode); }
                     catch (JsonException) { }
                 }
                 list.Add(new MatchEntry(path, reader.GetInt64(0), reader[1].ToString() ?? "",
@@ -128,10 +127,12 @@ namespace WaterQuality
                 if (!hasSnapshots || !entry.IsRandom || entry.RecordedShip.Length == 0 || entry.PlayerName.Length == 0) continue;
                 var key = (entry.Region, entry.PlayerName, entry.RecordedShip);
                 previous.Remove(key, out var prior);
-                if (ShipSnapshot.Parse(reader[9].ToString(), entry.Stamp) is not { } current) continue;
+                // A known result only needs a snapshot when resolving the preceding unknown one.
+                if (prior.Stats == null && HistoryResults.IsKnown(entry.Outcome)) continue;
+                if (reader.IsDBNull(9) || ShipSnapshot.FromTeam(reader.GetString(9), entry.PlayerName, entry.Stamp) is not { } current) continue;
                 if (prior.Stats != null && !HistoryResults.IsKnown(list[prior.Index].Outcome))
                     list[prior.Index] = list[prior.Index] with { InferredWin = prior.Stats.Infer(current) };
-                previous[key] = (list.Count - 1, current);
+                if (!HistoryResults.IsKnown(entry.Outcome)) previous[key] = (list.Count - 1, current);
             }
             return list;
         }
@@ -142,6 +143,20 @@ namespace WaterQuality
             internal bool? Infer(ShipSnapshot next) =>
                 next.Time - Time >= TimeSpan.FromMinutes(15) && next.AccountBattles > AccountBattles &&
                 next.Battles == Battles + 1L ? (next.Wins - Wins) switch { 1 => true, 0 => false, _ => null } : null;
+
+            internal static ShipSnapshot? FromTeam(string raw, string owner, string stamp)
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(raw);
+                    var players = doc.RootElement.Child("team1").Child("players");
+                    if (players.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        foreach (var player in players.EnumerateArray())
+                            if (player.Scalar("name") == owner) return Parse(player.GetRawText(), stamp);
+                }
+                catch (System.Text.Json.JsonException) { }
+                return null;
+            }
 
             internal static ShipSnapshot? Parse(string? json, string stamp)
             {
@@ -253,13 +268,15 @@ namespace WaterQuality
         {
             var updated = entries.ToArray();
             var recovered = new HistoryStore.CachedReport?[pending.Length];
-            Parallel.For(0, pending.Length, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token }, i =>
+            // This is already a worker task. Do not inflate several replays alongside the roster queries.
+            for (int i = 0; i < pending.Length; i++)
             {
+                token.ThrowIfCancellationRequested();
                 var entry = entries[pending[i]];
-                if (RecoverBattleReport(entry, token) is not { } report) return;
+                if (RecoverBattleReport(entry, token) is not { } report) continue;
                 updated[pending[i]] = ApplyBattleReport(entry, report.Report);
                 recovered[i] = report;
-            });
+            }
             try { HistoryStore.SaveReports(LocalDb, recovered.OfType<HistoryStore.CachedReport>().ToArray()); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
             { LogUtils.WriteError("Save battle reports", ex); }
@@ -615,7 +632,7 @@ namespace WaterQuality
             }).ToList();
         }
 
-        private sealed record ReplayStatsSnapshot(string[][][] Rows, DateTimeOffset QueriedAt, bool IncludesPlayerDetails, string? Revision = null);
+        internal sealed record ReplayStatsSnapshot(string[][][] Rows, DateTimeOffset QueriedAt, bool IncludesPlayerDetails, string? Revision = null);
 
         private ReplayStatsSnapshot? FindReplaySnapshot(MatchEntry entry) =>
             entry.LookupPath is string path && replayStats.TryGetValue(path, out var value) ? value : null;
@@ -1039,6 +1056,8 @@ namespace WaterQuality
                 historyCareerRequest = request;
                 try
                 {
+                    // Rapid selection changes should not start requests for discarded teams.
+                    await Task.Delay(180, request.Token);
                     var expected = await PersonalRating.Expected().WaitAsync(request.Token);
                     await Task.WhenAll(players.Select(async player =>
                     {
@@ -1054,6 +1073,7 @@ namespace WaterQuality
 
             void RenderMatch(MatchEntry entry)
             {
+                LoadSelectedSnapshot(entry);
                 var snapshot = FindReplaySnapshot(entry);
                 current = GetArchivedRows(entry);
                 Server historyServer = ResolveProfileArchiveServer(entry);
@@ -1295,10 +1315,9 @@ namespace WaterQuality
                 try
                 {
                     string gamePath = Properties.Settings.Default.GamePath;
-                    await EnsureReplaySnapshotsLoaded();
-                    var cachedFiles = replayStats.Keys.ToArray();
+
                     var resolved = await Task.Run(() => ResolveHistoryOutcomes(
-                        AddMissingReplays(ReadMatchCatalog(), gamePath, cachedFiles, LocalDb), gamePath, LocalDb));
+                        AddMissingReplays(ReadMatchCatalog(), gamePath, ReadSnapshotIndex().Keys.ToArray(), LocalDb), gamePath, LocalDb));
                     if (!win.IsLoaded) return;
                     var realms = HistoryRealms(resolved);
                     encounterEntries = resolved.Select(entry => ApplyHistoryRealm(entry, realms)).ToList();

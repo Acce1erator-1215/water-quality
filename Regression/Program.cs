@@ -1070,7 +1070,10 @@ internal static class Program
     {
         using var db = HistoryStore.Open(HistoryStore.LocalDb, true);
         using var query = db.CreateCommand();
-        query.CommandText = "SELECT data FROM replay_supplements";
+        query.CommandText = "SELECT data,replay_path FROM replay_supplements";
+        var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static string Digest(string[][][] rows) => Convert.ToHexString(SHA256.HashData(
+            Encoding.UTF8.GetBytes(Newtonsoft.Json.JsonConvert.SerializeObject(rows))));
         using var reader = query.ExecuteReader();
         int battles = 0, players = 0;
         while (reader.Read())
@@ -1083,10 +1086,19 @@ internal static class Program
             var expected = original.Select(team => team.Select(row => HistoryRow.FromCells(row).Cells()).ToArray()).ToArray();
             var loaded = HistoryStore.Decode(raw);
             Check(JToken.DeepEquals(JToken.FromObject(expected), JToken.FromObject(loaded)), "Snapshot cells changed");
+            hashes.Add(reader.GetString(1), Digest(expected));
             battles++;
             players += loaded.Sum(team => team.Length);
         }
         Check(battles > 0, "Missing replay snapshots");
+        var one = hashes.Keys.First();
+        var selected = WaterQuality.MainWindow.ReadReplaySnapshots(new(StringComparer.OrdinalIgnoreCase) { one.ToUpperInvariant() }).Single();
+        Check(selected.Path == one && selected.Snapshot != null && Digest(selected.Snapshot.Rows) == hashes[one],
+            "Single replay must return its own snapshot");
+        foreach (var (path, snapshot) in WaterQuality.MainWindow.ReadReplaySnapshots(hashes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase)))
+            Check(snapshot != null && hashes.Remove(path, out var expectedHash) && Digest(snapshot.Rows) == expectedHash,
+                "Tracker snapshot changed");
+        Check(hashes.Count == 0, "Missing tracker snapshots");
         Console.WriteLine($"Matched snapshots={battles} player rows={players}");
     }
 
@@ -1125,6 +1137,13 @@ internal static class Program
                 {"name":"Owner","clan":{"tag":"SELF"}},{"name":"Mate","clan":{"tag":"SAME"}}]}}
             """);
         var importedPlayers = HistoryEncounters.ImportedParticipants(imported, "owner");
+        var projected = HistoryEncounters.ImportedParticipants(imported.ToString(), "owner");
+        Check(projected != null && importedPlayers != null && projected.SequenceEqual(importedPlayers) &&
+            HistoryEncounters.ImportedParticipants(imported.ToString(), "Missing") == null, "Projected participant order and identity");
+        Check(ReplayCatalog.MatchGroup("""{"gameType":"RandomBattle","scenario":"ST_Test"}""", "pvp") == "training",
+            "Imported training match must not count as random");
+        Check(WaterQuality.MainWindow.ShipSnapshot.FromTeam("""{"team1":{"players":[{"name":"Other"},{"name":"Owner","battles_ship":{"string":"10"},"battles":{"string":"50"},"win_rate_ship":{"string":"60.0"}}]}}""",
+            "Owner", "2026.12.04 20:10:00") is { Battles: 10, Wins: 6 }, "Projected owner statistics");
         Check(importedPlayers is [{ Name: "Mate", ClanTag: "SAME" }, { Name: "Enemy", ClanTag: "SAME" }] &&
             HistoryEncounters.ImportedParticipants(imported, "Missing") == null, "Imported rosters count both teams and exclude the owner");
         var replay = JObject.Parse("""
