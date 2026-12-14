@@ -49,6 +49,47 @@ footer { margin-top: 16px; display: flex; justify-content: space-between; flex-w
   .metric span { display: block; }
 }
 
+.page-header, .sync, .ranking button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.page-header { flex-wrap: wrap; }
+.sync { flex-wrap: wrap; color: var(--muted); font-size: .875rem; }
+button {
+  font: inherit;
+  color: #edf8f7;
+  background: #243239;
+  border: 1px solid #455963;
+  border-radius: 7px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+button:hover { background: #30464b; }
+button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+button:disabled { opacity: .6; cursor: progress; }
+.metrics article:first-child { background: #193234; border-color: #366261; }
+.chart-control { border-top: 1px solid var(--border); padding-top: 12px; }
+.chart-control output { color: #e0eeed; }
+.ranking { margin-top: 16px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.ranking h2 { margin-bottom: 5px; }
+.ranking ol { padding-left: 2em; margin-bottom: 0; color: var(--muted); }
+.ranking li { padding-left: 6px; }
+.ranking button { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; text-align: left; min-height: 44px; }
+.ranking button:hover, .ranking button:focus-visible { background: #293c43; }
+.ranking strong { color: var(--teal); white-space: nowrap; }
+@media (max-width: 600px) {
+  .chart-control { grid-template-columns: 1fr; gap: 4px; }
+  .chart-control output { text-align: center; }
+  .chart-control input { min-height: 30px; }
+  fieldset { width: 100%; }
+  fieldset label { flex: 1; text-align: center; }
+  fieldset span { padding: 12px 4px; }
+  .metric, .metric span { display: inline-block; }
+  .ranking { padding: 14px; }
+}
+
 .cloud {background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;font-variant-numeric:tabular-nums}
 .cloud-top {display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:24px}
 .cloud-top strong {display:block;font-size:clamp(1.1rem,2vw,1.45rem);margin:4px 0}

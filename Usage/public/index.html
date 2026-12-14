@@ -11,19 +11,19 @@
 <body>
   <main>
     <header class="page-header">
-      <p class="product">水質檢測器</p>
-      <h1>在線統計</h1>
+      <div><p class="product">水質檢測器</p>
+      <h1>在線統計</h1></div><div class="sync"><p id="updated" role="status">正在取得統計…</p><button id="refresh">重新整理</button></div>
     </header>
 
     <section class="metrics" aria-label="使用概況">
       <article>
         <h2>目前在線</h2>
-        <p class="metric"><output id="online">—</output> <span>個程式實例</span></p>
-        <p class="description">最近 5 分鐘有回報</p>
+        <p class="metric"><output id="online">—</output> <span>個</span></p>
+        <p class="description">最近 5 分鐘有回報的程式數</p>
       </article>
       <article>
-        <h2>區間峰值</h2>
-        <p class="metric"><output id="peak">—</output> <span>個程式實例</span></p>
+        <h2 id="peak-label">區間最高在線</h2>
+        <p class="metric"><output id="peak">—</output> <span>個</span></p>
         <p class="description" id="peak-time">所選區間的最高在線數</p>
       </article>
     </section>
@@ -38,7 +38,11 @@
         </div>
         <section class="daily" aria-labelledby="daily-title" hidden>
           <div class="quota-head"><h3 id="daily-title">每日戰績更新</h3><small>台灣時間 08:00 開始 · 目標隔日 02:00 前完成</small></div>
-          <strong id="daily-count"></strong>
+          <div class="cloud-top">
+            <div><span>更新進度</span><strong id="daily-count"></strong><small id="daily-left"></small></div>
+            <div><span>實測更新速度</span><strong id="daily-speed"></strong><small id="daily-hour"></small></div>
+            <div><span>預計完成 · 台灣時間</span><strong id="daily-eta"></strong></div>
+          </div>
           <progress id="daily-progress" aria-label="每日戰績更新完成率"></progress>
           <p id="daily-state" class="description"></p>
           <div class="api-stats ages" id="daily-ages"></div>
@@ -50,7 +54,7 @@
         <div class="quota-head"><h3>背景 API 監控 <small>近 5 分鐘</small></h3><small id="api-window">等待資料</small></div>
         <div class="api-stats" id="api-stats"></div>
         <p class="description">統計亞服公會名單與戰績 API，不含使用者查詢。平均耗時含下載和解析，失敗率包含逾時和 HTTP 429。</p>
-        <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度按最近 5 分鐘成功新增的人數換算。預計完成時間依近期批次表現推算，亞服 05:00 換日，08:00 額度重置後優先更新既有玩家。預估包含等待額度重置的時間。來源限流、重試和玩家到期可能延後完成時間。<br>額度只計入亞服背景排程的預估消耗，分母是排程上限。一般查詢與其他服務另計，Cloudflare 帳戶總用量以官方報表為準。</p></details>
+        <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度依近 5 分鐘分別計算新增玩家及成功更新的既有玩家。更新時間按實測速度推算，建檔時間含每日更新及額度等待。預計完成時間依近期批次表現推算，亞服 05:00 換日，08:00 額度重置後依更新進度交錯建檔。預估包含等待額度重置的時間。來源限流、重試和玩家到期可能延後完成時間。<br>額度只計入亞服背景排程的預估消耗，分母是排程上限。一般查詢與其他服務另計，Cloudflare 帳戶總用量以官方報表為準。</p></details>
       </div>
     </section>
 
@@ -77,10 +81,10 @@
       </div>
     </section>
 
+    <section class="ranking" aria-labelledby="rank-title"><h2 id="rank-title">在線數最高的時段</h2><p class="description">點選時段即可在圖上定位，同數時優先列出最近時段。</p><ol id="ranks"></ol></section>
     <footer>
       <p>每次啟動會使用新的隨機代碼。面板僅呈現彙總數字，時間軸保留 30 天。</p>
-      <p id="updated" role="status">正在取得統計…</p>
-    </footer>
+      </footer>
   </main>
 </body>
 </html>

@@ -74,7 +74,9 @@ export class Population extends DurableObject {
     // transfer journal and real backoffs, even if the object is restarted.
     const alarm=await this.storage.getAlarm();
     const state=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor);
-    if (state.reason==="daily reserve"){
+    if (state.reason==="daily reserve" || (state.reason==="timeout" && state.failures>=3 && !state.transfer)){
+      // Upgrade an old global roster timeout once. advance() still checks all budgets.
+      if(state.reason==="timeout" && state.clans?.length>1) state.clans.push(state.clans.shift());
       await this.storage.setAlarm(Date.now()+1000);
       this.sql.exec("UPDATE progress SET cursor=? WHERE id=1",JSON.stringify({...state,reason:null,pausedUntil:null}));
     }else if (alarm===null)
@@ -142,10 +144,14 @@ export class Population extends DurableObject {
     const elapsed=Math.min(300,at-(recent[0]?.[0] ?? at));
     const added=recent.slice(1).reduce((total,row)=>total+row[1],0);
     const speed=elapsed>=30 ? Math.round(added*3600/elapsed) : null;
+    const daily=this.daily(at,size,JSON.parse(cursor));
+    const measured=recent.filter(r=>r[0]>=daily.start && r.length>=4);
+    const span=at-(measured[0]?.[0]??at);
+    daily.speed=span>=30 ? Math.round(measured.slice(1).reduce((n,r)=>n+r[3],0)*3600/span) : null;
     const migrated=this.sql.exec("SELECT count(*) AS n FROM members WHERE slot=0").one().n;
     const {groupBytes,grouped,legacyAfter}=JSON.parse(cursor);
     const migrating=!!grouped && !!this.sql.exec("SELECT 1 FROM members WHERE slot=0 AND id>? LIMIT 1",legacyAfter??0).toArray().length;
-    return {daily:this.daily(at,size,JSON.parse(cursor)),api:telemetry(recent,at),dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
+    return {daily,api:telemetry(recent,at),dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
       at,scanning:!!scanning,speed,elapsed,pace,batch,
       budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
       pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
@@ -168,6 +174,7 @@ export class Population extends DurableObject {
         if (!s.clans.length) {
           const page=await get("search/clans/?search=&limit=100&battle_type=pvp&offset="+s.offset);
           if (!Array.isArray(page.clans)) throw Error("clans");
+          s.deferred=[];
           s.offset+=page.clans.length;
           if (!page.clans.length || s.offset >= page._meta_?.total) s.offset=0;
           s.clans=page.clans.filter(c=>c.is_hidden_by_account===false && Number.isSafeInteger(c.id)
@@ -176,7 +183,17 @@ export class Population extends DurableObject {
             .map(c=>c.id);
           if (!s.clans.length) break;
         }
-        const roster=await get("members/"+s.clans[0]+"/");
+        let roster;
+        try {
+          roster=await get("members/"+s.clans[0]+"/");
+        } catch(error) {
+          if (!["AbortError","TimeoutError"].includes(error.name)) throw error;
+          const id=s.clans.shift();
+          // Retry a slow clan once at the back, then allow the next search page.
+          s.deferred??=[];
+          if(!s.deferred.includes(id)){s.clans.push(id);s.deferred.push(id);}
+          throw error;
+        }
         if (roster.status!=="ok") throw Error("members");
         const ids=candidates(roster.items,t);
         const last=new Map(roster.items.map(p=>[p.id,p.last_battle_time]));
@@ -210,7 +227,7 @@ export class Population extends DurableObject {
     const reset=start+day;
     if(s.cycle!==cycle) {
       s.carried=s.cycle && s.scanning ? Math.max(0,size-(s.refreshed||0)) : s.missed||0;
-      s.completed=null;s.roundStart=size;s.roundBatches=0;s.roundGb=0;
+      s.sinceImport=0;s.completed=null;s.roundStart=size;s.roundBatches=0;s.roundGb=0;
       s.cycle=cycle;s.refreshed=0;s.scanAfter=0;s.scanning=true;s.retrySlots=[];
       s.legacyAfter=0;s.missed=0;
     }
@@ -284,6 +301,18 @@ export class Population extends DurableObject {
         s.capacity=Math.min(target,Math.floor(Math.min(64800/seconds,limits.gbSeconds/gb,limits.writes/dailyWrites,limits.requests/3)*Math.min(batch,s.roundStart/s.roundBatches)));
       }
     }
+    // Interleave on the same alarm. Leave retries and the last slot uninterrupted.
+    // Price remaining refreshes before spending surplus on another import.
+    const pending=order.length+s.retrySlots.length;
+    const seconds=Math.max(4,s.interval||4);
+    const pressure=pending*seconds/Math.max(1,start+64800-t);
+    const cadence=pressure<0.70 && order.at(-1)?.[1]<t-day ? 4 : pressure<0.35 ? 1 : pressure<0.55 ? 2 : pressure<0.70 ? 4 : Infinity;
+    const mix=slot && !retry && order.length>1 && size<target && (s.groupBytes||0)<3900000000
+      && (s.sinceImport??s.roundBatches??0)>=cadence && !s.failures && !(this.busyUntil>t)
+      && budget.writes+pending*dailyWrites+3*batch+6+batch*6<=limits.writes
+      && budget.requests+pending*3+2*batch+4<=limits.requests
+      && budget.gbSeconds+pending*Math.max(0.8,(s.roundGb||0)/Math.max(1,s.roundBatches))+12<=limits.gbSeconds;
+    if(mix) slot=undefined;
     const importing=!slot;
     let ids=slot ? members(slot) : legacyIds();
     if(retryEntry?.ids) ids=ids.filter(id=>retryEntry.ids.includes(id));
@@ -313,11 +342,14 @@ export class Population extends DurableObject {
     const started=Date.now();
     const api=apiQueue(()=>this.busyUntil>now());
     api.stats.retries=0;
-    let added=0, commitDirectory=null, stamps=null;
+    let updatedPlayers=0, added=0, commitDirectory=null, stamps=null;
     try {
       const selected=[];let filled=false;
       if(importing){
-        slot=s.free[0] ?? s.nextSlot++;
+        // Never stamp a partially filled group that still awaits its daily refresh.
+        const free=s.free[0];
+        slot=free && (!mix || (one("SELECT attempt FROM freshness WHERE slot=?",free)?.attempt>=cycle &&
+          !s.retrySlots.some(r=>(r.slot??r)===free))) ? free : s.nextSlot++;
         const space=batch-members(slot).length;
         if(legacy) ids=ids.slice(0,space);
         else {
@@ -415,6 +447,8 @@ export class Population extends DurableObject {
       // Commit the directory, journal removal, totals and timing together.
       // Let transaction errors propagate so the persistent journal survives.
       commitDirectory=()=>{
+        s.sinceImport=importing ? 0 : (s.sinceImport||0)+1;
+        if(!fresh) updatedPlayers=ok.filter(id=>results[id]==="ok" && (accounts[id]?.captured||0)<cycle).length;
         if(!fresh) for(const id of skipped)
           added-=this.sql.exec("DELETE FROM members WHERE id=? AND slot=? RETURNING id",id,legacy?0:slot).toArray().length;
         if(importing) added+=adopt(slot,ok,legacy);
@@ -451,8 +485,11 @@ export class Population extends DurableObject {
       s.reason=/^(roster HTTP [0-9]+|clans|members|response type|upstream|Invalid roster|invalid group|busy)$/.test(error.message)
         ? error.message : ["AbortError","TimeoutError"].includes(error.name) ? "timeout" : "unavailable";
       s.interval=30;s.good=0;s.failures=(s.failures||0)+1;
-      s.pausedUntil=t+Math.min(3600,300*2**Math.min(s.failures-1,4));
-      if(s.failures>=3 && fresh && s.reason.startsWith("roster")) s.clans.shift();
+      if(fresh && s.reason==="timeout"){
+        s.reason="roster timeout";
+        s.pausedUntil=now()+Math.min(300,15*2**Math.min(s.failures-1,5));
+      }else s.pausedUntil=t+Math.min(3600,300*2**Math.min(s.failures-1,4));
+      if(s.failures>=3 && fresh && s.reason.startsWith("roster HTTP") && !api.stats.limited) s.clans.shift();
     }
     budget.gbSeconds+=Math.ceil((Date.now()-started)*0.015)/100+0.2-12;
     budget.gbSeconds=Math.ceil(budget.gbSeconds*100)/100;
@@ -460,7 +497,7 @@ export class Population extends DurableObject {
       commitDirectory?.();
       const finished=now();
       s.samples=(s.samples || []).filter(([ts])=>ts>=finished-300);
-      s.samples.push([finished,Math.max(0,added),api.stats]);
+      s.samples.push([finished,Math.max(0,added),api.stats,updatedPlayers]);
       if (fresh && !s.failures && added>0) {
         const weight=s.pace ? 0.1 : 1;
         const blend=(key,value)=>Math.round(((s.pace?.[key]||0)*(1-weight)+value*weight)*100)/100;

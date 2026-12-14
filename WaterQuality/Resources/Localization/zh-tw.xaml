@@ -685,7 +685,7 @@
     <system:String x:Key="EncounterTrackFailed">無法儲存玩家追蹤清單。</system:String>
     <system:String x:Key="OpenCurrentReplay">開啟本場重播</system:String>
     <system:String x:Key="ImportOtherReplay">匯入其他重播</system:String>
-    <system:String x:Key="BattleReportPlay">遊戲內播放</system:String>
+    <system:String x:Key="BattleReportPlay">觀看回放</system:String>
     <system:String x:Key="BattleReportLocate">顯示重播檔</system:String>
     <system:String x:Key="BattleReportMoreStats">顯示詳細欄位</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} 平均 PR　·　{1} 平均基礎經驗　·　{2} 總傷害</system:String>

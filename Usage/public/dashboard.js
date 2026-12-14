@@ -15,6 +15,35 @@ const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const plot = { left: 40, right: 14, top: 14, bottom: 29 };
 let report = null;
 let request = null;
+const labels = { "24h": "近 24 小時", "7d": "近 7 天", "30d": "近 30 天" };
+const initialRange = new URL(location.href).searchParams.get("range");
+if (Object.hasOwn(labels, initialRange)) {
+  document.querySelector(`input[value="${initialRange}"]`).checked = true;
+}
+function renderRanks() {
+  const { points, start, interval, asOf } = report;
+  const list = document.querySelector("#ranks");
+  list.replaceChildren();
+  const sorted = points.map((value, i) => ({ value, i }))
+    .filter(item => item.value !== null)
+    .sort((a, b) => b.value - a.value || b.i - a.i).slice(0, 5);
+  for (const { value, i } of sorted) {
+    const tick = start + i * interval;
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    const count = document.createElement("strong");
+    count.textContent = countFormat.format(value) + " 個";
+    button.append(periodLabel(tick, Math.min(tick + interval, asOf)), count);
+    button.onclick = () => {
+      cursor.value = i;
+      showPoint();
+      cursor.focus();
+    };
+    row.append(button);
+    list.append(row);
+  }
+  if (!sorted.length) list.textContent = "此區間尚無紀錄";
+}
 
 function periodLabel(start, end) {
   const first = fullTime.format(start);
@@ -110,6 +139,7 @@ function showPoint() {
 
 async function refresh() {
   request?.abort();
+  document.querySelector("#refresh").disabled = true;
   const pending = new AbortController();
   request = pending;
   refreshCloud(pending.signal);
@@ -138,6 +168,8 @@ async function refresh() {
     document.querySelector("#interval").textContent = `每 ${minutes < 60 ? minutes + " 分鐘" : minutes / 60 + " 小時"}的在線峰值 · ${zone}`;
     cursor.max = points.length - 1;
     cursor.value = Math.max(0, Math.min(points.length - 1, Math.floor((selectedTime - start) / interval)));
+    document.querySelector("#peak-label").textContent = labels[range] + "最高在線";
+    renderRanks();
     cursor.disabled = peak < 0;
     empty.hidden = peak >= 0;
     empty.textContent = "此區間還沒有統計紀錄";
@@ -146,11 +178,17 @@ async function refresh() {
   } catch {
     if (pending.signal.aborted) return;
     updated.textContent = report ? "目前無法更新 · 顯示上次資料" : "目前無法取得在線統計";
+    if (report && report.range !== range) {
+      document.querySelector(`input[value="${report.range}"]`).checked = true;
+      saveRange();
+    }
     if (!report) {
       document.querySelector("#interval").textContent = "等待服務回應";
       empty.hidden = false;
       empty.textContent = updated.textContent;
     }
+  } finally {
+    if (request === pending) document.querySelector("#refresh").disabled = false;
   }
 }
 
@@ -165,7 +203,16 @@ canvas.addEventListener("pointermove", event => {
   }
 });
 cursor.addEventListener("input", showPoint);
-document.querySelector("fieldset").addEventListener("change", refresh);
+function saveRange() {
+  const url = new URL(location.href);
+  url.searchParams.set("range", rangeSelected());
+  history.replaceState(null, "", url);
+}
+document.querySelector("fieldset").addEventListener("change", () => {
+  saveRange();
+  refresh();
+});
+document.querySelector("#refresh").addEventListener("click", refresh);
 new ResizeObserver(render).observe(canvas);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
@@ -173,28 +220,35 @@ refresh();
 
 // Refresh and budget reset share UTC midnight. Game snapshots still roll at 21 UTC.
 function completion(d) {
-  if (d.migrating || d.daily?.indexing || d.reason==="daily reserve" || d.reason==="storage" || !d.pace || !d.batch || d.enrolled>=d.target) return null;
-  let t=d.at, n=d.enrolled, due=d.scanning ? Math.max(0,n-d.refreshed) : 0;
+  if (d.daily?.indexing || d.reason==="daily reserve" || d.reason==="storage" || !d.pace || !d.batch || d.enrolled>=d.target) return null;
+  let t=d.at, n=d.enrolled, due=d.scanning ? (d.daily?.remaining ?? Math.max(0,n-d.refreshed)) : 0;
   let used={writes:0,requests:0,gbSeconds:0,...d.budget};
   const day=86400;
-  for (let i=0;i<250000 && t<d.at+day*45;i++) {
+  for (let i=0,streak=0;i<250000 && t<d.at+day*45;i++) {
     const reset=(Math.floor(t/day)+1)*day;
     const boundary=Math.min(reset,(Math.floor((t+10800)/day)+1)*day-10800);
     const grouped=d.grouped!=null;
-    const writes=grouped ? (due>0 ? (d.dailyWrites??5) : (d.enrollmentWrites??(2*d.batch+9))) : (due>0 ? d.batch+4 : 3*d.batch+4);
-    const requests=grouped ? (due>0 ? 3 : d.batch+4) : 8;
+    const pending=Math.ceil(due/d.batch);
+    const pressure=pending*4/Math.max(1,reset-21600-t);
+    const cadence=pressure<0.35 ? 1 : pressure<0.55 ? 2 : pressure<0.7 ? 4 : Infinity;
+    const refresh=due>0 && (pending<=1 || streak<cadence ||
+      used.writes+pending*(d.dailyWrites??5)+9*d.batch+6>d.limits.writes ||
+      used.requests+pending*3+2*d.batch+4>d.limits.requests ||
+      used.gbSeconds+pending*0.8+12>d.limits.gbSeconds);
+    const writes=grouped ? (refresh ? (d.dailyWrites??5) : (d.enrollmentWrites??(2*d.batch+9))) : (refresh ? d.batch+4 : 3*d.batch+4);
+    const requests=grouped ? (refresh ? 3 : d.batch+4) : 8;
     if (d.pausedUntil>t) t=Math.min(reset,d.pausedUntil);
     else if (t+45>=boundary) t=boundary;
     else if (used.writes+writes+(grouped ? d.batch*6 : 0)>d.limits.writes ||
              used.requests+requests+(grouped ? d.batch : 0)>d.limits.requests || used.gbSeconds+(grouped ? 12 : 6)>d.limits.gbSeconds) t=reset;
     else {
       used.writes+=writes; used.requests+=requests; used.gbSeconds+=d.pace.gb;
-      t+=grouped && due>0 ? (d.dailyInterval??5) : d.pace.seconds;
-      if (due>0) due=Math.max(0,due-d.batch);
-      else n+=d.pace.added;
+      t+=grouped && refresh ? (Math.max(4,d.dailyInterval??5)) : d.pace.seconds;
+      if (refresh) { due=Math.max(0,due-d.batch); streak++; }
+      else { n+=d.pace.added; streak=0; }
       if (n>=d.target) return t;
     }
-    if (t>=reset){used={writes:0,requests:0,gbSeconds:0};due=n;}
+    if (t>=reset){used={writes:0,requests:0,gbSeconds:0};due=n;streak=0;}
   }
   return null;
 }
@@ -214,8 +268,8 @@ async function refreshCloud(signal) {
     const blocked=paused && (!done || d.reason);
     state.dataset.mode=stale || blocked ? "paused":"active";
     state.textContent=stale ? "排程延遲" : blocked ?
-      (d.reason==="daily reserve" ? "保留每日更新額度" : d.reason==="storage" ? "儲存空間保護" : d.failures ? "排程重試中" : "等待額度或換日")+" · "+when(d.pausedUntil)+" 再檢查" :
-      d.daily?.indexing ? "核對快照時間" : d.scanning ? "更新既有玩家" : d.migrating ? "移轉既有戰績中" : done ? "已達目標" : "建檔中";
+      (d.reason==="daily reserve" ? "保留每日更新額度" : d.reason==="storage" ? "儲存空間保護" : d.reason==="roster timeout" ? "公會名單逾時，輪替重試" : d.failures ? "排程重試中" : "等待額度或換日")+" · "+when(d.pausedUntil)+" 再檢查" :
+      d.daily?.indexing ? "核對快照時間" : d.scanning ? (d.speed>0 && d.daily?.speed>0 ? "每日更新與建檔中" : "更新既有玩家") : d.migrating ? "移轉既有戰績中" : done ? "已達目標" : "建檔中";
     el("cloud-total").textContent=fmt(d.enrolled)+" / "+fmt(d.target)+" 人 · "+(Math.floor(d.enrolled*10000/d.target)/100).toFixed(2)+"%";
     el("cloud-progress").max=d.target;
     el("cloud-progress").value=d.enrolled;
@@ -244,9 +298,17 @@ async function refreshCloud(signal) {
     if(panel)panel.hidden=!daily;
     if(daily && panel){
       const pct=d.enrolled ? (Math.floor(daily.done*10000/d.enrolled)/100).toFixed(2) : "0.00";
-      el("daily-count").textContent=fmt(daily.done)+" / "+fmt(d.enrolled)+" 人 · "+pct+"% · 尚餘 "+fmt(daily.remaining)+" 人";
+      el("daily-count").textContent=fmt(daily.done)+" / "+fmt(d.enrolled)+" 人 · "+pct+"%";
+      el("daily-left").textContent="尚餘 "+fmt(daily.remaining)+" 人";
       el("daily-progress").max=d.enrolled||1;
       el("daily-progress").value=daily.done;
+      const rate=stale || blocked ? null : daily.speed;
+      el("daily-speed").textContent=rate==null ? (stale || blocked ? "—":"採樣中") : fmt(Math.round(rate/6)/10)+" 人／分";
+      el("daily-hour").textContent="近 5 分鐘"+(rate==null?"":" · 約 "+fmt(rate)+" 人／時");
+      const finish=rate>0 ? d.at+3600*daily.remaining/rate : null;
+      el("daily-eta").textContent=!daily.remaining ? "已完成" :
+        finish && d.scanning ? (finish>=daily.start+75600 ? "可能跨日" : "約 "+when(finish)) :
+        !d.scanning && !daily.indexing ? "待核對" : "暫無估計";
       const goal=daily.indexing ? "核對既有快照中" : daily.completed && !daily.remaining ?
         (daily.completed<=daily.deadline?"已達標":"逾時完成")+" · "+when(daily.completed) :
         daily.remaining && d.at>daily.deadline ? "已超過 18 小時目標" : "逾期玩家優先";

@@ -2,17 +2,29 @@
 
 [繁體中文](../README.md) · **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [Illustrated user guide](manual/en-us.md)
+**[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Illustrated user guide](manual/en-us.md)**
 
 Browse team lineups, open a post-battle scoreboard or check how a player has been doing lately. The app reads your own replays. You don’t need to install a separate replay viewer.
 
 ## Get started
 
-On Windows 10 version 2004 or later (x64), choose the full build to run it as is. The lite build requires the .NET 10 Desktop Runtime (x64).
+> **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+>
+> Download only this file. It includes .NET. Right-click it, select Extract All and keep the folder intact.
 
 1. Extract the entire archive and run `水質檢測器.exe`.
 2. In **Settings → General**, select the folder containing `WorldOfWarships.exe`, your server and the interface language. Ship names have a separate setting.
 3. Open **Match history** and select a battle to see both teams or export a CSV. The progress bar tracks background lookups for roster-only entries. Saved progress survives a restart.
+
+![Teams](manual/images/en-us-teams.png)
+
+**Karma**　The small number beside a player's name is Karma, based on in-game compliments and reports. A dash means unavailable. Zero is a real value. Teal numbers in refreshed history show current Karma.
+
+**Settings → General**　Start Water Quality when World of Warships opens
+
+Detects the game in the background after you sign in to Windows, even when this window is closed.
+
+---
 
 ## Reading the stats
 
@@ -26,7 +38,7 @@ Only server and account ID are submitted per player on both teams for daily publ
 
 ## Updates
 
-The app checks at launch and every hour, notifying you once per version per session. With automatic installation enabled under **Updates and help**, the 60-second countdown pauses while the game has focus. Downloads can resume and are checked for size and SHA-256 before the app restarts. Lite stays on lite.
+The app checks at launch and every hour, notifying you once per version per session. With automatic installation enabled under **Updates and help**, the 60-second countdown pauses while the game has focus. Downloads can resume and are checked for size and SHA-256 before the app restarts.
 
 ## Build and verify
 

@@ -2,17 +2,29 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · **简体中文** · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [图文使用指南](manual/zh-cn.md)
+**[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[图文使用指南](manual/zh-cn.md)**
 
 查看双方阵容、复盘单场表现，也可以查玩家最近的战绩。程序直接读取游戏回放，无需安装其他回放工具。
 
 ## 下载与设置
 
-支持 Windows 10 2004 及以上版本的 64 位系统。完整版解压即用，精简版需要 .NET 10 桌面运行时（x64）。
+> **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+>
+> 只需下载此文件，已包含 .NET。右键选择「全部解压缩」，保留整个文件夹。
 
 1. 完整解压安装包，双击 `水質檢測器.exe`。文件名是繁体中文。
 2. 在**设置 → 通用**中选择包含 `WorldOfWarships.exe` 的游戏目录、服务器和界面语言。舰名语言可以单独设置。
 3. 打开**历史对局**，选中一场即可查看双方战绩或导出 CSV。只有阵容的对局会在后台自动补查，进度显示在窗口底部，下次启动时继续。
+
+![队伍战绩](manual/images/zh-cn-teams.png)
+
+**业力**　玩家名右侧的小数字是业力，反映游戏中的称赞与举报。短横线代表暂无数据，0 代表实际为零。历史对局补查的青色数字是当前业力。
+
+**设置 → 通用**　打开《战舰世界》时自动启动水质检测器
+
+登录 Windows 后会在后台检测游戏。关闭水质检测器后，下次打开游戏时仍可自动启动。
+
+---
 
 ## 怎么看战绩
 
@@ -26,7 +38,7 @@
 
 ## 自动更新
 
-启动时和每小时检查更新，每次运行对同一版本只提醒一次。在**更新与支持**中开启自动安装后，倒计时 60 秒，切到游戏时暂停。下载支持断点续传，安装前校验文件大小和 SHA-256，安装完成后重启。精简版继续更新为精简版。
+启动时和每小时检查更新，每次运行对同一版本只提醒一次。在**更新与支持**中开启自动安装后，倒计时 60 秒，切到游戏时暂停。下载支持断点续传，安装前校验文件大小和 SHA-256，安装完成后重启。
 
 ## 编译与验证
 

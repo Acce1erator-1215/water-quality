@@ -32,7 +32,7 @@ namespace WaterQuality
             using var reader = new StreamReader(Open(locale + ".md"));
             while (reader.ReadLine() is string line)
             {
-                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("[")) continue;
+                if (line == "---" || string.IsNullOrWhiteSpace(line) || line.StartsWith("[")) continue;
                 if (line.StartsWith("# "))
                 {
                     Title = line[2..];
@@ -82,10 +82,10 @@ namespace WaterQuality
                 var block = new TextBlock
                 {
                     Text = title ? line[3..] : line,
-                    FontSize = title ? 21 : 16,
+                    FontSize = title ? 23 : 16,
                     FontWeight = title ? FontWeights.SemiBold : FontWeights.Normal,
                     TextWrapping = TextWrapping.Wrap, LineHeight = title ? 31 : 25,
-                    Margin = new Thickness(0, title ? 18 : 0, 0, 10)
+                    Margin = new Thickness(0, title ? 26 : 0, 0, 10)
                 };
                 block.SetResourceReference(TextBlock.ForegroundProperty, title ? "Accent" : "Ink");
                 body.Children.Add(block);

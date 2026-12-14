@@ -2,17 +2,29 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · **日本語** · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[Windows 版をダウンロード](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [画像付きガイド](manual/ja-jp.md)
+**[Windows 版をダウンロード](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[画像付きガイド](manual/ja-jp.md)**
 
 味方と敵の編成を見比べたり、リプレイから戦闘結果を振り返ったりできます。ほかのリプレイ解析ソフトは不要です。
 
 ## 導入手順
 
-Windows 10 バージョン 2004 以降の x64 環境に対応しています。通常版は展開するだけで使えます。軽量版には .NET 10 Desktop Runtime（x64）が必要です。
+> **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+>
+> このファイルだけで動作します。.NET は同梱されています。右クリックして「すべて展開」を選びます。
 
 1. ZIP をフォルダーごと展開し、`水質檢測器.exe` を起動します。
 2. **設定 → 一般** で `WorldOfWarships.exe` があるフォルダーとサーバー、表示言語を選びます。艦名の言語は個別に設定できます。
 3. **戦闘履歴** から戦闘を選ぶと、両チームの戦績を確認したり、CSV に書き出したりできます。参加者名簿しかない戦闘はバックグラウンドで照会します。進捗は画面下部に表示され、次回起動時に続きから再開します。
+
+![チーム](manual/images/ja-jp-teams.png)
+
+**カルマ**　名前の横の数字は賛辞や通報を反映したカルマです。「—」は未取得で、履歴の水色の数字は現在のカルマです。
+
+**設定 → 一般**　World of Warships の起動時に Water Quality を起動
+
+Windows にサインインした後、このウィンドウが閉じているときでも、バックグラウンドでゲームを検出します。
+
+---
 
 ## 戦績の見方
 
@@ -26,7 +38,7 @@ Windows 10 バージョン 2004 以降の x64 環境に対応しています。�
 
 ## アップデート
 
-起動時と 1 時間ごとに確認し、同じバージョンの通知は起動中に 1 回だけ表示します。**更新とサポート** で自動インストールを有効にすると、60 秒のカウントダウンが始まります。ゲームを操作中は一時停止します。中断したダウンロードは再開でき、サイズと SHA-256 を確認してから更新、再起動します。軽量版には軽量版が適用されます。
+起動時と 1 時間ごとに確認し、同じバージョンの通知は起動中に 1 回だけ表示します。**更新とサポート** で自動インストールを有効にすると、60 秒のカウントダウンが始まります。ゲームを操作中は一時停止します。中断したダウンロードは再開でき、サイズと SHA-256 を確認してから更新、再起動します。
 
 ## ビルドと動作確認
 

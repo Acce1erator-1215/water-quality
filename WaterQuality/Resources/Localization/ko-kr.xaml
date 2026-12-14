@@ -735,7 +735,7 @@
     <system:String x:Key="PersonalReplayBxpDivisions">리플레이 기준 전대별 기본 경험치</system:String>
     <system:String x:Key="OpenCurrentReplay">리플레이 재생</system:String>
     <system:String x:Key="ImportOtherReplay">다른 리플레이 가져오기</system:String>
-    <system:String x:Key="BattleReportPlay">게임에서 재생</system:String>
+    <system:String x:Key="BattleReportPlay">리플레이 보기</system:String>
     <system:String x:Key="BattleReportLocate">리플레이 파일 표시</system:String>
     <system:String x:Key="BattleReportMoreStats">세부 열</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0}은 PR을 의미함 · {1}은 기본 XP를 의미함 · 총 피해량 {2}</system:String>

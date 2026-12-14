@@ -2,17 +2,29 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · **Français** · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[Télécharger pour Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [Guide illustré](manual/fr-fr.md)
+**[Télécharger pour Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Guide illustré](manual/fr-fr.md)**
 
 Comparez les deux équipes, revenez sur une bataille à partir de son replay ou consultez les résultats récents d’un joueur. Aucun autre logiciel d’analyse de replays n’est nécessaire.
 
 ## Premiers pas
 
-Sous Windows 10 version 2004 ou ultérieure (x64), la version complète fonctionne dès la décompression. La version allégée nécessite .NET 10 Desktop Runtime (x64).
+> **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+>
+> Ce fichier contient déjà .NET. Faites un clic droit et choisissez « Extraire tout ».
 
 1. Extrayez tout le contenu de l’archive, puis lancez `水質檢測器.exe`.
 2. Dans **Paramètres → Général**, sélectionnez le dossier contenant `WorldOfWarships.exe`, le serveur et la langue de l’interface. La langue des noms de navires se règle séparément.
 3. Dans **Historique**, sélectionnez une bataille pour afficher les deux équipes ou exporter un fichier CSV. Si seule la liste des participants est disponible, la recherche se poursuit en arrière-plan. Sa progression apparaît en bas de la fenêtre et reprend au prochain lancement.
+
+![Équipes](manual/images/fr-fr-teams.png)
+
+**Karma**　Le chiffre près du pseudo indique le karma, qui reflète les compliments et signalements. Un tiret indique une donnée manquante. Dans l’historique, le karma actuel apparaît en turquoise.
+
+**Paramètres → Général**　Lancer Water Quality avec World of Warships
+
+Détecte le jeu en arrière-plan après votre connexion à Windows, même lorsque cette fenêtre est fermée.
+
+---
 
 ## Lire les résultats
 
@@ -26,7 +38,7 @@ Pour relever chaque jour les statistiques publiques via Vortex, le service reço
 
 ## Mises à jour
 
-Une vérification a lieu au démarrage puis toutes les heures, avec un seul rappel par version et par session. Si vous activez l’installation automatique dans **Mises à jour et aide**, le décompte de 60 secondes se met en pause quand vous revenez au jeu. Le téléchargement peut reprendre après une interruption. La taille et le SHA-256 sont vérifiés avant installation et redémarrage. La version allégée reste allégée.
+Une vérification a lieu au démarrage puis toutes les heures, avec un seul rappel par version et par session. Si vous activez l’installation automatique dans **Mises à jour et aide**, le décompte de 60 secondes se met en pause quand vous revenez au jeu. Le téléchargement peut reprendre après une interruption. La taille et le SHA-256 sont vérifiés avant installation et redémarrage.
 
 ## Compilation et tests
 

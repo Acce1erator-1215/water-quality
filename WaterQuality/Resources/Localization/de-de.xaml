@@ -735,7 +735,7 @@
     <system:String x:Key="PersonalReplayBxpDivisions">Basis-EP nach Division aus Replays</system:String>
     <system:String x:Key="OpenCurrentReplay">Replay ansehen</system:String>
     <system:String x:Key="ImportOtherReplay">Importieren Sie eine weitere Wiederholung</system:String>
-    <system:String x:Key="BattleReportPlay">Im Spiel ansehen</system:String>
+    <system:String x:Key="BattleReportPlay">Replay ansehen</system:String>
     <system:String x:Key="BattleReportLocate">Wiedergabedatei anzeigen</system:String>
     <system:String x:Key="BattleReportMoreStats">Detaillierte Spalten</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} mittlere PR · {1} mittlere Basis-EP · {2} Gesamtschaden</system:String>

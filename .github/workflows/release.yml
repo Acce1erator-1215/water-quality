@@ -29,7 +29,7 @@ jobs:
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'water-quality-release'
           $assets = @(Get-ChildItem -LiteralPath $output -Filter '*.zip' -File).FullName
-          if ($assets.Count -ne 3) { throw 'Release did not contain the three expected archives' }
+          if ($assets.Count -ne 2) { throw 'Release did not contain the two expected archives' }
           $manifest = Get-Item -LiteralPath (Join-Path $output 'water-quality-update.json') -ErrorAction Stop
           $assets += $manifest.FullName
           $notes = Join-Path '.github/release-notes' "$env:GITHUB_REF_NAME.md"

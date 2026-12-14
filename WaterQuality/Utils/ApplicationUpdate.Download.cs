@@ -27,7 +27,7 @@ namespace WaterQuality.Utils
         private sealed class InterruptedDownload(string message, Exception? inner = null) : IOException(message, inner);
 
         public static Task<Release?> Latest(CancellationToken token) =>
-            Latest(Client, Current, File.Exists(Path.Combine(AppContext.BaseDirectory, "edition-lite")), token);
+            Latest(Client, Current, false, token);
 
         internal static async Task<Release?> Latest(HttpClient client, Version current, bool lite, CancellationToken token)
         {
@@ -46,7 +46,7 @@ namespace WaterQuality.Utils
                         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
                         release = await ReadMetadata(response, timeout.Token).ConfigureAwait(false);
                     }
-                    return Select(release, current, lite);
+                    return Select(release, current, lite) ?? (lite ? Select(release, current, false) : null);
                 }
                 catch (Exception ex) when (attempt < Attempts && !token.IsCancellationRequested && CanRetryDownload(ex))
                 {

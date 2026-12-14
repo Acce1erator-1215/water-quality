@@ -735,7 +735,7 @@
     <system:String x:Key="PersonalReplayBxpDivisions">Чистый опыт по отрядам из реплеев</system:String>
     <system:String x:Key="OpenCurrentReplay">Смотреть реплей</system:String>
     <system:String x:Key="ImportOtherReplay">Импортировать другой повтор</system:String>
-    <system:String x:Key="BattleReportPlay">Смотреть в игре</system:String>
+    <system:String x:Key="BattleReportPlay">Смотреть реплей</system:String>
     <system:String x:Key="BattleReportLocate">Показать файл повтора</system:String>
     <system:String x:Key="BattleReportMoreStats">Подробные столбцы</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} средний PR · {1} средний базовый опыт · {2} общий урон</system:String>

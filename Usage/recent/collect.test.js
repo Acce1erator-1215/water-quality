@@ -139,6 +139,17 @@ test("Clan seeding only accepts recent public accounts with real PvP battles", a
   ],now),[18,17]);
 });
 
+test("Roster timeout rotates the clan without dropping pending candidates",async ()=>{
+  const s={queue:[[5,100]],clans:[11,12]};
+  const api={get:async()=>{throw new DOMException("timeout","AbortError");}};
+  for(const id of [11,12,11,12]){
+    assert.equal(s.clans[0],id);
+    await assert.rejects(Population.prototype.fillQueue(s,100,api),{name:"AbortError"});
+  }
+  assert.deepEqual(s.clans,[]);
+  assert.deepEqual(s.queue,[[5,100]]);
+});
+
 // SQLite with real transactions and gzip, mocked only at the network/RPC boundary.
 function memory(t){
   const db=new DatabaseSync(":memory:");
@@ -549,4 +560,57 @@ test("05:00 Asia queries and new enrollments precede 08:00 refresh without dupli
   now+=10;await runner.alarm();
   assert.equal(runner.status().daily.done,16);
   assert.equal((await g.read(2)).players[109].previous.length,0);
+});
+
+test("Mixed sweep preserves pending vacancies across restart and separates both rates",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{});
+  let now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  mockNetwork(t,{n:2});
+  const env={HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
+  let runner=new Population({storage:store},env);
+  for(let id=1;id<=4;id++){
+    const ts=now-36000+id;
+    await g.apply(id,[{id,base:null,ts,rows:rowsFor(id,1)}]);
+    store.db.prepare("INSERT INTO members VALUES(?,?)").run(id,id);
+    runner.stamp(id,now-day,[ts]);
+  }
+  store.db.prepare("UPDATE progress SET size=4,cursor=?").run(JSON.stringify({grouped:true,nextSlot:5,indexReady:true,free:[2]}));
+  await runner.alarm();
+  now+=15;await runner.alarm();
+  assert.equal(runner.status().enrolled,12);
+  assert.equal(runner.status().daily.remaining,3);
+  runner=new Population({storage:store},env);
+  now+=15;await runner.alarm();
+  assert.equal(runner.status().speed,960);
+  assert.equal(runner.status().daily.speed,120);
+  assert.equal(runner.status().daily.remaining,2);
+  for(let i=0;i<3;i++){now+=10;await runner.alarm();}
+  assert.equal(runner.status().daily.remaining,0);
+  for(let id=1;id<=4;id++){
+    const player=(await g.read(id)).players[id];
+    assert.deepEqual(player.rows,rowsFor(id,2));
+    assert.equal(player.previous.length,1);
+  }
+});
+
+test("Tight write budget permits refresh but no interleaved enrollment",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{});
+  let now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  mockNetwork(t,{n:2});
+  const runner=new Population({storage:store},{HISTORY:{getByName:()=>({})},GROUPS:{getByName:()=>g}});
+  for(let id=1;id<=3;id++){
+    await g.apply(id,[{id,base:null,ts:now-36000,rows:rowsFor(id,1)}]);
+    store.db.prepare("INSERT INTO members VALUES(?,?)").run(id,id);
+    runner.stamp(id,now-day,[now-36000]);
+  }
+  store.db.prepare("UPDATE progress SET size=3,cursor=?").run(JSON.stringify({grouped:true,nextSlot:4,indexReady:true,
+    budget:{date:400,writes:89935,requests:0,gbSeconds:0}}));
+  for(let i=0;i<4;i++){await runner.alarm();now+=10;}
+  const status=runner.status();
+  assert.equal(status.daily.done,3);
+  assert.equal(status.enrolled,3);
+  assert.equal(status.budget.writes,89950);
+  assert.equal(status.pausedUntil,401*day);
 });

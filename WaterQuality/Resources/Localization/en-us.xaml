@@ -735,7 +735,7 @@
     <system:String x:Key="PersonalReplayBxpDivisions">Replay BXP by division</system:String>
     <system:String x:Key="OpenCurrentReplay">Open Current Replay</system:String>
     <system:String x:Key="ImportOtherReplay">Import Another Replay</system:String>
-    <system:String x:Key="BattleReportPlay">Play in Game</system:String>
+    <system:String x:Key="BattleReportPlay">Watch Replay</system:String>
     <system:String x:Key="BattleReportLocate">Show Replay File</system:String>
     <system:String x:Key="BattleReportMoreStats">Detailed Columns</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} mean PR  ·  {1} mean base XP  ·  {2} total damage</system:String>

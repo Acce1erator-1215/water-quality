@@ -2,17 +2,29 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **한국어** · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[Windows용 다운로드](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [그림으로 보는 사용법](manual/ko-kr.md)
+**[Windows용 다운로드](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[그림으로 보는 사용법](manual/ko-kr.md)**
 
 양 팀의 전력을 비교하고 리플레이로 전투 결과를 확인하거나 다른 플레이어의 최근 전적을 조회할 수 있습니다. 리플레이 분석 프로그램을 따로 설치할 필요가 없습니다.
 
 ## 시작하기
 
-Windows 10 버전 2004 이상(x64)에서 사용할 수 있습니다. 일반 버전은 압축을 풀면 바로 실행됩니다. 경량 버전은 .NET 10 Desktop Runtime(x64)이 필요합니다.
+> **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+>
+> 이 파일 하나에 .NET도 포함되어 있습니다. 마우스 오른쪽 버튼을 눌러 모두 압축 풀기를 선택하세요.
 
 1. 압축 파일을 모두 푼 뒤 `水質檢測器.exe`를 실행하세요.
 2. **설정 → 일반**에서 `WorldOfWarships.exe`가 있는 게임 폴더와 서버, 화면 언어를 선택하세요. 함선명 언어는 따로 설정할 수 있습니다.
 3. **전투 기록**에서 전투를 선택하면 양 팀의 전적을 보거나 CSV로 내보낼 수 있습니다. 명단만 남은 전투는 백그라운드에서 조회합니다. 진행 상황은 창 아래쪽에 표시되며 다음 실행 시 이어서 처리합니다.
+
+![양 팀](manual/images/ko-kr-teams.png)
+
+**카르마**　이름 옆 숫자는 칭찬과 신고가 반영된 카르마입니다. ‘—’는 미확인 값이며 기록의 청록색 숫자는 현재 카르마입니다.
+
+**설정 → 일반**　World of Warships 실행 시 Water Quality 시작
+
+Windows에 로그인한 후 이 창이 닫힌 경우에도 백그라운드에서 게임을 감지합니다.
+
+---
 
 ## 전적 읽는 법
 
@@ -26,7 +38,7 @@ Vortex에서 공개 전적을 매일 조회하기 위해 양 팀 플레이어의
 
 ## 업데이트
 
-실행할 때와 이후 매시간 업데이트를 확인합니다. 실행 중 같은 버전은 한 번만 알립니다. **업데이트 및 지원**에서 자동 설치를 켜면 60초 후 설치하며 게임 창으로 전환하면 카운트다운이 멈춥니다. 다운로드가 중단되면 이어받고 파일 크기와 SHA-256을 확인한 뒤 설치하고 다시 시작합니다. 경량 버전은 계속 경량 버전으로 업데이트됩니다.
+실행할 때와 이후 매시간 업데이트를 확인합니다. 실행 중 같은 버전은 한 번만 알립니다. **업데이트 및 지원**에서 자동 설치를 켜면 60초 후 설치하며 게임 창으로 전환하면 카운트다운이 멈춥니다. 다운로드가 중단되면 이어받고 파일 크기와 SHA-256을 확인한 뒤 설치하고 다시 시작합니다.
 
 ## 빌드 및 검증
 

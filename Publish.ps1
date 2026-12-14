@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.9',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.10',
     [switch]$GitHubAssets
 )
 
@@ -19,7 +19,7 @@ function Run-DotNet {
 
 function New-Archive($root, $name) {
     $archive = Join-Path $stage $name
-    [IO.Compression.ZipFile]::CreateFromDirectory($root, $archive, [IO.Compression.CompressionLevel]::Optimal, $false, [Text.Encoding]::UTF8)
+    [IO.Compression.ZipFile]::CreateFromDirectory($root, $archive, [IO.Compression.CompressionLevel]::SmallestSize, $false, [Text.Encoding]::UTF8)
     $archive
 }
 
@@ -84,24 +84,24 @@ Run-DotNet run --project (Join-Path $projectRoot 'Regression/WaterQuality.Regres
 
 Run-DotNet run --project (Join-Path $projectRoot 'Regression/WaterQuality.Regression.csproj') -c Release --no-build -- --languages
 
-$lightName = if ($GitHubAssets) { 'water-quality-windows-x64-lite.zip' } else { '水質檢測器-Windows-x64_lite.zip' }
 $fullName = if ($GitHubAssets) { 'water-quality-windows-x64.zip' } else { '水質檢測器-Windows-x64.zip' }
 $sourceName = if ($GitHubAssets) { 'water-quality-source.zip' } else { '水質檢測器-原始碼.zip' }
 $jobs = @(
-    @{ Style = 'light'; Name = $lightName; SelfContained = 'false' },
     @{ Style = 'full'; Name = $fullName; SelfContained = 'true' }
 )
-$archives = foreach ($job in $jobs) {
+$archives = @(foreach ($job in $jobs) {
     $container = Join-Path $stage $job.Style
     $publish = Join-Path $container '水質檢測器'
-    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' '-p:PublishReadyToRun=true' "-p:Version=$Version" "-p:WATER_QUALITY_USAGE_URL=$usageOrigin" -o $publish | Out-Host
+    Run-DotNet publish $projectFile -c Release -r win-x64 --self-contained $job.SelfContained '-p:RestoreLockedMode=true' '-p:NuGetLockFilePath=packages.win-x64.lock.json' '-p:NuGetAudit=true' '-p:NuGetAuditMode=all' '-p:TreatWarningsAsErrors=true' '-p:PublishSingleFile=true' '-p:PublishReadyToRun=false' "-p:Version=$Version" "-p:WATER_QUALITY_USAGE_URL=$usageOrigin" -o $publish | Out-Host
     Get-ChildItem -LiteralPath $publish -Recurse -File -Filter '*.pdb' |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName }
-    if ($job.Style -eq 'light') { New-Item -ItemType File -Path (Join-Path $publish 'edition-lite') | Out-Null }
     if ((Get-FileHash (Join-Path $publish 'water_replay.dll')).Hash -ne $nativeHash) { throw 'Replay DLL mismatch' }
+    if (Get-ChildItem $publish -Recurse -File | Where-Object { $_.Name -match 'Regression|\.wowsreplay$|\.db$|^user\.config$|\.pdb$|^edition-lite$' }) {
+        throw 'Unexpected data in Windows package'
+    }
     Copy-Notices $publish ($job.SelfContained -eq 'true')
     New-Archive $container $job.Name
-}
+})
 
 $sourceRoot = Join-Path $stage 'source/水質檢測器'
 New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null

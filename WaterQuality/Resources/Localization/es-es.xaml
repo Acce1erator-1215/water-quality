@@ -735,7 +735,7 @@
     <system:String x:Key="PersonalReplayBxpDivisions">EXP base por división según las repeticiones</system:String>
     <system:String x:Key="OpenCurrentReplay">Ver repetición</system:String>
     <system:String x:Key="ImportOtherReplay">Importar otra repetición</system:String>
-    <system:String x:Key="BattleReportPlay">Ver en el juego</system:String>
+    <system:String x:Key="BattleReportPlay">Ver repetición</system:String>
     <system:String x:Key="BattleReportLocate">Mostrar archivo de reproducción</system:String>
     <system:String x:Key="BattleReportMoreStats">Columnas detalladas</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} PR medio · {1} XP base medio · {2} daño total</system:String>

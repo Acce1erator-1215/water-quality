@@ -4,6 +4,8 @@
 
 Acompanhe uma batalha desde a escalação das equipes até o placar. Os nomes e resultados das imagens são fictícios.
 
+---
+
 ## Avalie os adversários no início da batalha
 
 Ao carregar a batalha, abra «Equipes». Os aliados ficam à esquerda e os adversários à direita. Compare navios da mesma classe e nível. A cor da linha indica o PR geral. Depois confira a experiência do jogador naquele navio. Clique na imagem para ampliar.
@@ -14,13 +16,37 @@ Captain_P tem 59,5% de vitórias na conta e 52,2% em 207 batalhas com o Yamato. 
 
 ![Inimigos · Captain_P](images/pt-br-enemy.png)
 
+O número ao lado do apelido é o carma, que reflete elogios e denúncias. Um traço indica ausência de dados. No histórico, o carma atual aparece em turquesa.
+
+---
+
 ## 1. Instalação e idioma
 
-Extraia todo o arquivo para Windows x64 e execute 水質檢測器.exe. A versão leve exige o .NET 10 Desktop Runtime x64. Em Configurações → Geral, selecione a pasta que contém WorldOfWarships.exe e confira o servidor.
+[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+
+Windows 10 2004+ · x64 · water-quality-windows-x64.zip
+
+O arquivo já inclui o .NET. Clique com o botão direito e selecione Extrair Tudo.
+
+Extraia todo o arquivo para Windows x64 e execute 水質檢測器.exe. Em Configurações → Geral, selecione a pasta que contém WorldOfWarships.exe e confira o servidor.
 
 ![Instalação e idioma](images/pt-br-settings.png)
 
 Para manter a interface em português e ver os navios em inglês, escolha English na segunda lista. Com as abreviações, Vittorio Veneto aparece como V. Veneto. Confira a prévia e clique em Salvar.
+
+## Configurações → Geral
+
+Iniciar o Water Quality junto com o World of Warships
+
+Detecta o jogo em segundo plano após você entrar no Windows, mesmo quando esta janela está fechada.
+
+Aparência　·　Ajuste separadamente o tamanho dos nomes e dos dados.
+
+Plano de fundo　·　Escolha a imagem e ajuste a transparência.
+
+Atualizações e ajuda　·　Baixe e instale atualizações automaticamente
+
+---
 
 ## 2. Encontrar uma batalha
 
@@ -30,11 +56,15 @@ Em Equipes, compare as estatísticas da conta e do navio usado. A cor da linha i
 
 No Histórico, escolha a conta e pesquise por data, mapa ou navio. Abra o dia e selecione North. Clique em Mostrar na tela principal para comparar as equipes ou em Resultado da batalha para ver o placar. Exporte a batalha selecionada ou toda a lista filtrada em CSV.
 
+---
+
 ## Releia o chat da batalha
 
 Abra «Chat da batalha» e escolha o replay. Aos 00:22, Captain_B fala com a equipe. Aos 00:26, Captain_A responde apenas à divisão. O tempo conta a partir do início do replay. Só aparecem mensagens recebidas por quem gravou a partida.
 
 ![Chat da batalha](images/pt-br-chat.png)
+
+---
 
 ## 3. Entender o placar
 
@@ -44,6 +74,8 @@ Com o Yamato, Captain_A causou 123.456 de dano, afundou dois navios, abateu quat
 
 Um traço indica que faltam dados. Zero é um valor registrado. Para assistir à batalha no jogo, verifique se o arquivo .wowsreplay original ainda existe e se a versão do jogo é compatível.
 
+---
+
 ## 4. Consultar um jogador
 
 Estatísticas abre a aba Recentes. Selecione sua conta ou digite o apelido exato do jogador, escolha o servidor e clique em Buscar. Confira o nome no relatório. Altere o período ou abra a aba Geral para ver o histórico acumulado.
@@ -52,11 +84,15 @@ Estatísticas abre a aba Recentes. Selecione sua conta ou digite o apelido exato
 
 No exemplo, foram duas vitórias em três batalhas nos últimos sete dias, com dano médio de 103.456. A indicação 35/43 ao lado do PR significa que 35 das 43 batalhas entraram no cálculo. Perfis privados e registros ou replays incompletos podem deixar lacunas.
 
+---
+
 ## 5. Acompanhar jogadores
 
 Monitoramento conta aliados e adversários uma vez por batalha e exclui sua própria conta. Escolha o período, pesquise o nome, selecione a linha e clique em Acompanhar. Use o filtro para ver só os jogadores com estrela. Você encontrou Captain_B em sete batalhas.
 
 ![Acompanhar jogadores](images/pt-br-tracker.png)
+
+---
 
 ## 6. Compartilhamento e atualizações
 

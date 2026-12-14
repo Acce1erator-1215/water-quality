@@ -2,17 +2,29 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · **Español**
 
-[Descargar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [Guía ilustrada](manual/es-es.md)
+**[Descargar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Guía ilustrada](manual/es-es.md)**
 
 Compara los equipos, revisa el marcador de una batalla o consulta el rendimiento reciente de un jugador. La aplicación lee las repeticiones del juego sin programas adicionales.
 
 ## Primeros pasos
 
-Necesitas Windows 10 versión 2004 o posterior (x64). La versión completa funciona en cuanto la descomprimes. La versión ligera requiere .NET 10 Desktop Runtime (x64).
+> **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+>
+> Este archivo ya incluye .NET. Haz clic derecho y selecciona Extraer todo.
 
 1. Extrae todo el contenido del ZIP y ejecuta `水質檢測器.exe`.
 2. En **Ajustes → General**, elige la carpeta donde está `WorldOfWarships.exe`, el servidor y el idioma de la interfaz. Puedes elegir por separado el idioma de los nombres de los barcos.
 3. En **Historial**, selecciona una batalla para ver ambos equipos o exportar los datos en CSV. Si solo se conserva la lista de jugadores, la aplicación consulta sus estadísticas en segundo plano. Verás el progreso al pie de la ventana. La próxima vez que abras la aplicación, la consulta continuará donde se quedó.
+
+![Equipos](manual/images/es-es-teams.png)
+
+**Karma**　El número junto al nombre es el karma, que refleja elogios y denuncias. Un guion indica que faltan datos. En el historial, el karma actual aparece en turquesa.
+
+**Ajustes → General**　Iniciar Water Quality al abrir World of Warships
+
+Detecta el juego en segundo plano después de iniciar sesión en Windows, incluso cuando esta ventana está cerrada.
+
+---
 
 ## Cómo leer las estadísticas
 
@@ -26,7 +38,7 @@ Para consultar a diario las estadísticas públicas en Vortex, el servicio solo 
 
 ## Actualizaciones
 
-La aplicación busca actualizaciones al iniciarse y cada hora. Solo avisa una vez por versión en cada sesión. Si activas la instalación automática en **Actualizaciones y ayuda**, la cuenta atrás de 60 segundos se pausa al volver al juego. Se pueden reanudar las descargas. Antes de instalar y reiniciar, la aplicación comprueba el tamaño y el SHA-256. La versión ligera sigue recibiendo el paquete ligero.
+La aplicación busca actualizaciones al iniciarse y cada hora. Solo avisa una vez por versión en cada sesión. Si activas la instalación automática en **Actualizaciones y ayuda**, la cuenta atrás de 60 segundos se pausa al volver al juego. Se pueden reanudar las descargas. Antes de instalar y reiniciar, la aplicación comprueba el tamaño y el SHA-256.
 
 ## Compilación y pruebas
 

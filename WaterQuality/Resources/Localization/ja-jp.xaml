@@ -735,7 +735,7 @@
     <system:String x:Key="PersonalReplayBxpDivisions">リプレイの基本EXP（分艦隊別）</system:String>
     <system:String x:Key="OpenCurrentReplay">リプレイ再生</system:String>
     <system:String x:Key="ImportOtherReplay">別のリプレイをインポートする</system:String>
-    <system:String x:Key="BattleReportPlay">ゲームで再生</system:String>
+    <system:String x:Key="BattleReportPlay">リプレイを再生</system:String>
     <system:String x:Key="BattleReportLocate">リプレイファイルを表示</system:String>
     <system:String x:Key="BattleReportMoreStats">詳細コラム</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0} 平均 PR · {1} 平均基本 XP · {2} 総ダメージ</system:String>

@@ -4,6 +4,8 @@
 
 Sigue una batalla desde la lista de equipos hasta los resultados. Las capturas muestran cuentas y estadísticas ficticias.
 
+---
+
 ## Evalúa a tus rivales al empezar la batalla
 
 Durante la carga, abre «Equipos». A la izquierda están los aliados y a la derecha los enemigos. Compara barcos de la misma clase y nivel. El color de la fila indica el PR global. Comprueba después la experiencia del rival con ese barco. Pulsa la imagen para ampliarla.
@@ -14,13 +16,37 @@ Captain_P tiene un 59,5 % de victorias en la cuenta y un 52,2 % en 207 batallas 
 
 ![Enemigos · Captain_P](images/es-es-enemy.png)
 
+El número junto al nombre es el karma, que refleja elogios y denuncias. Un guion indica que faltan datos. En el historial, el karma actual aparece en turquesa.
+
+---
+
 ## 1. Instalación e idioma
 
-Descomprime todo el archivo para Windows x64 y ejecuta 水質檢測器.exe. La versión ligera requiere .NET 10 Desktop Runtime x64. En Ajustes → General, elige la carpeta que contiene WorldOfWarships.exe y comprueba el servidor.
+[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
+
+Windows 10 2004+ · x64 · water-quality-windows-x64.zip
+
+Este archivo ya incluye .NET. Haz clic derecho y selecciona Extraer todo.
+
+Descomprime todo el archivo para Windows x64 y ejecuta 水質檢測器.exe. En Ajustes → General, elige la carpeta que contiene WorldOfWarships.exe y comprueba el servidor.
 
 ![Instalación e idioma](images/es-es-settings.png)
 
 Para mantener la interfaz en español y los nombres de los barcos en inglés, elige English en la segunda lista. Activa los nombres abreviados para que Vittorio Veneto aparezca como V. Veneto. Revisa la vista previa y pulsa Guardar.
+
+## Ajustes → General
+
+Iniciar Water Quality al abrir World of Warships
+
+Detecta el juego en segundo plano después de iniciar sesión en Windows, incluso cuando esta ventana está cerrada.
+
+Apariencia　·　Ajusta por separado el tamaño de los nombres y las estadísticas.
+
+Fondo　·　Elige una imagen y ajusta la transparencia.
+
+Actualizaciones y ayuda　·　Descargar e instalar actualizaciones automáticamente
+
+---
 
 ## 2. Buscar una batalla
 
@@ -30,11 +56,15 @@ En Equipos puedes comparar las estadísticas de la cuenta y las del barco utiliz
 
 En Historial, elige tu cuenta y busca por fecha, mapa o barco. Despliega el día y selecciona North. Pulsa Mostrar en la pantalla principal para comparar los equipos o Resultado de la batalla para ver el marcador. Puedes exportar a CSV esa batalla o toda la lista filtrada.
 
+---
+
 ## Consulta el chat de la batalla
 
 Abre «Chat de batalla» y elige la repetición. En 00:22 Captain_B escribe al equipo y en 00:26 Captain_A responde solo a la división. El tiempo se cuenta desde el inicio de la repetición. Solo se muestran los mensajes recibidos por quien la grabó.
 
 ![Chat de batalla](images/es-es-chat.png)
+
+---
 
 ## 3. Interpretar los resultados
 
@@ -44,6 +74,8 @@ Con el Yamato, Captain_A infligió 123 456 puntos de daño, hundió dos barcos, 
 
 Un guion indica que falta información. El cero es un valor registrado. Para ver la repetición en el juego, comprueba que aún tienes el archivo .wowsreplay original y que tu versión del juego es compatible.
 
+---
+
 ## 4. Consultar a un jugador
 
 Estadísticas se abre en Recientes. Selecciona tu cuenta o escribe el nombre exacto del jugador, elige el servidor y pulsa Buscar. Comprueba el nombre del informe. Cambia el periodo o abre Global para ver las estadísticas acumuladas.
@@ -52,11 +84,15 @@ Estadísticas se abre en Recientes. Selecciona tu cuenta o escribe el nombre exa
 
 En el ejemplo, el jugador ganó dos de tres batallas en siete días, con un daño medio de 103 456. Si junto al PR aparece 35/43, se han usado 35 de 43 batallas. Los perfiles privados, la falta de registros anteriores y las repeticiones incompletas pueden dejar huecos.
 
+---
+
 ## 5. Seguir a otros jugadores
 
 Seguimiento cuenta una vez por batalla a cada aliado y rival, salvo a ti. Elige el periodo, busca el nombre, selecciona la fila y pulsa Seguir. Puedes filtrar la lista para ver solo los jugadores con estrella. En el ejemplo coincidiste siete veces con Captain_B.
 
 ![Seguir a otros jugadores](images/es-es-tracker.png)
+
+---
 
 ## 6. Datos compartidos y actualizaciones
 
