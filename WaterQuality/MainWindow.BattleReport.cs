@@ -553,7 +553,9 @@ namespace WaterQuality
                 var display = new Binding(field) { TargetNullValue = "—", StringFormat = numeric ? "{0:N0}" : null };
                 if (field is "Damage" or "PR" or "Experience")
                     style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
-                grid.Columns.Add(new DataGridTextColumn { Header = text(label), Binding = display, ElementStyle = style, SortMemberPath = field,
+                grid.Columns.Add(new DataGridTextColumn { Header = text(label),
+                    HeaderTemplate = Application.Current?.TryFindResource("ReportColumnCaption") as DataTemplate,
+                    Binding = display, ElementStyle = style, SortMemberPath = field,
                     MinWidth = min, Width = new DataGridLength(width, DataGridLengthUnitType.Star) });
             }
             Column("DataGridHeaderPlayer", "Name", 155, 2, false);

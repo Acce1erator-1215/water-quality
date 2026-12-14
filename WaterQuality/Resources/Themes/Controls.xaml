@@ -72,6 +72,11 @@
         <Setter Property="SelectionMode" Value="Single"/>
         <Setter Property="CanUserSortColumns" Value="False"/>
     </Style>
+    <DataTemplate x:Key="ReportColumnCaption">
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" ToolTip="{Binding}">
+            <TextBlock Text="{Binding}"/>
+        </Viewbox>
+    </DataTemplate>
     <Style TargetType="DataGridColumnHeader">
         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
         <Setter Property="Background" Value="{DynamicResource Surface}"/>

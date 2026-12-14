@@ -21,6 +21,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--languages"])
+        {
+            VerifyLanguages();
+            return;
+        }
         VerifySettingsMigration();
         if (args is ["--bench-replays", string benchRoot])
         {
@@ -119,6 +124,8 @@ internal static class Program
                 int uncovered = OnlineRecent.UncoveredReplays(report, scores);
                 Console.WriteLine($"Local replays outside online coverage: {uncovered}");
                 ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+                var app = new WaterQuality.App();
+                app.InitializeComponent();
                 var panel = new StackPanel();
                 WaterQuality.MainWindow.RenderOnlineRecent(panel, report, PersonalRating.LocalExpected(), range, scores);
                 panel.Measure(new Size(970, double.PositiveInfinity));
@@ -1340,6 +1347,59 @@ internal static class Program
         try { read(); }
         catch (FileFormatException) { return; }
         throw new InvalidOperationException("Invalid input was accepted");
+    }
+
+    private static void VerifyLanguages()
+    {
+        var app = new WaterQuality.App();
+        app.InitializeComponent();
+        var dictionaries = app.Resources.MergedDictionaries;
+        var baseline = dictionaries[0];
+        var languages = Enum.GetValues<Language>();
+        var settings = WaterQuality.Properties.Settings.Default;
+        var previous = settings.Language;
+        try
+        {
+            foreach (var language in languages)
+            {
+                string code = LanguageExt.GetNameByLanguage(language);
+                Check(LanguageExt.GetLanguageByName(code) == language, code);
+                if (language == Language.AUTO) continue;
+                var culture = System.Globalization.CultureInfo.GetCultureInfo(code.Replace('_', '-'));
+                Check(LanguageExt.FromCulture(culture) == language, culture.Name);
+                settings.Language = code;
+                var strings = LanguageExt.GetResourceDictionaryByLanguage(language);
+                dictionaries[0] = strings;
+                foreach (string key in baseline.Keys)
+                {
+                    Check(strings.Contains(key), $"{code} missing {key}");
+                    if (baseline[key] is not string source || strings[key] is not string text) continue;
+                    static string Slots(string value) => string.Join(",", System.Text.RegularExpressions.Regex
+                        .Matches(value, @"\{\d+\}").Select(m => m.Value).Order());
+                    Check(!string.IsNullOrWhiteSpace(text) && Slots(text) == Slots(source), $"{code} format {key}");
+                    if (source.Contains("{0}")) _ = System.Text.CompositeFormat.Parse(text);
+                }
+                Check(app.TryFindResource("ReportColumnCaption") is DataTemplate, "Report header template");
+                var dialog = new WaterQuality.ConfigWindow();
+                var combo = (ComboBox)dialog.FindName("ComboBoxInterfaceLanguage");
+                Check(combo.Items.Count == languages.Length && (string)combo.SelectedValue == code, code + " selector");
+                var tabs = (TabControl)dialog.FindName("SettingsTabs");
+                for (int i = 0; i < tabs.Items.Count; i++)
+                {
+                    tabs.SelectedIndex = i;
+                    dialog.ApplyTemplate();
+                    dialog.Measure(new Size(940, 706));
+                    dialog.Arrange(new Rect(0, 0, 940, 706));
+                }
+                Console.WriteLine($"{code}: {strings.Count} resources, {combo.Text}, {strings["PersonalRecent"]}");
+                dialog.Close();
+            }
+        }
+        finally
+        {
+            settings.Language = previous;
+            app.Shutdown();
+        }
     }
 
     private static void VerifySettingsMigration()

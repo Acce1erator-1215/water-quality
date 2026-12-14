@@ -19,8 +19,8 @@
     <system:String x:Key="DataGridToolTipWeighted">Weighted</system:String>
     <system:String x:Key="DataGridToolTipShip">Ship</system:String>
     <system:String x:Key="DataGridToolTipBattles">Battles</system:String>
-    <system:String x:Key="DataGridToolTipWinrate">Winrate</system:String>
-    <system:String x:Key="DataGridToolTipAvgExp">Avg. Exp.</system:String>
+    <system:String x:Key="DataGridToolTipWinrate">Win rate</system:String>
+    <system:String x:Key="DataGridToolTipAvgExp">Avg. XP</system:String>
     <system:String x:Key="DataGridToolTipAvgDmg">Avg. Dmg.</system:String>
     <system:String x:Key="DataGridToolTipSolo">Solo</system:String>
     <system:String x:Key="DataGridToolTipDiv2">Div 2</system:String>
@@ -67,24 +67,24 @@
     <system:String x:Key="ComboBoxItemLanguageAuto">Auto</system:String>
     <system:String x:Key="ComboBoxItemLanguageEnglish">English</system:String>
     <system:String x:Key="ComboBoxItemLanguageSimplifiedChinese">简体中文</system:String>
-    <system:String x:Key="ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending">Type/Tier/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemSortByShipTypeAndWinrateDescending">Type/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending">Tier/Type/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemSortByShipTierAndWinrateDescending">Tier/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemSortByWinrateDescending">Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemSortByWinrateAscending">Winrate ↑</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending">Type/Tier/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndWinrateDescending">Type/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending">Tier/Type/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndWinrateDescending">Tier/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateDescending">Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateAscending">Win rate ↑</system:String>
     <system:String x:Key="ComboBoxItemSortByBattlesDescending">Battles ↓</system:String>
     <system:String x:Key="ComboBoxItemSortByBattlesAscending">Battles ↑</system:String>
     <system:String x:Key="ComboBoxItemMirroredDisplayDisabled">Normal</system:String>
     <system:String x:Key="ComboBoxItemMirroredDisplayEnabled">Mirrored</system:String>
     <system:String x:Key="ComboBoxItemPlayerNamesVisible">Visible</system:String>
     <system:String x:Key="ComboBoxItemPlayerNamesHidden">Hidden</system:String>
-    <system:String x:Key="ComboBoxItemChartTypeWinrateAscending">Line: Winrate ↑</system:String>
-    <system:String x:Key="ComboBoxItemChartTypeWinrateDescending">Line: Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndWinrateDescending">Bar: Type/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemChartTypeShipTierAndWinrateDescending">Bar: Tier/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending">Bar: Type/Tier/Winrate ↓</system:String>
-    <system:String x:Key="ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending">Bar: Tier/Type/Winrate ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateAscending">Line: Win rate ↑</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateDescending">Line: Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndWinrateDescending">Bar: Type/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndWinrateDescending">Bar: Tier/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending">Bar: Type/Tier/Win rate ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending">Bar: Tier/Type/Win rate ↓</system:String>
     <system:String x:Key="ComboBoxItemServerAuto">Auto</system:String>
     <system:String x:Key="ComboBoxItemServerRU">RU</system:String>
     <system:String x:Key="ComboBoxItemServerEU">EU</system:String>
@@ -129,11 +129,11 @@
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">Maximum Retry<LineBreak/>Attempts on Error</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Software Version</system:String>
     <system:String x:Key="LabelShipListVersion">Ship List Version</system:String>
-    <system:String x:Key="LabelWinrateRangeSettings">Winrate Range Settings</system:String>
-    <system:String x:Key="LabelWinrateType">Winrate Type Used</system:String>
+    <system:String x:Key="LabelWinrateRangeSettings">Win rate Range Settings</system:String>
+    <system:String x:Key="LabelWinrateType">Win rate Type Used</system:String>
     <system:String x:Key="LabelColorStyle">Color Style</system:String>
     <system:String x:Key="LabelIcon">Icon</system:String>
-    <system:String x:Key="LabelApeIcon">Ape</system:String>
+    <system:String x:Key="LabelApeIcon">Low win rate</system:String>
     <system:String x:Key="LabelUnicumIcon">Unicum</system:String>
     <system:String x:Key="LabelHiddenIcon">Hidden / Unavailable</system:String>
     <system:String x:Key="LabelWatchIcon">on Watch List</system:String>
@@ -141,8 +141,8 @@
     <system:String x:Key="LabelColumnVisibilityAccount">Account</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">Weighted</system:String>
     <system:String x:Key="LabelColumnVisibilityShip">Ship</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Account Avg. Exp.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Ship Avg. Exp.</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Account Avg. XP</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Ship Avg. XP</system:String>
     <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Ship Avg. Dmg.</system:String>
     <system:String x:Key="LabelColumnVisibilityTag">Tag</system:String>
     <system:String x:Key="LabelFontSize">Font Size</system:String>
@@ -155,18 +155,18 @@
     <system:String x:Key="LabelInsertTemplateTag">Tag Insert</system:String>
     <system:String x:Key="LabelTemplateTag">Tag:</system:String>
     <system:String x:Key="LabelTagDefinition">Tag Definition</system:String>
-    <system:String x:Key="LabelApe">Ape =</system:String>
+    <system:String x:Key="LabelApe">Low win rate =</system:String>
     <system:String x:Key="LabelUnicum">Unicum =</system:String>
-    <system:String x:Key="LabelWinrate">Winrate</system:String>
+    <system:String x:Key="LabelWinrate">Win rate</system:String>
     <system:String x:Key="LabelBattles">Battles</system:String>
     <system:String x:Key="LabelAnd">And</system:String>
     <system:String x:Key="LabelBelow">Below</system:String>
     <system:String x:Key="LabelAbove">Above</system:String>
     <system:String x:Key="LabelDelimiter">Delimiter between Names (Default: White Space)</system:String>
-    <system:String x:Key="LabelWeightedWinrate">Weighted Winrate</system:String>
+    <system:String x:Key="LabelWeightedWinrate">Weighted Win rate</system:String>
     <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep1">Step 1: </system:String>
-    <system:String x:Key="LabelWeightedWinrateStep1Line1">Calculate Weighted Account Winrate by</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep1Line2">Solo, Div2 and Div3 Account Winrate.</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line1">Calculate Weighted Account Win rate by</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line2">Solo, Div2 and Div3 Account Win rate.</system:String>
     <system:String x:Key="LabelWeightedWinrateWeightMultiplier">Weight Multiplier</system:String>
     <system:String x:Key="LabelWeightedWinrateAccountSoloWeightMultiplier">Solo</system:String>
     <system:String x:Key="LabelWeightedWinrateAccountDiv2WeightMultiplier">Div 2</system:String>
@@ -176,24 +176,24 @@
     <system:String x:Key="LabelWeightedWinratePieChartDiv3">Div 3</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartShip">Ship</system:String>
     <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">Step 2: </system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line1">Calculate Weighted Winrate by</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line2">Weighted Account Winrate and Ship Winrate.</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Max Weight of Ship Winrate</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line1">Calculate Weighted Win rate by</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">Weighted Account Win rate and Ship Win rate.</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Max Weight of Ship Win rate</system:String>
     <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Ship Battles at Max Weight</system:String>
-    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Contribution of each Battle Type to Weighted Winrate</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Contribution of each Battle Type to Weighted Win rate</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(When Ship Battles ≥ Ship Battles at Max Weight)</system:String>
     <system:String x:Key="LabelAboutLine1">This software is completely free and open-source under the MIT license.</system:String>
     <system:String xml:space="preserve" x:Key="LabelAboutLine2Part1">Web: </system:String>
     <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  QQ Group: 1012624096 / 272868560</system:String>
     <system:String x:Key="LabelWatchList">Watch List</system:String>
     <system:String x:Key="LabelPositive">Positive</system:String>
-    <system:String x:Key="LabelNegtive">Negtive</system:String>
+    <system:String x:Key="LabelNegtive">Negative</system:String>
     <system:String x:Key="LabelCheater">Cheater / Bot</system:String>
     <system:String x:Key="LabelAPIType">API Type</system:String>
 
     <system:String x:Key="TabHeaderGeneral">General</system:String>
     <system:String x:Key="TabHeaderAppearance">Appearance</system:String>
-    <system:String x:Key="TabHeaderWinrateAndTag">Winrate &amp; Tag</system:String>
+    <system:String x:Key="TabHeaderWinrateAndTag">Win rate &amp; Tag</system:String>
     <system:String x:Key="TabHeaderTextOutput">Text Output</system:String>
     <system:String x:Key="TabHeaderTextOutputGeneralStatistics">(General Statistics)</system:String>
     <system:String x:Key="TabHeaderTextOutputParticularPlayerStatistics">(Particular Player Statistics)</system:String>
@@ -224,7 +224,7 @@
 
     <ToolTip x:Key="ToolTipWeightedWinrate">
         <TextBlock>
-            Weighted Winrate is an assessment of the potential performance of a player playing a particular ship, after taking into account the factor of playing in a division.
+            Weighted Win rate is an assessment of the potential performance of a player playing a particular ship, after taking into account the factor of playing in a division.
         </TextBlock>
     </ToolTip>
 
@@ -236,7 +236,7 @@
             <LineBreak/>
             Account Div3 Weight = Account Div3 Battles * Div3 Weight Multiplier
             <LineBreak/>
-            Account Weighted Winrate = (Account Solo Winrate * Account Solo Weight + Account Div2 Winrate * Account Div2 Weight + Account Div3 Winrate * Account Div3 Weight) / (Account Solo Weight + Account Div2 Weight + Account Div3 Weight)
+            Account Weighted Win rate = (Account Solo Win rate * Account Solo Weight + Account Div2 Win rate * Account Div2 Weight + Account Div3 Win rate * Account Div3 Weight) / (Account Solo Weight + Account Div2 Weight + Account Div3 Weight)
         </TextBlock>
     </ToolTip>
 
@@ -244,19 +244,19 @@
         <TextBlock>
             The Weight Multipliers adjust the weight of each division types, together with battles of each division types.
             <LineBreak/>
-            If all multipliers are equal, the Account Weighted Winrate will be equal to the Account Winrate.
+            If all multipliers are equal, the Account Weighted Win rate will be equal to the Account Win rate.
         </TextBlock>
     </ToolTip>
 
     <ToolTip x:Key="ToolTipWeightedWinrateStep2">
         <TextBlock>
-            Ship Weight = Max Weight of Ship Winrate / Ship Battles&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;(Ship Battles ＜ Ship Battles at Max Weight)
+            Ship Weight = Max Weight of Ship Win rate / Ship Battles&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;(Ship Battles ＜ Ship Battles at Max Weight)
             <LineBreak/>
-            &#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Max Weight of Ship Winrate&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;(Ship Battles ≥ Ship Battles at Max Weight)
+            &#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Max Weight of Ship Win rate&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;(Ship Battles ≥ Ship Battles at Max Weight)
             <LineBreak/>
             Account Weight = 1 - Ship Weight
             <LineBreak/>
-            Weighted Winrate = Account Weighted Winrate * Account Weight + Ship Winrate * Ship Weight
+            Weighted Win rate = Account Weighted Win rate * Account Weight + Ship Win rate * Ship Weight
         </TextBlock>
     </ToolTip>
 
@@ -264,7 +264,7 @@
         <TextBlock>
             No Color:
             <LineBreak/>
-            <Run Foreground="#000000" Background="#FFFFFF">Any Winrate</Run>
+            <Run Foreground="#000000" Background="#FFFFFF">Any Win rate</Run>
             <LineBreak/>
             <LineBreak/>
             4 Colors:
@@ -344,47 +344,47 @@
         </TextBlock>
     </ToolTip>
 
-    <system:String x:Key="ListItemAllyAvgAccountWinrate">Ally Avg. Account Winrate</system:String>
-    <system:String x:Key="ListItemAllyAvgWeightedWinrate">Ally Avg. Weighted Winrate</system:String>
+    <system:String x:Key="ListItemAllyAvgAccountWinrate">Ally Avg. Account Win rate</system:String>
+    <system:String x:Key="ListItemAllyAvgWeightedWinrate">Ally Avg. Weighted Win rate</system:String>
     <system:String x:Key="ListItemAllyAvgBattles">Ally Avg. Battles</system:String>
-    <system:String x:Key="ListItemEnemyAvgAccountWinrate">Enemy Avg. Account Winrate</system:String>
-    <system:String x:Key="ListItemEnemyAvgWeightedWinrate">Enemy Avg. Weighted Winrate</system:String>
+    <system:String x:Key="ListItemEnemyAvgAccountWinrate">Enemy Avg. Account Win rate</system:String>
+    <system:String x:Key="ListItemEnemyAvgWeightedWinrate">Enemy Avg. Weighted Win rate</system:String>
     <system:String x:Key="ListItemEnemyAvgBattles">Enemy Avg. Battles</system:String>
-    <system:String x:Key="ListItemAllyApeList">Ally Ape List</system:String>
+    <system:String x:Key="ListItemAllyApeList">Ally Low win rate list</system:String>
     <system:String x:Key="ListItemAllyUnicumList">Ally Unicum List</system:String>
     <system:String x:Key="ListItemAllyHiddenList">Ally Hidden List</system:String>
     <system:String x:Key="ListItemAllyPositiveWatchList">Ally Positive Watch List</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchList">Ally Negtive Watch List</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">Ally Negative Watch List</system:String>
     <system:String x:Key="ListItemAllyCheaterWatchList">Ally Cheater / Bot Watch List</system:String>
-    <system:String x:Key="ListItemAllyApeCount">Ally Ape Count</system:String>
+    <system:String x:Key="ListItemAllyApeCount">Ally Low win rate count</system:String>
     <system:String x:Key="ListItemAllyUnicumCount">Ally Unicum Count</system:String>
     <system:String x:Key="ListItemAllyHiddenCount">Ally Hidden Count</system:String>
     <system:String x:Key="ListItemAllyPositiveWatchCount">Ally Positive Watch Count</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchCount">Ally Negtive Watch Count</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">Ally Negative Watch Count</system:String>
     <system:String x:Key="ListItemAllyCheaterWatchCount">Ally Cheater / Bot Watch Count</system:String>
-    <system:String x:Key="ListItemEnemyApeList">Enemy Ape List</system:String>
+    <system:String x:Key="ListItemEnemyApeList">Enemy Low win rate list</system:String>
     <system:String x:Key="ListItemEnemyUnicumList">Enemy Unicum List</system:String>
     <system:String x:Key="ListItemEnemyHiddenList">Enemy Hidden List</system:String>
     <system:String x:Key="ListItemEnemyPositiveWatchList">Enemy Positive Watch List</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchList">Enemy Negtive Watch List</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">Enemy Negative Watch List</system:String>
     <system:String x:Key="ListItemEnemyCheaterWatchList">Enemy Cheater / Bot Watch List</system:String>
-    <system:String x:Key="ListItemEnemyApeCount">Enemy Ape Count</system:String>
+    <system:String x:Key="ListItemEnemyApeCount">Enemy Low win rate count</system:String>
     <system:String x:Key="ListItemEnemyUnicumCount">Enemy Unicum Count</system:String>
     <system:String x:Key="ListItemEnemyHiddenCount">Enemy Hidden Count</system:String>
     <system:String x:Key="ListItemEnemyPositiveWatchCount">Enemy Positive Watch Count</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Enemy Negtive Watch Count</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Enemy Negative Watch Count</system:String>
     <system:String x:Key="ListItemEnemyCheaterWatchCount">Enemy Cheater / Bot Watch Count</system:String>
-    <system:String x:Key="ListItemApeWinrateThreshold">Ape Winrate Threshold</system:String>
-    <system:String x:Key="ListItemUnicumWinrateThreshold">Unicum Winrate Threshold</system:String>
+    <system:String x:Key="ListItemApeWinrateThreshold">Low win rate threshold</system:String>
+    <system:String x:Key="ListItemUnicumWinrateThreshold">Unicum Win rate Threshold</system:String>
 
     <system:String x:Key="ListItemPlayerName">Player Name</system:String>
     <system:String x:Key="ListItemClanTag">Clan Tag</system:String>
     <system:String x:Key="ListItemShipName">Ship Name</system:String>
     <system:String x:Key="ListItemAccountBattles">Account Battles</system:String>
     <system:String x:Key="ListItemShipBattles">Ship Battles</system:String>
-    <system:String x:Key="ListItemAccountWinrate">Account Winrate</system:String>
-    <system:String x:Key="ListItemWeightedWinrate">Weighted Winrate</system:String>
-    <system:String x:Key="ListItemShipWinrate">Ship Winrate</system:String>
+    <system:String x:Key="ListItemAccountWinrate">Account Win rate</system:String>
+    <system:String x:Key="ListItemWeightedWinrate">Weighted Win rate</system:String>
+    <system:String x:Key="ListItemShipWinrate">Ship Win rate</system:String>
     <system:String x:Key="ListItemShipAvgDmg">Ship Avg. Damage</system:String>
 
     <system:String x:Key="ChkBoxSecondaryServerEnabled">Enemy server for cross-server clan battles</system:String>
@@ -401,7 +401,7 @@
     <system:String x:Key="NotificationMessageDataRetrieved">Data retrieved successfully.</system:String>
     <system:String x:Key="NotificationMessageFileError">The file opened is not a legal tempArenaInfo.json or .wowsreplay file.</system:String>
     <system:String x:Key="NotificationMessageServerAutoDetectionFailed">The game server auto detection has failed. Please select the game server manually in the config window. </system:String>
-    <system:String x:Key="NotificationMessageConnectionError">The connention to the Wargaming API has failed. Please check your network connection or try again later.</system:String>
+    <system:String x:Key="NotificationMessageConnectionError">The connection to the Wargaming API has failed. Please check your network connection or try again later.</system:String>
     <system:String x:Key="NotificationMessageJsonError">The format of the retrieved data is incorrect. Please check your network connection or try again later.</system:String>
     <system:String x:Key="NotificationMessageOtherError">An error has occurred. Read log files under the /Log/ folder for more information.</system:String>
     <system:String xml:space="preserve" x:Key="NotificationMessageRetrying">Retrying. Attempt </system:String>
@@ -435,7 +435,7 @@
     <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Check Details on WoWS Official Site</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSNumbers">Check Details on WoWS Numbers</system:String>
     <system:String x:Key="ContextMenuAddToWatchListPositive">Add to Watch List (Positive)</system:String>
-    <system:String x:Key="ContextMenuAddToWatchListNegtive">Add to Watch List (Negtive)</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListNegtive">Add to Watch List (Negative)</system:String>
     <system:String x:Key="ContextMenuAddToWatchListCheater">Add to Watch List (Cheater / Bot)</system:String>
     <system:String x:Key="ContextMenuRemoveFromWatchList">Remove from Watch List</system:String>
 
@@ -452,7 +452,7 @@
     <system:String x:Key="ColWR">Win rate</system:String>
     <system:String x:Key="ColDmg">Avg dmg</system:String>
     <system:String x:Key="ColSB">Ship battles</system:String>
-    <system:String x:Key="ColSW">Ship WR</system:String>
+    <system:String x:Key="ColSW">Ship win rate</system:String>
     <system:String x:Key="ColSD">Ship dmg</system:String>
     <system:String x:Key="WaitBattle">Waiting for battle</system:String>
     <system:String x:Key="WaitHint">Join a battle or open a replay to load both teams.</system:String>
@@ -642,7 +642,7 @@
     <system:String x:Key="PersonalRatingHelp">Personal Rating uses Random Battles with WoWS Numbers ship benchmarks. Counts show rated battles out of all battles.</system:String>
     <system:String x:Key="HistoryUnknownAccount">Unidentified account</system:String>
     <system:String x:Key="PersonalDays">Last {0} days</system:String>
-    <system:String x:Key="PersonalRecentTitle">Recent {0} days stats</system:String>
+    <system:String x:Key="PersonalRecentTitle">Last {0} days</system:String>
     <system:String x:Key="PersonalCoverage">Random Battles · Recorded results only. Hover over a value for its battle coverage.</system:String>
     <system:String x:Key="ReportHeaderColShip">Warship</system:String>
     <system:String x:Key="ReportSummaryColDmg">Dmg</system:String>

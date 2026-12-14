@@ -1,0 +1,787 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:system="clr-namespace:System;assembly=mscorlib">
+    <FontFamily x:Key="InterfaceFont">Segoe UI, Microsoft JhengHei UI</FontFamily>
+    <system:String x:Key="WindowTitleConfig">Настройки</system:String>
+    <system:String x:Key="WindowTitleWaterQuality">Water Quality</system:String>
+
+    <system:String x:Key="DataGridHeaderPlayer">Игрок</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsAccount">Аккаунт</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsWeighted">Взвешенный</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsShip">Корабль</system:String>
+    <system:String x:Key="DataGridHeaderTag">Тег</system:String>
+    <system:String x:Key="DataGridHeaderServer">Сервер</system:String>
+    <system:String x:Key="DataGridHeaderID">ID</system:String>
+    <system:String x:Key="DataGridHeaderName">Имя</system:String>
+    <system:String x:Key="DataGridHeaderTime">Время</system:String>
+    <system:String x:Key="DataGridHeaderMessage">Сообщение</system:String>
+    <system:String x:Key="DataGridToolTipAccount">Аккаунт</system:String>
+    <system:String x:Key="DataGridToolTipWeighted">Взвешенный</system:String>
+    <system:String x:Key="DataGridToolTipShip">Корабль</system:String>
+    <system:String x:Key="DataGridToolTipBattles">Бои</system:String>
+    <system:String x:Key="DataGridToolTipWinrate">Победы, %</system:String>
+    <system:String x:Key="DataGridToolTipAvgExp">Средний опыт</system:String>
+    <system:String x:Key="DataGridToolTipAvgDmg">Средний урон</system:String>
+    <system:String x:Key="DataGridToolTipSolo">Соло</system:String>
+    <system:String x:Key="DataGridToolTipDiv2">Отряд из 2</system:String>
+    <system:String x:Key="DataGridToolTipDiv3">Отряд из 3</system:String>
+
+    <system:String x:Key="WoWsNumbersServerUnknown">Сервер для этого боя определить не удалось. Проверьте путь к игре или сервер в «Настройки» → «Основные».</system:String>
+    <system:String x:Key="WoWsNumbersServerUnavailable">На WoWS Numbers нет профилей этого сервера.</system:String>
+    <system:String x:Key="WoWsNumbersPlayerNotFound">Публичный аккаунт этого игрока не найден.</system:String>
+    <system:String x:Key="WoWsNumbersOpenFailed">Не удалось открыть WoWS Numbers. Повторите попытку позже.</system:String>
+    <system:String x:Key="AutomaticUpdates">Загружайте и устанавливайте обновления автоматически</system:String>
+    <system:String x:Key="CheckForUpdates">Проверьте наличие обновлений</system:String>
+    <system:String x:Key="ReportIssue">Сообщить о проблеме</system:String>
+    <system:String x:Key="OpenIssueLog">Показать файл журнала</system:String>
+    <system:String x:Key="ReportIssueHint">Войдите в GitHub и перетащите свой снимок экрана и файл Log.txt в тот же отчет. Отчеты и вложения являются общедоступными, поэтому сначала проверьте их на наличие личной информации.</system:String>
+    <system:String x:Key="ReportIssueTemplate">### Описание проблемы&#xA;&#xA;&#xA;### Шаги для воспроизведения&#xA;&#xA;&#xA;### Снимок экрана + Log.txt&#xA;&#xA;Water Quality v{0}</system:String>
+    <system:String x:Key="ReportIssueOpenFailed">Не удалось открыть форму проблемы GitHub.</system:String>
+    <system:String x:Key="ReportIssueLogMissing">Пока нет журнала приложения, который можно было бы прикрепить.</system:String>
+    <system:String x:Key="ReportIssueLogOpenFailed">Не удалось открыть местоположение журнала приложения.</system:String>
+    <system:String x:Key="UpdateTitle">Обновление приложения</system:String>
+    <system:String x:Key="UpdateChecking">Проверка обновлений…</system:String>
+    <system:String x:Key="UpdateDownloading">Загрузка версии{0}</system:String>
+    <system:String x:Key="UpdateParallelDownloading">Загрузка параллельно...</system:String>
+    <system:String x:Key="UpdateResuming">Возобновление загрузки…</system:String>
+    <system:String x:Key="UpdateRetrying">Повторное подключение (попытка {0})…</system:String>
+    <system:String x:Key="UpdateVerifying">Загрузка завершена. Проверка обновления…</system:String>
+    <system:String x:Key="UpdatePreparing">Подготовка к установке. Приложение откроется в ближайшее время.</system:String>
+    <system:String x:Key="UpdateInstalled">Обновлено до {0}.</system:String>
+    <system:String x:Key="UpdateCurrent">Вы используете последнюю версию ({0}).</system:String>
+    <system:String x:Key="UpdateFailed">Не удалось завершить обновление. Проверьте подключение и доступное место на диске, затем еще раз проверьте наличие обновлений.</system:String>
+    <system:String x:Key="UpdateInstallFailed">Не удалось записать файлы обновления. Убедитесь, что папка приложения доступна для записи, и закройте все другие окна качества воды, прежде чем повторить попытку.</system:String>
+    <system:String x:Key="UpdatePackageFailed">Пакет обновления не прошел проверку. Проверьте наличие обновлений еще раз, чтобы повторить попытку.</system:String>
+    <system:String x:Key="UpdateServerBusy">Служба обновлений пока отклоняет запросы. Пожалуйста, повторите попытку позже.</system:String>
+    <system:String x:Key="BtnSave">Сохранить</system:String>
+    <system:String x:Key="BtnCancel">Отмена</system:String>
+    <system:String x:Key="BtnDefault">По умолчанию</system:String>
+    <system:String x:Key="BtnInsert">Вставить</system:String>
+    <system:String x:Key="BtnBrowse">Обзор</system:String>
+    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center" TextWrapping="Wrap">Проверить обновления</TextBlock>
+    <system:String x:Key="BtnRefresh">Обновить</system:String>
+    <system:String x:Key="BtnOpen">Открыть реплей</system:String>
+    <system:String x:Key="BtnConfig">Настройки</system:String>
+    <system:String x:Key="BtnScreenshot">Скриншот</system:String>
+
+    <system:String x:Key="ComboBoxItemLanguageAuto">Автоматически</system:String>
+    <system:String x:Key="ComboBoxItemLanguageEnglish">English</system:String>
+    <system:String x:Key="ComboBoxItemLanguageSimplifiedChinese">简体中文</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending">Тип/уровень/винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndWinrateDescending">Тип/Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending">Уровень/Тип/Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndWinrateDescending">Уровень/Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateDescending">Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateAscending">Винрейт ↑</system:String>
+    <system:String x:Key="ComboBoxItemSortByBattlesDescending">Бои ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByBattlesAscending">Бои ↑</system:String>
+    <system:String x:Key="ComboBoxItemMirroredDisplayDisabled">Нормальный</system:String>
+    <system:String x:Key="ComboBoxItemMirroredDisplayEnabled">Зеркальный</system:String>
+    <system:String x:Key="ComboBoxItemPlayerNamesVisible">Видимый</system:String>
+    <system:String x:Key="ComboBoxItemPlayerNamesHidden">Скрытый</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateAscending">Линия: Винрейт ↑</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateDescending">Линия: Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndWinrateDescending">Бар: Тип/Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndWinrateDescending">Панель: Уровень/Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending">Панель: Тип/Уровень/Винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending">Панель: уровень/тип/винрейт ↓</system:String>
+    <system:String x:Key="ComboBoxItemServerAuto">Автоматически</system:String>
+    <system:String x:Key="ComboBoxItemServerRU">RU</system:String>
+    <system:String x:Key="ComboBoxItemServerEU">EU</system:String>
+    <system:String x:Key="ComboBoxItemServerNA">NA</system:String>
+    <system:String x:Key="ComboBoxItemServerASIA">ASIA</system:String>
+    <system:String x:Key="ComboBoxItemServerCN">CN</system:String>
+    <system:String x:Key="ComboBoxItemAccountWinrate">Аккаунт</system:String>
+    <system:String x:Key="ComboBoxItemWeightedWinrate">Взвешенный</system:String>
+    <system:String x:Key="ComboBoxItemNoColor">Нет цвета</system:String>
+    <system:String x:Key="ComboBoxItem4Colors">4 цвета</system:String>
+    <system:String x:Key="ComboBoxItem8Colors">8 цветов</system:String>
+    <system:String x:Key="ComboBoxItemRainbow">Радуга</system:String>
+    <system:String x:Key="ComboBoxItemVisible">Видимый</system:String>
+    <system:String x:Key="ComboBoxItemFaded">Выцветший</system:String>
+    <system:String x:Key="ComboBoxItemCollapsed">Свернутый</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeVortex">Vortex API</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeWGPublic">WG Public API</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeWGPublicWithYuyukoProxy">Публичный API WG с прокси Yuyuko</system:String>
+
+    <system:String x:Key="LabelAllies">Союзники</system:String>
+    <system:String x:Key="LabelEnemies">Противники</system:String>
+    <system:String x:Key="LabelAverageData">Среднее</system:String>
+    <system:String x:Key="LabelAverageAccountWinrate">Аккаунт</system:String>
+    <system:String x:Key="LabelAverageWeightedWinrate">Взвешенный</system:String>
+    <system:String x:Key="LabelAverageBattleCount">Бои</system:String>
+    <system:String x:Key="LabelGamePathIsSet">Путь игры установлен</system:String>
+    <system:String x:Key="LabelGamePathIsNotSet">Путь к игре НЕ установлен</system:String>
+    <system:String x:Key="LabelChartType">Тип диаграммы:</system:String>
+    <system:String x:Key="LabelPlayerListSortBy">Список игроков Сортировать по:</system:String>
+    <system:String x:Key="LabelDisplayStyle">Стиль отображения:</system:String>
+    <system:String x:Key="LabelPlayerNames">Имена игроков:</system:String>
+    <system:String x:Key="LabelServer">Сервер</system:String>
+    <system:String x:Key="AutoStartWithGame">Запускать Water Quality вместе с World of Warships</system:String>
+    <system:String x:Key="AutoStartWithGameHint">Обнаруживает игру в фоновом режиме после входа в Windows, даже если это окно закрыто.</system:String>
+    <system:String x:Key="AutoStartGameFolderRequired">Выберите папку установки игры, содержащую WorldOfWarships.exe.</system:String>
+    <system:String x:Key="AutoStartSaveFailed">Не удалось обновить автоматический запуск.</system:String>
+    <system:String x:Key="AutoStartPathTooLong">Пути приложения и игры слишком длинные. Переместите любую установку на более короткий путь.</system:String>
+    <system:String x:Key="LabelGamePath">Папка игры</system:String>
+    <system:String x:Key="LabelInterfaceLanguage">Язык интерфейса</system:String>
+    <system:String x:Key="ShipNamesFollowInterface">Как в интерфейсе</system:String>
+    <system:String x:Key="LabelShipNameLanguage">Язык названий кораблей</system:String>
+    <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">Максимум повторов</TextBlock>
+    <system:String x:Key="LabelSoftwareVersion">Версия программного обеспечения</system:String>
+    <system:String x:Key="LabelShipListVersion">Версия списка отгрузки</system:String>
+    <system:String x:Key="LabelWinrateRangeSettings">Настройки диапазона винрейта</system:String>
+    <system:String x:Key="LabelWinrateType">Используемый тип винрейта</system:String>
+    <system:String x:Key="LabelColorStyle">Цвет Стиль</system:String>
+    <system:String x:Key="LabelIcon">Значок</system:String>
+    <system:String x:Key="LabelApeIcon">Низкий % побед</system:String>
+    <system:String x:Key="LabelUnicumIcon">Уникум</system:String>
+    <system:String x:Key="LabelHiddenIcon">Скрыто/Недоступно</system:String>
+    <system:String x:Key="LabelWatchIcon">в списке наблюдения</system:String>
+    <system:String x:Key="LabelColumnVisibility">Видимость столбца</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccount">Аккаунт</system:String>
+    <system:String x:Key="LabelColumnVisibilityWeighted">Взвешенный</system:String>
+    <system:String x:Key="LabelColumnVisibilityShip">Корабль</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Средн. по аккаунту Эксп.</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Корабль в среднем. Эксп.</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Корабль в среднем. Урон.</system:String>
+    <system:String x:Key="LabelColumnVisibilityTag">Тег</system:String>
+    <system:String x:Key="LabelFontSize">Размер шрифта</system:String>
+    <system:String x:Key="LabelFontSizePlayerColumn">Столбец игрока</system:String>
+    <system:String x:Key="LabelFontSizeStatisticsColumn">Столбец статистики</system:String>
+    <system:String x:Key="LabelFontSizeDetailedStatistics">Подробная статистика</system:String>
+    <system:String x:Key="LabelFontSizeOutputText">Выходной текст</system:String>
+    <system:String x:Key="LabelOutputTextTemplateGeneralStatistics">Выходной текстовый шаблон (общая статистика)</system:String>
+    <system:String x:Key="LabelOutputTextTemplateParticularPlayerStatistics">Шаблон вывода текста (конкретная статистика игрока)</system:String>
+    <system:String x:Key="LabelInsertTemplateTag">Вставка тега</system:String>
+    <system:String x:Key="LabelTemplateTag">Тег:</system:String>
+    <system:String x:Key="LabelTagDefinition">Определение тега</system:String>
+    <system:String x:Key="LabelApe">Низкий % побед =</system:String>
+    <system:String x:Key="LabelUnicum">Уникум =</system:String>
+    <system:String x:Key="LabelWinrate">Победы, %</system:String>
+    <system:String x:Key="LabelBattles">Бои</system:String>
+    <system:String x:Key="LabelAnd">И</system:String>
+    <system:String x:Key="LabelBelow">Ниже</system:String>
+    <system:String x:Key="LabelAbove">Выше</system:String>
+    <system:String x:Key="LabelDelimiter">Разделитель между именами (по умолчанию: пробел)</system:String>
+    <system:String x:Key="LabelWeightedWinrate">Взвешенный винрейт</system:String>
+    <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep1">Шаг 1: </system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line1">Рассчитать взвешенный винрейт аккаунта по</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line2">Винрейт аккаунтов Solo, Div2 и Div3.</system:String>
+    <system:String x:Key="LabelWeightedWinrateWeightMultiplier">Множитель веса</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountSoloWeightMultiplier">Соло</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountDiv2WeightMultiplier">Отряд из 2</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountDiv3WeightMultiplier">Отряд из 3</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartSolo">Соло</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDiv2">Отряд из 2</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDiv3">Отряд из 3</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartShip">Корабль</system:String>
+    <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">Шаг 2: </system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line1">Рассчитать взвешенный винрейт по</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">Взвешенный винрейт аккаунта и винрейт кораблей.</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Максимальный вес корабля, процент побед</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Корабельные бои максимального веса</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Вклад каждого типа боя в взвешенный процент побед</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(Когда «Корабельные сражения» ≥ «Корабельные сражения при максимальном весе»)</system:String>
+    <system:String x:Key="LabelAboutLine1">Это программное обеспечение полностью бесплатное и имеет открытый исходный код по лицензии MIT.</system:String>
+    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part1">Интернет: </system:String>
+    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  Группа QQ: 1012624096/272868560</system:String>
+    <system:String x:Key="LabelWatchList">Список наблюдения</system:String>
+    <system:String x:Key="LabelPositive">Позитивный</system:String>
+    <system:String x:Key="LabelNegtive">Отрицательный</system:String>
+    <system:String x:Key="LabelCheater">Мошенник/Бот</system:String>
+    <system:String x:Key="LabelAPIType">Тип API</system:String>
+
+    <system:String x:Key="TabHeaderGeneral">Общие</system:String>
+    <system:String x:Key="TabHeaderAppearance">Внешний вид</system:String>
+    <system:String x:Key="TabHeaderWinrateAndTag">Винрейт и тег</system:String>
+    <system:String x:Key="TabHeaderTextOutput">Текстовый вывод</system:String>
+    <system:String x:Key="TabHeaderTextOutputGeneralStatistics">(Общая статистика)</system:String>
+    <system:String x:Key="TabHeaderTextOutputParticularPlayerStatistics">(Особая статистика игрока)</system:String>
+    <system:String x:Key="TabHeaderWatchList">Список наблюдения</system:String>
+    <system:String x:Key="TabHeaderAdvanced">Расширенный</system:String>
+
+    <ToolTip x:Key="ToolTipGamePath">
+        <TextBlock>
+            Рекомендуется использовать раскрывающуюся кнопку справа для выбора автоматически определяемого игрового пути.
+            <LineBreak/>
+            Пожалуйста, выберите папку с игрой (где находится WorldOfWarships.exe) вместо папки воспроизведения, если вы решите сделать это вручную.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipMaximumRetryAttemptsOnError">
+        <TextBlock>
+            Если при получении данных произойдет ошибка, программа повторит попытку указанное количество раз.
+            <LineBreak/>
+            Установите значение 0, чтобы отключить повторные попытки.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWinrateTypeUsed">
+        <TextBlock>
+            Выбранный тип винрейта будет отображаться на графике и использоваться для назначения тегов.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrate">
+        <TextBlock>
+            Взвешенный винрейт — это оценка потенциальной результативности игрока, играющего на конкретном корабле, после учета фактора игры в дивизионе.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateStep1">
+        <TextBlock>
+            Вес одиночной учетной записи = Одиночные бои на учетной записи * Множитель одиночного веса
+            <LineBreak/>
+            Вес аккаунта Div2 = Бои на аккаунте Div2 * Множитель веса Div2
+            <LineBreak/>
+            Вес аккаунта Div3 = Бои на аккаунте Div3 * Множитель веса Div3
+            <LineBreak/>
+            Взвешенный процент побед на учетной записи = (Верный процент индивидуальной учетной записи * Вес индивидуальной учетной записи + Винрейт учетной записи Div2 * Вес учетной записи Div2 + Винрейт учетной записи Div3 * Вес учетной записи Div3) / (Вес индивидуальной учетной записи + Вес учетной записи Div2 + Вес учетной записи Div3)
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateWeightMultiplier">
+        <TextBlock>
+            Множители веса регулируют вес каждого типа дивизии, а также боёв каждого типа дивизии.
+            <LineBreak/>
+            Если все множители равны, взвешенный винрейт аккаунта будет равен винрейту аккаунта.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateStep2">
+        <TextBlock>
+            Вес корабля = Максимальный вес победного корабля / Битвы кораблей (Битвы кораблей ＜ Бои кораблей при максимальном весе)
+            <LineBreak/>
+            Максимальный вес корабля, процент побед (корабельные бои ≥ корабельные бои с максимальным весом)
+            <LineBreak/>
+            Вес аккаунта = 1 - Вес корабля
+            <LineBreak/>
+            Взвешенный винрейт = Взвешенный винрейт аккаунта * Вес аккаунта + Винрейт корабля * Вес корабля
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipColorStyle">
+        <TextBlock>
+            Нет цвета:
+            <LineBreak/>
+            <Run Foreground="#000000" Background="#FFFFFF">Любой винрейт</Run>
+            <LineBreak/>
+            <LineBreak/>
+            4 цвета:
+            <LineBreak/>
+            <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FFC71F">47%-52%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#318000">52%-60%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#D042F3">＞60%</Run>
+            <LineBreak/>
+            <LineBreak/>
+            8 цветов (определение чисел WoWS):
+            <LineBreak/>
+            <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FE7903">47%-49%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FFC71F">49%-52%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#44B300">52%-54%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#318000">54%-56%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#02C9B3">56%-60%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#D042F3">60%-65%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#A00DC5">＞65%</Run>
+            <LineBreak/>
+            <LineBreak/>
+            Радуга (Цвета Бесконечности):
+            <LineBreak/>
+            Постоянно меняется от <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run> чтобы <Run Foreground="#FFFFFF" Background="#CC00FF">＞65%</Run>
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipGeneralStatistics">
+        <TextBlock>
+            Этот шаблон управляет текстом, генерируемым в текстовом поле вывода (правый нижний угол) при начале битвы или открытии файла повтора.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipParticularPlayerStatistics">
+        <TextBlock>
+            Этот шаблон управляет текстом, который вы получите при копировании статистики конкретного игрока (щелкните правой кнопкой мыши по игроку -&gt; Копировать статистику игрока).
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWatchList">
+        <TextBlock>
+            Это все игроки из вашего списка наблюдения (щелкните правой кнопкой мыши по игроку -&gt; Добавить в список наблюдения).
+            <LineBreak/>
+            Щелкните правой кнопкой мыши по игроку, чтобы проверить его статистику на веб-сайтах или удалить его из списка наблюдения.
+            <LineBreak/>
+            Список наблюдения сохраняется в файле WatchList.json в папке программного обеспечения.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipAPIType">
+        <TextBlock>
+            Vortex API: поддерживаются все новые функции, поддерживаются все серверы.
+            <LineBreak/>
+            WG Public API: некоторые новые функции могут не поддерживаться. Серверы RU и CN не поддерживаются. Выбор будет проигнорирован, и на этих серверах будет использоваться Vortex API.
+            <LineBreak/>
+            Публичный API WG с прокси-сервером Yuyuko: то же, что и общедоступный API WG, но может быть более стабильным в определенных сетевых средах в Китае.
+            <LineBreak/>
+            <LineBreak/>
+            Рекомендуется выбирать другие параметры только в том случае, если вы продолжаете получать ошибки с API Vortex.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipEnableYuyukoAPIPush">
+        <TextBlock>
+            Передавайте данные боя на другие устройства с помощью Yuyuko API для более удобного просмотра. (Клиент находится в разработке)
+            <LineBreak/>
+            Если этот параметр выбран, важные данные каждого сражения (список имен игроков, UID, кланов, идентификаторов кораблей и т. д.) будут отправляться на сервер Ююко.
+            <LineBreak/>
+            Никакая личная информация не собирается.
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipDebugMode">
+        <TextBlock>
+            Создайте более подробный журнал для отладки.
+        </TextBlock>
+    </ToolTip>
+
+    <system:String x:Key="ListItemAllyAvgAccountWinrate">Союзник Среднее Винрейт аккаунта</system:String>
+    <system:String x:Key="ListItemAllyAvgWeightedWinrate">Союзник Среднее Взвешенный винрейт</system:String>
+    <system:String x:Key="ListItemAllyAvgBattles">Союзник Среднее Битвы</system:String>
+    <system:String x:Key="ListItemEnemyAvgAccountWinrate">Враг Средн. Винрейт аккаунта</system:String>
+    <system:String x:Key="ListItemEnemyAvgWeightedWinrate">Враг Средн. Взвешенный винрейт</system:String>
+    <system:String x:Key="ListItemEnemyAvgBattles">Враг Средн. Битвы</system:String>
+    <system:String x:Key="ListItemAllyApeList">Союзники · Низкий % побед</system:String>
+    <system:String x:Key="ListItemAllyUnicumList">Союзники · Уникум</system:String>
+    <system:String x:Key="ListItemAllyHiddenList">Скрытый список союзников</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">Список наблюдения за союзниками</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">Список наблюдения за негативными союзниками</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">Список мошенников/ботов-союзников</system:String>
+    <system:String x:Key="ListItemAllyApeCount">Союзники · Низкий % побед (#)</system:String>
+    <system:String x:Key="ListItemAllyUnicumCount">Союзники · Уникум (#)</system:String>
+    <system:String x:Key="ListItemAllyHiddenCount">Союзник, скрытый граф</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">Положительное количество просмотров союзников</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">Отрицательное количество просмотров союзников</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">Мошенник союзников / Количество просмотров ботов</system:String>
+    <system:String x:Key="ListItemEnemyApeList">Противники · Низкий % побед</system:String>
+    <system:String x:Key="ListItemEnemyUnicumList">Противники · Уникум</system:String>
+    <system:String x:Key="ListItemEnemyHiddenList">Скрытый список врагов</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">Список наблюдения за врагами</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">Список наблюдения за врагами</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">Список наблюдения за врагами-мошенниками/ботами</system:String>
+    <system:String x:Key="ListItemEnemyApeCount">Противники · Низкий % побед (#)</system:String>
+    <system:String x:Key="ListItemEnemyUnicumCount">Противники · Уникум (#)</system:String>
+    <system:String x:Key="ListItemEnemyHiddenCount">Скрытый счетчик врагов</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">Положительное количество просмотров противника</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Отрицательное количество просмотров противника</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">Число просмотров вражеских мошенников/ботов</system:String>
+    <system:String x:Key="ListItemApeWinrateThreshold">Низкий % побед (%)</system:String>
+    <system:String x:Key="ListItemUnicumWinrateThreshold">Уникум (%)</system:String>
+
+    <system:String x:Key="ListItemPlayerName">Имя игрока</system:String>
+    <system:String x:Key="ListItemClanTag">Клановый тег</system:String>
+    <system:String x:Key="ListItemShipName">Название корабля</system:String>
+    <system:String x:Key="ListItemAccountBattles">Битвы за аккаунты</system:String>
+    <system:String x:Key="ListItemShipBattles">Корабельные сражения</system:String>
+    <system:String x:Key="ListItemAccountWinrate">Винрейт аккаунта</system:String>
+    <system:String x:Key="ListItemWeightedWinrate">Взвешенный винрейт</system:String>
+    <system:String x:Key="ListItemShipWinrate">Винрейт корабля</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">Корабль в среднем. Урон</system:String>
+
+    <system:String x:Key="ChkBoxSecondaryServerEnabled">Вражеский сервер для межсерверных клановых боёв</system:String>
+    <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">Проверка обновлений при запуске</system:String>
+    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">Включайте имена игроков, только если существуют повторяющиеся корабли.</system:String>
+    <system:String x:Key="ChkBoxExcludeYourself">Исключите себя</system:String>
+    <system:String x:Key="ChkBoxUnlockOutputTextbox">Разблокировать текстовое поле вывода</system:String>
+    <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">Автоматическое копирование выходного текста в буфер обмена</system:String>
+    <system:String x:Key="ChkBoxUseOldAPI">Использовать старый API</system:String>
+    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">Включить службу Push Yuyuko API (бета)</system:String>
+    <system:String x:Key="ChkBoxEnableDebugMode">Включить режим отладки</system:String>
+
+    <system:String x:Key="NotificationMessageRetrivingData">Получение данных с сервера, пожалуйста, подождите...</system:String>
+    <system:String x:Key="NotificationMessageDataRetrieved">Данные успешно получены.</system:String>
+    <system:String x:Key="NotificationMessageFileError">Открытый файл не является допустимым файлом tempArenaInfo.json или .wowsreplay.</system:String>
+    <system:String x:Key="NotificationMessageServerAutoDetectionFailed">Не удалось выполнить автоматическое определение игрового сервера. Пожалуйста, выберите игровой сервер вручную в окне конфигурации. </system:String>
+    <system:String x:Key="NotificationMessageConnectionError">Не удалось подключиться к Wargaming API. Пожалуйста, проверьте сетевое соединение или повторите попытку позже.</system:String>
+    <system:String x:Key="NotificationMessageJsonError">Неверный формат полученных данных. Пожалуйста, проверьте сетевое соединение или повторите попытку позже.</system:String>
+    <system:String x:Key="NotificationMessageOtherError">Произошла ошибка. Для получения дополнительной информации прочитайте файлы журналов в папке /Log/.</system:String>
+    <system:String xml:space="preserve" x:Key="NotificationMessageRetrying">Повторная попытка. Попытка </system:String>
+    <system:String x:Key="NotificationMessageAttempt">.</system:String>
+    <system:String x:Key="NotificationMessageMaximumAttemptsReached">Достигнуто максимальное количество попыток. Прерывание.</system:String>
+    <system:String xml:space="preserve" x:Key="NotificationMessageScreenshotIsSavedTo">Скриншот сохраняется в </system:String>
+    <system:String x:Key="NotificationMessagePeriod">.</system:String>
+    <system:String x:Key="NotificationMessageSoftwareUpdateDownloading">Идет загрузка обновления программного обеспечения, пожалуйста, подождите...</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">Загружается обновление списка поставок, подождите...</system:String>
+    <system:String x:Key="NotificationMessageSoftwareUpdateComplete">Обновление программного обеспечения завершено и будет закрыто. Запустите еще раз, чтобы использовать последнюю версию.</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateComplete">Обновление списка поставок завершено.</system:String>
+    <system:String x:Key="NotificationMessageUpdateConnectionError">Не удалось подключиться к серверу обновлений. Пожалуйста, проверьте сетевое соединение или повторите попытку позже.</system:String>
+    <system:String x:Key="NotificationMessageUpdateFileHashError">Файл, загруженный с сервера обновлений, поврежден. Пожалуйста, проверьте сетевое соединение или повторите попытку позже.</system:String>
+
+    <system:String x:Key="MsgBoxError">Ошибка</system:String>
+    <system:String x:Key="MsgBoxInputError">Входное значение неверно.</system:String>
+    <system:String x:Key="MsgBoxGamePathErrorConfirmation">WorldOfWarships.exe не обнаружен в выбранной папке. Возможно, путь к игре указан неправильно. (Например, вы выбрали подпапку \replay вместо корневой папки игры.) Все равно ее использовать? </system:String>
+    <system:String x:Key="MsgBoxConfirmation">Подтверждение</system:String>
+    <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">Я обещаю, что НЕ буду отправлять сообщения, нарушающие Лицензионное соглашение и/или Правила игры и клана World of Warships, по общедоступным внутриигровым каналам.</system:String>
+    <system:String x:Key="MsgBoxUpdate">Обновить</system:String>
+    <system:String x:Key="MsgBoxSoftwareUpdateFound">Обнаружено обновление программного обеспечения.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateFound">Обнаружено обновление списка поставок.</system:String>
+    <system:String x:Key="MsgBoxUpdatesNotFound">Программное обеспечение и список поставок обновлены.</system:String>
+    <system:String xml:space="preserve" x:Key="MsgBoxCurrentVersion">Текущая версия: </system:String>
+    <system:String xml:space="preserve" x:Key="MsgBoxLatestVersion">Последняя версия: </system:String>
+    <system:String x:Key="MsgBoxUpdateComfirm">Обновить?</system:String>
+    <system:String x:Key="MsgBoxSoftwareUpdateComplete">Обновление программного обеспечения завершено и будет закрыто. Запустите еще раз, чтобы использовать последнюю версию.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateComplete">Обновление списка поставок завершено.</system:String>
+
+    <system:String x:Key="ContextMenuCopyPlayerStatistics">Копировать статистику игрока</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Подробности на официальном сайте WoWS.</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">Открыть в WoWS Numbers</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListPositive">Добавить в список наблюдения (Положительный)</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListNegtive">Добавить в список наблюдения (негативный)</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListCheater">Добавить в список наблюдения (Читер/Бот)</system:String>
+    <system:String x:Key="ContextMenuRemoveFromWatchList">Удалить из списка наблюдения</system:String>
+
+    <system:String x:Key="StringNone">Нет</system:String>
+    <system:String x:Key="StringUnknownShip">Неизвестный корабль</system:String>
+
+    <system:String x:Key="ComboBoxItemLanguageTraditionalChinese">繁體中文</system:String>
+    <system:String x:Key="Roster">Команды</system:String>
+    <system:String x:Key="Analysis">Анализ</system:String>
+    <system:String x:Key="DarkMode">Темный режим</system:String>
+    <system:String x:Key="Compact">Обзор</system:String>
+    <system:String x:Key="ColShip">Корабль</system:String>
+    <system:String x:Key="ColBattles">Бои</system:String>
+    <system:String x:Key="ColWR">Победы, %</system:String>
+    <system:String x:Key="ColDmg">Средний урон</system:String>
+    <system:String x:Key="ColSB">Бои на корабле</system:String>
+    <system:String x:Key="ColSW">Победы на корабле, %</system:String>
+    <system:String x:Key="ColSD">Урон на корабле</system:String>
+    <system:String x:Key="WaitBattle">В ожидании битвы</system:String>
+    <system:String x:Key="WaitHint">Присоединяйтесь к бою или откройте повтор, чтобы загрузить обе команды.</system:String>
+    <system:String x:Key="Summary">Сводка боя</system:String>
+    <system:String x:Key="LogTitle">Журнал активности</system:String>
+    <system:String x:Key="TeamRate">Средний % побед</system:String>
+    <system:String x:Key="TeamWeighted">Взвешенный % побед</system:String>
+    <system:String x:Key="TeamBattles">Средние бои</system:String>
+    <system:String x:Key="LanguageLabel">Язык</system:String>
+    <system:String x:Key="History">История боёв</system:String>
+    <system:String x:Key="Export">Экспорт CSV</system:String>
+    <system:String x:Key="Layout">Сменить состав команды</system:String>
+    <system:String x:Key="SearchMatches">Дата поиска, карта или корабль</system:String>
+    <system:String x:Key="NoMatches">Нет совпадений</system:String>
+    <system:String x:Key="HistoryModeFilter">Режим</system:String>
+    <system:String x:Key="HistoryOutcomeFilter">Результат</system:String>
+    <system:String x:Key="HistoryFilterAll">Все</system:String>
+    <system:String x:Key="HistoryModeRandom">Случайные бои</system:String>
+    <system:String x:Key="HistoryModeOther">Другие режимы</system:String>
+    <system:String x:Key="HistoryExportList">Экспортировать отфильтрованную историю</system:String>
+    <system:String x:Key="HistoryFilteredCount">{0} из {1} совпадений</system:String>
+    <system:String x:Key="HistoryMap">Карта</system:String>
+    <system:String x:Key="HistoryBattleDamage">Нанесённый урон</system:String>
+    <system:String x:Key="HistoryBattleFrags">Уничтожено кораблей</system:String>
+    <system:String x:Key="HistoryBattlePlanes">Сбито самолётов</system:String>
+    <system:String x:Key="HistoryExportFailed">Не удалось сохранить историю матчей в формате CSV.</system:String>
+    <system:String x:Key="HistoryDailyAllRandom">Ежедневные сводки включают все случайные бои в этот день.</system:String>
+    <system:String x:Key="AnalysisShipComparison">Сравнение классов кораблей</system:String>
+    <system:String x:Key="AnalysisShipClass">Класс корабля</system:String>
+    <system:String x:Key="AnalysisUnknownShipClass">Неизвестный класс</system:String>
+    <system:String x:Key="AnalysisClassSummary">Корабли: {0} · {1} WR ({2}/{0})</system:String>
+    <system:String x:Key="AnalysisTeamDistribution">{0} · Охват выигрышей {1}/{2} · Средн. процент побед {3} · Медианный процент побед {4} · Сред. урон {5}</system:String>
+    <system:String x:Key="NoBattleToRefresh">Нет битвы за обновление.</system:String>
+    <system:String x:Key="LocalBattle">Локальное совпадение</system:String>
+    <system:String x:Key="LayoutShort">Макет</system:String>
+    <system:String x:Key="NoSearchResults">Нет подходящих боев</system:String>
+    <system:String x:Key="ClearSearch">Очистить поиск</system:String>
+    <system:String x:Key="MatchCount">{0} совпадений</system:String>
+    <system:String x:Key="SidebarResize">Перетащите, чтобы изменить размер навигации</system:String>
+    <system:String x:Key="ZoomOutHint">Уменьшить масштаб</system:String>
+    <system:String x:Key="ZoomInHint">Увеличить масштаб</system:String>
+    <system:String x:Key="ZoomResetHint">Сбросить до 100 %</system:String>
+    <system:String x:Key="FeaturedFonts">Рекомендуемые шрифты</system:String>
+    <system:String x:Key="ShowAllFonts">Показать все шрифты</system:String>
+    <system:String x:Key="BackgroundPresets">Пресеты фона</system:String>
+    <system:String x:Key="PresetGraphite">Графит</system:String>
+    <system:String x:Key="PresetMidnight">Полночь</system:String>
+    <system:String x:Key="PresetHarbor">Гавань</system:String>
+    <system:String x:Key="PresetLagoon">Лагуна</system:String>
+    <system:String x:Key="PresetPine">Сосна</system:String>
+    <system:String x:Key="PresetOlive">Оливковое</system:String>
+    <system:String x:Key="PresetSand">Песчаник</system:String>
+    <system:String x:Key="PresetTerra">Терракота</system:String>
+    <system:String x:Key="PresetMulberry">Шелковица</system:String>
+    <system:String x:Key="PresetIndigo">Сумеречный индиго</system:String>
+    <system:String x:Key="AppearanceTypography">Шрифты и размер</system:String>
+    <system:String x:Key="UseCustomFont">Использовать собственный шрифт</system:String>
+    <system:String x:Key="FontSample">Статистика команды · Разрушительный удар ds(202)</system:String>
+    <system:String x:Key="AppearanceBackground">Фон и прозрачность</system:String>
+    <system:String x:Key="UseBackgroundColor">Пользовательский цвет</system:String>
+    <system:String x:Key="ChooseBackgroundColor">Выберите цвет…</system:String>
+    <system:String x:Key="UseBackgroundImage">Фоновое изображение</system:String>
+    <system:String x:Key="ImageVisibility">Видимость изображения</system:String>
+    <system:String x:Key="UseGlass">Включить полупрозрачное стекло</system:String>
+    <system:String x:Key="GlassTransparency">Прозрачность стекла</system:String>
+    <system:String x:Key="InvalidBackgroundColor">Введите шестизначный цвет, например #264052.</system:String>
+    <system:String x:Key="InvalidBackgroundImage">Выберите читаемое изображение PNG, JPEG, BMP, GIF или TIFF.</system:String>
+    <system:String x:Key="BackgroundImageLabel">Фоновое изображение</system:String>
+    <system:String x:Key="ShowDevastatingStrikes">Показывать число достижений «Сокрушительный удар»</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">Общая сумма текущего счета для Devasting Strike</system:String>
+    <system:String x:Key="KarmaLabel">Карма</system:String>
+    <system:String x:Key="HideSidebar">Скрыть боковую панель</system:String>
+    <system:String x:Key="ShowSidebar">Показать боковую панель</system:String>
+    <system:String x:Key="HistoryWin">Победа</system:String>
+    <system:String x:Key="HistoryLoss">Поражение</system:String>
+    <system:String x:Key="HistoryDraw">Ничья</system:String>
+    <system:String x:Key="HistoryUnknown">Неизвестно</system:String>
+    <system:String x:Key="OpenHistoryMatch">Показать на главном экране</system:String>
+    <system:String x:Key="HistoryTierRange">Уровни</system:String>
+    <system:String x:Key="ReplayOnlyHistory">Локальный повтор</system:String>
+    <system:String x:Key="QueryCurrentKarma">Запросить снова</system:String>
+    <system:String x:Key="CurrentKarmaLabel">Текущая карма</system:String>
+    <system:String x:Key="HistoricalKarmaMissing">Карма не была сохранена для этого матча.</system:String>
+    <system:String x:Key="QueryingKarma">Поиск текущей кармы</system:String>
+    <system:String x:Key="CurrentKarmaNote">Добавлены текущие данные (бирюзовые числа обозначают текущую карму)</system:String>
+    <system:String x:Key="KarmaUnavailable">Дополнительные данные отсутствуют</system:String>
+    <system:String x:Key="CurrentClanColorLabel">Текущий цвет клана</system:String>
+    <system:String x:Key="QueryReplayStats">Посмотреть текущую статистику</system:String>
+    <system:String x:Key="QueryingReplayStats">Ищу текущую статистику…</system:String>
+    <system:String x:Key="ReplayStatsExplanation">Сохранился только состав повторов. Вы можете посмотреть текущие показатели побед, урон, кланы и карму.</system:String>
+    <system:String x:Key="CurrentReplayStats">Текущая статистика (посмотрел)</system:String>
+    <system:String x:Key="ReplayStatsPartial">Некоторая статистика недоступна</system:String>
+    <system:String x:Key="ReplayStatsFailed">Поиск не удался. Оригинальный состав все еще доступен.</system:String>
+    <system:String x:Key="AutoReplayProgress">Автоматический поиск {0}/{1}</system:String>
+    <system:String x:Key="AutoReplayRetry">Ожидается повторная попытка · {0}/{1}</system:String>
+    <system:String x:Key="AutoReplayUnavailable">Поиск приостановлен. Скоро повторим попытку.</system:String>
+    <system:String x:Key="ReplayProgressLabel">Воспроизвести ход поиска</system:String>
+    <system:String x:Key="HistoryMatches">Бои по дням</system:String>
+    <system:String x:Key="HistoryUnknownDate">Неизвестная дата</system:String>
+    <system:String x:Key="HistoryWinsCount">{0} поб.</system:String>
+    <system:String x:Key="HistoryLossesCount">{0} пор.</system:String>
+    <system:String x:Key="HistoryDrawsCount">{0} нич.</system:String>
+    <system:String x:Key="HistoryUnknownCount">{0} не проверено</system:String>
+    <system:String x:Key="PersonalRecent">За период</system:String>
+    <system:String x:Key="PersonalOtherPlayer">Другой игрок</system:String>
+    <system:String x:Key="PersonalFindPlayer">Найти</system:String>
+    <system:String x:Key="PersonalUseLocal">Мой профиль</system:String>
+    <system:String x:Key="PersonalFavorites">Избранное</system:String>
+    <system:String x:Key="PersonalSaveFavorite">Добавить в избранное</system:String>
+    <system:String x:Key="PersonalRemoveFavorite">Удалить избранное</system:String>
+    <system:String x:Key="PersonalEnterPlayer">Введите имя игрока и выберите сервер.</system:String>
+    <system:String x:Key="PersonalStorageFailed">Не удалось прочитать или сохранить данные игрока на этом компьютере.</system:String>
+    <system:String x:Key="PersonalNoPlayerSnapshot">Нет проверенных боёв за этот период. Попробуйте более длительный период. Избранное собирает ежедневную статистику, пока приложение открыто.</system:String>
+    <system:String x:Key="PersonalSharedSince">Общий базовый план Vortex за этот период · {0}</system:String>
+    <system:String x:Key="PersonalLoadingOnlineHistory">Проверяем историю боев и локальные повторы…</system:String>
+    <system:String x:Key="PersonalOnlineCoverage">Ночная история Battle Intel · Только случайные бои. Недоступные метрики обозначаются знаком —.</system:String>
+    <system:String x:Key="PersonalOnlinePartial">Ночная история Battle Intel · Частичное освещение. Даты и итоги отражают доступные данные о случайных боях.</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">Ночная история Battle Intel · Частичное освещение. Все три дивизии случайных боев задействованы в течение {0}/{1} запрошенных календарных дней.</system:String>
+    <system:String x:Key="PersonalOnlineAvailable">Доступные даты: {0}</system:String>
+    <system:String x:Key="PersonalOnlineShipCoverage">Подробности о кораблях охватывают сражения {0}/{1}.</system:String>
+    <system:String x:Key="PersonalOnlineMissingFields">Фракции показывают бои с данными/общее количество боёв. — означает, что в источнике отсутствуют проверенные результаты за этот период.</system:String>
+    <system:String x:Key="PersonalLaterBattles">Включает {0} более поздних боев, подтвержденных снимками аккаунта.</system:String>
+    <system:String x:Key="PersonalNoVerifiedCounters">В этой истории не хватает BXP и убийств самолетов. Для этих боев нет совпадающих результатов повторов или различий в снимках.</system:String>
+    <system:String x:Key="PersonalPublicBattles">Ююко · {0} боёв с момента {1} + {2} ранее записанных боёв · Частичная история</system:String>
+    <system:String x:Key="PersonalReplayOnly">Только локальные повторы · Это записанные случайные бои этого игрока. Другие сражения могут отсутствовать.</system:String>
+    <system:String x:Key="PersonalVerifiedBaseXp">Подтвержденный базовый опыт</system:String>
+    <system:String x:Key="PersonalInferredBxp">≈ включает {0} подтвержденных и {1} предполагаемых боев · Подтвержденный средний BXP {2}</system:String>
+    <system:String x:Key="PersonalAverageBxp">Средний BXP {0}</system:String>
+    <system:String x:Key="PersonalSnapshotBxp">Vortex · {2} – {3} · Средний чистый опыт за {1} боёв — {0}</system:String>
+    <system:String x:Key="PersonalReplayBxp">Табло локальных повторов · ср. {0} BXP в {1} записанных боях</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">Воспроизведение BXP на корабле</system:String>
+    <system:String x:Key="PersonalTableBxpCoverage">Наведите указатель мыши на BXP, чтобы увидеть, в скольких боях подтверждены результаты.</system:String>
+    <system:String x:Key="PersonalOnlineBxpUnavailable">Онлайн-история не включает BXP. У этого игрока нет доступных для чтения результатов локальных повторов за выбранный период.</system:String>
+    <system:String x:Key="PersonalCheckingReplayBxp">Проверяю табло местных повторов…</system:String>
+    <system:String x:Key="PersonalSnapshotUnavailable">Полной разбивки за этот период нет.</system:String>
+    <system:String x:Key="PersonalSnapshotCoverage">Vortex · Случайные сражения между двумя отображаемыми снимками.</system:String>
+    <system:String x:Key="PersonalSnapshotPartialWindow">Vortex · Частичное покрытие дат. Первый сохраненный снимок новее начала выбранного периода.</system:String>
+    <system:String x:Key="PersonalSnapshotZeroBattles">Между этими двумя снимками нет новых случайных боев.</system:String>
+    <system:String x:Key="PersonalSavedSnapshots">Сохраненные снимки</system:String>
+    <system:String x:Key="PersonalNoSavedSnapshots">Для этой учетной записи не сохранено более ранних снимков.</system:String>
+    <system:String x:Key="PersonalSnapshotComparison">Сравнение снимков</system:String>
+    <system:String x:Key="PersonalUseSnapshot">Сравнить с выбранным</system:String>
+    <system:String x:Key="PersonalSnapshotIncompatible">Выбранный снимок невозможно сравнить с последними счетчиками. Выберите другой снимок или недавний период.</system:String>
+    <system:String x:Key="PersonalLifetimeBattles">Битвы на всю жизнь</system:String>
+    <system:String x:Key="PersonalSnapshotDivisionCoverage">Подробности о дивизии охватывают сражения {0}/{1}.</system:String>
+    <system:String x:Key="PersonalOnlineRecent">Показать онлайн-историю</system:String>
+    <system:String x:Key="PersonalShowSnapshots">Показать снимки Vortex</system:String>
+    <system:String x:Key="PersonalImportIsac">Импортировать снимок ISAC</system:String>
+    <system:String x:Key="PersonalImportCount">Импортировано новых снимков ({0}).</system:String>
+    <system:String x:Key="PersonalImportFailed">Импорт не удался. Выберите исходный файл &lt;идентификатор учетной записи&gt;.json из папки сервера ISAC плеера (Азия, ЕС или Северная Каролина).</system:String>
+    <system:String x:Key="PersonalOverall">За всё время</system:String>
+    <system:String x:Key="PersonalAccount">Игрок</system:String>
+    <system:String x:Key="PersonalPeriod">Период</system:String>
+    <system:String x:Key="PersonalNoAccount">В истории сражений не найдено ни одного аккаунта игрока.</system:String>
+    <system:String x:Key="PersonalNoRecent">Локальных боев в этот период не было.</system:String>
+    <system:String x:Key="PersonalResults">Результаты</system:String>
+    <system:String x:Key="PersonalServer">Сервер</system:String>
+    <system:String x:Key="PersonalQuery">Посмотреть статистику</system:String>
+    <system:String x:Key="PersonalOverallSource">Публичные игровые данные на всю жизнь. Случайные бои и дивизии.</system:String>
+    <system:String x:Key="PersonalMode">Отряд</system:String>
+    <system:String x:Key="PersonalWins">Победы</system:String>
+    <system:String x:Key="PersonalRandom">Все случайные бои</system:String>
+    <system:String x:Key="PersonalFrags">Ср. фраги</system:String>
+    <system:String x:Key="PersonalSurvival">Выживание</system:String>
+    <system:String x:Key="PersonalSelectServer">Выберите сервер этого игрока.</system:String>
+    <system:String x:Key="PersonalQueryHint">Посмотрите статистику жизни этого игрока.</system:String>
+    <system:String x:Key="PersonalLoading">Просмотр статистики аккаунта…</system:String>
+    <system:String x:Key="PersonalNotFound">Этот игрок не найден на выбранном сервере.</system:String>
+    <system:String x:Key="PersonalHidden">Статистика этого игрока является частной.</system:String>
+    <system:String x:Key="PersonalQueryFailed">Статистика временно недоступна. Попробуйте еще раз.</system:String>
+    <system:String x:Key="PersonalTier">Уровень</system:String>
+    <system:String x:Key="PersonalBaseXp">Чистый опыт</system:String>
+    <system:String x:Key="PersonalRating">PR</system:String>
+    <system:String x:Key="PersonalPlanes">Сбито за бой</system:String>
+    <system:String x:Key="PersonalByDivision">Соло и в отряде</system:String>
+    <system:String x:Key="PersonalDivisionUnknown">Дивизия не записана</system:String>
+    <system:String x:Key="PersonalByShip">По кораблям</system:String>
+    <system:String x:Key="PersonalByClass">По классам кораблей</system:String>
+    <system:String x:Key="PersonalByTier">Бои по уровням</system:String>
+    <system:String x:Key="PersonalShipClass">Класс корабля</system:String>
+    <system:String x:Key="PersonalNoShipStats">Подробности о корабле недоступны.</system:String>
+    <system:String x:Key="PersonalDestroyer">Эсминец</system:String>
+    <system:String x:Key="PersonalCruiser">Крейсер</system:String>
+    <system:String x:Key="PersonalBattleship">Линкор</system:String>
+    <system:String x:Key="PersonalCarrier">Авианосец</system:String>
+    <system:String x:Key="PersonalSubmarine">Подлодка</system:String>
+    <system:String x:Key="PersonalRatingHelp">PR рассчитывается по случайным боям при наличии эталонных значений WoWS Numbers для корабля. Дробь показывает число учтённых боёв и общее число боёв.</system:String>
+    <system:String x:Key="HistoryUnknownAccount">Неопознанный аккаунт</system:String>
+    <system:String x:Key="PersonalDays">За {0} дн.</system:String>
+    <system:String x:Key="PersonalRecentTitle">Статистика за {0} дн.</system:String>
+    <system:String x:Key="PersonalCoverage">Случайные бои · Только записанные результаты. Наведите указатель мыши на значение освещения боя.</system:String>
+    <system:String x:Key="ReportHeaderColShip">Корабль</system:String>
+    <system:String x:Key="ReportSummaryColDmg">Урон</system:String>
+    <system:String x:Key="ReportHeaderColBattles">Бои</system:String>
+    <system:String x:Key="ReportHeaderPersonalBaseXp">BXP</system:String>
+    <system:String x:Key="ReportHeaderColDmg">Урон</system:String>
+    <system:String x:Key="ReportHeaderPersonalFrags">Фраги</system:String>
+    <system:String x:Key="ReportHeaderPersonalPlanes">Сбито</system:String>
+    <system:String x:Key="HistoryRandomRate">Ежедневная сводка: случайные бои</system:String>
+    <system:String x:Key="AnalysisNoBattle">Откройте повтор или выберите матч из истории боев, чтобы сравнить обе команды.</system:String>
+    <system:String x:Key="AnalysisNoRates">Для этой битвы не доступен процент побед игроков.</system:String>
+    <system:String x:Key="AnalysisLiveRoster">Текущий состав</system:String>
+    <system:String x:Key="AnalysisDistribution">Распределение винрейта игроков</system:String>
+    <system:String x:Key="AnalysisTeamSummary">{0} · Охват {1}/{2} · Средн. процент побед {3} · Сред. урон {4}</system:String>
+    <system:String x:Key="HistoryEncounters">Встречи</system:String>
+    <system:String x:Key="EncounterCategory">Показать</system:String>
+    <system:String x:Key="EncounterPlayers">Все игроки</system:String>
+    <system:String x:Key="EncounterClans">Все кланы</system:String>
+    <system:String x:Key="EncounterSearch">Поиск имен</system:String>
+    <system:String x:Key="EncounterClan">Клан</system:String>
+    <system:String x:Key="EncounterCount">Встреч</system:String>
+    <system:String x:Key="EncounterElapsed">Время с момента последней встречи</system:String>
+    <system:String x:Key="EncounterLastSeen">Последняя встреча</system:String>
+    <system:String x:Key="EncounterExplanation">Учитываются обе команды и исключается ваш собственный аккаунт. Каждый игрок или клан засчитывается один раз за бой. Записанные теги клана имеют приоритет. Реплеи без тега могут использовать клан на момент поиска.</system:String>
+    <system:String x:Key="EncounterSelectAccount">Сначала выберите игровой аккаунт.</system:String>
+    <system:String x:Key="EncounterLoading">Считая местные боевые рекорды…</system:String>
+    <system:String x:Key="EncounterEmpty">Нет встреч для отображения.</system:String>
+    <system:String x:Key="EncounterNoResults">Нет подходящих имен.</system:String>
+    <system:String x:Key="EncounterFailed">Невозможно прочитать историю столкновений.</system:String>
+    <system:String x:Key="EncounterDaysAgo">{0} д. {1} ч. назад</system:String>
+    <system:String x:Key="EncounterHoursAgo">{0}ч {1}м назад</system:String>
+    <system:String x:Key="EncounterMinutesAgo">{0} м назад</system:String>
+    <system:String x:Key="EncounterJustNow">Менее 1 минуты назад</system:String>
+    <system:String x:Key="BattleChat">Чат боя</system:String>
+    <system:String x:Key="BattleChatLoading">Чтение повтора чата…</system:String>
+    <system:String x:Key="BattleChatMissing">Нет соответствующего локального повтора. Используйте кнопку выше, чтобы открыть повтор.</system:String>
+    <system:String x:Key="BattleChatEmpty">В этом повторе нет сообщений чата для отображения.</system:String>
+    <system:String x:Key="BattleChatRecorded">Показывает текстовый чат, полученный записывающим проигрывателем. Время отсчитывается от начала повтора.</system:String>
+    <system:String x:Key="BattleChatReadFailed">Невозможно прочитать чат из этого повтора.</system:String>
+    <system:String x:Key="BattleChatAll">Все</system:String>
+    <system:String x:Key="BattleChatTeam">Команда</system:String>
+    <system:String x:Key="BattleChatDivision">Отряд</system:String>
+    <system:String x:Key="BattleChatUnknownSender">Игрок №{0}</system:String>
+    <system:String x:Key="HistoryReadingReports">Чтение местных отчетов о боях {0}/{1}</system:String>
+    <system:String x:Key="PersonalAllRecorded">Вся история</system:String>
+    <system:String x:Key="PersonalAllRecordedTitle">Все записанные случайные бои</system:String>
+    <system:String x:Key="BattleChatSelf">ты</system:String>
+    <system:String x:Key="BattleChatAlly">Союзник</system:String>
+    <system:String x:Key="BattleChatEnemy">Враг</system:String>
+    <system:String x:Key="BattleChatUnknownSide">Неизвестная сторона</system:String>
+    <system:String x:Key="HistoryRestoreReplay">Восстановить результат из повтора</system:String>
+    <system:String x:Key="HistoryResultNeedsReplay">Нет локального повтора. Выберите резервную копию этой битвы, чтобы восстановить ее результат.</system:String>
+    <system:String x:Key="HistoryResultNotRecorded">Доступные данные не содержат результата. Выберите полный повтор этого боя.</system:String>
+    <system:String x:Key="HistoryRestoreWrongMatch">Выбранный повтор имеет другую дату, игрока или корабль.</system:String>
+    <system:String x:Key="HistoryRestoreFailed">Не удалось сохранить отчет о бое этого повтора.</system:String>
+    <system:String x:Key="PlayerTracker">Встречи</system:String>
+    <system:String x:Key="EncounterCurrent">Текущий матч</system:String>
+    <system:String x:Key="EncounterPeriod">Период</system:String>
+    <system:String x:Key="EncounterAllTime">Все время</system:String>
+    <system:String x:Key="EncounterLast7">Последние 7 дней</system:String>
+    <system:String x:Key="EncounterLast30">Последние 30 дней</system:String>
+    <system:String x:Key="EncounterLast90">Последние 90 дней</system:String>
+    <system:String x:Key="EncounterRangeCount">В период</system:String>
+    <system:String x:Key="EncounterSide">Сторона</system:String>
+    <system:String x:Key="EncounterTrack">Отслеживать</system:String>
+    <system:String x:Key="EncounterUntrack">Не отслеживать</system:String>
+    <system:String x:Key="EncounterTrackedOnly">Только отслеживаемые</system:String>
+    <system:String x:Key="EncounterDates">Даты встреч</system:String>
+    <system:String x:Key="EncounterCurrentHelp">Показывает открытый матч на главном экране. Средний урон определяется статистикой аккаунта. Количество встреч берется из локальной истории сражений выбранной учетной записи.</system:String>
+    <system:String x:Key="EncounterNoCurrent">На главном экране нет открытых матчей.</system:String>
+    <system:String x:Key="BattleReport">Итоги боя</system:String>
+    <system:String x:Key="BattleReportLoading">Чтение результатов боя…</system:String>
+    <system:String x:Key="BattleReportNoScoreboard">В этом повторе нет читаемого табло конца боя.</system:String>
+    <system:String x:Key="BattleReportOtherModes">Показаны данные реплея. PR и вклад доступны только для случайных и ранговых боёв.</system:String>
+    <system:String x:Key="BattleReportNoBenchmarks">Эталонные значения WoWS Numbers недоступны. Показаны результаты из реплея.</system:String>
+    <system:String x:Key="BattleReportRatingHelp">Как и в Toolkit, PR за бой учитывает исход боя для автора реплея. MC основан на итогах боя. Для предупреждений о торпедах и всплесков урона нужны данные событий.</system:String>
+    <system:String x:Key="BattleReportTeam">{0} · Средний PR {1} · Средний PR {2} · Средний базовый опыт {3} · Средний урон {4} · Общий урон {5}</system:String>
+    <system:String x:Key="BattleReportPR">PR за бой</system:String>
+    <system:String x:Key="BattleReportContribution">MC</system:String>
+    <system:String x:Key="BattleReportDamage">Нанесённый урон</system:String>
+    <system:String x:Key="BattleReportSpotting">По разведданным</system:String>
+    <system:String x:Key="BattleReportPotential">Потенциальный урон</system:String>
+    <system:String x:Key="EncounterTrackFailed">Не удалось сохранить список отслеживаемых игроков.</system:String>
+    <system:String x:Key="PersonalReplayAdditional">Локальные повторы подтверждают дополнительные случайные бои ({0}) за пределами онлайн-трансляции. Процент побед, урон и подробные онлайн-таблицы основаны на онлайн-образце.</system:String>
+    <system:String x:Key="PersonalReplayBxpDivisions">Воспроизвести BXP по делению</system:String>
+    <system:String x:Key="OpenCurrentReplay">Смотреть реплей</system:String>
+    <system:String x:Key="ImportOtherReplay">Импортировать другой повтор</system:String>
+    <system:String x:Key="BattleReportPlay">Смотреть в игре</system:String>
+    <system:String x:Key="BattleReportLocate">Показать файл повтора</system:String>
+    <system:String x:Key="BattleReportMoreStats">Подробные столбцы</system:String>
+    <system:String x:Key="BattleReportTeamCompact">{0} средний PR · {1} средний базовый опыт · {2} общий урон</system:String>
+    <system:String x:Key="BattleReportNoLinkedReplay">Повтор текущего матча не найден. Выберите матч в «Истории сражений» или используйте «Импортировать другой повтор», чтобы открыть отдельный файл.</system:String>
+    <system:String x:Key="BattleReportPlayFailed">Не удалось запустить воспроизведение в игре. Проверьте папку с игрой и версию повтора. Отчет и файл воспроизведения по-прежнему доступны.</system:String>
+    <system:String x:Key="PersonalFindSharedReplay">Найдите повторы сообщества</system:String>
+    <system:String x:Key="PersonalImportSharedReplay">Импорт повторов для BXP</system:String>
+    <system:String x:Key="PersonalSharedReplayImported">{0} Принимаются файлы повторов случайных боев. Баллы учитываются только для выбранного счета и периода.</system:String>
+    <system:String x:Key="PersonalSharedReplayFailed">Архив повторов не удалось открыть или импортировать.</system:String>
+    <system:String x:Key="BattleReportReplayVersionMissing">Для этого повтора требуется сборка игры {0}. Эта сборка недоступна в текущей установке. Вы по-прежнему можете просмотреть отчет или открыть файл.</system:String>
+    <system:String x:Key="RosterCareerPR">Общий PR в случайных боях (WoWS Numbers)</system:String>
+    <system:String x:Key="NavMatch">Текущий бой</system:String>
+    <system:String x:Key="NavPlayerStats">Статистика</system:String>
+    <system:String x:Key="NavPlayerStatsHint">Просмотр недавней и общей статистики</system:String>
+    <system:String x:Key="SettingsPreview">Предварительный просмотр размера</system:String>
+    <system:String x:Key="SettingsGame">Игра и подключение</system:String>
+    <system:String x:Key="SettingsLanguage">Язык</system:String>
+    <system:String x:Key="SettingsTable">Таблица команд</system:String>
+    <system:String x:Key="SettingsBackdrop">Фон</system:String>
+    <system:String x:Key="SettingsSupport">Обновления и помощь</system:String>
+    <system:String x:Key="SettingsUpdate">Обновления приложений</system:String>
+    <system:String x:Key="SettingsImage">Изображение и прозрачность</system:String>
+    <system:String x:Key="NavLookup">Статистика</system:String>
+    <system:String x:Key="NavTools">Просмотр и экспорт</system:String>
+    <system:String x:Key="NavReport">Отчёт о бое</system:String>
+    <system:String x:Key="NavAnalysis">Сравнить команды</system:String>
+    <system:String x:Key="NavOpen">Открыть файл</system:String>
+    <system:String x:Key="NavOpenHint">Откройте повтор или сопоставьте JSON.</system:String>
+    <system:String x:Key="NavLayout">Сменить вид</system:String>
+    <system:String x:Key="NavShot">Снимок экрана</system:String>
+    <system:String x:Key="NavRefresh">Обновить бой</system:String>
+    <system:String x:Key="AutoRecordEncounters">Записывать открытую статистику обеих команд</system:String>
+    <system:String x:Key="AutoRecordEncountersHint">Отправляет регионы игроков и идентификаторы учетных записей в общую историю. Обновляется ежедневно и хранится в течение 31 дня после последнего поиска или встречи.</system:String>
+    <system:String x:Key="EncounterRecordingNotice">Серверы и ID аккаунтов передаются в облако для учёта открытой статистики. Отключить можно в разделе «Настройки → Общие».</system:String>
+    <system:String x:Key="HistoryLikelyWin">Вероятная победа</system:String>
+    <system:String x:Key="HistoryLikelyNonWin">Вероятная беспроигрышная ситуация</system:String>
+    <system:String x:Key="HistoryNoResult">Нет окончательного результата</system:String>
+    <system:String x:Key="HistoryMissingReport">Нет отчета</system:String>
+    <system:String x:Key="HistoryUnconfirmed">Непроверенный</system:String>
+    <system:String x:Key="ReportCredits">Чистый доход</system:String>
+    <system:String x:Key="ReportTeamDamage">Урон команды</system:String>
+    <system:String x:Key="ReportStandard">Стандартный бой</system:String>
+    <system:String x:Key="ReportArmsRace">Гонка вооружений</system:String>
+    <system:String x:Key="ReportDomination">Превосходство</system:String>
+    <system:String x:Key="ReportActions">Действия</system:String>
+    <system:String x:Key="ReportChat">Чат</system:String>
+    <system:String x:Key="ReportPartial">Нет финального табло. Показаны только доступные журналы игр или архивные результаты.</system:String>
+    <system:String x:Key="HistoryInferenceHelp">Рассчитано на основе последовательной статистики кораблей. Исключено из процента побед. Невыигрыш может означать ничью или поражение.</system:String>
+    <system:String x:Key="UpdateNow">Обновить сейчас</system:String>
+    <system:String x:Key="UpdateLater">Позже</system:String>
+    <system:String x:Key="UpdateAvailable">Доступна версия {0}.</system:String>
+    <system:String x:Key="UpdateSoon">Доступна версия {0}. Автоматическое обновление и перезапуск через {1} секунд.</system:String>
+    <system:String x:Key="UpdateSchedule">Проверки при запуске и ежечасно. Уведомления остаются включенными, если автоматическая установка отключена.</system:String>
+</ResourceDictionary>

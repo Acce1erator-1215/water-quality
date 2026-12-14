@@ -31,11 +31,7 @@ namespace WaterQuality
             LabelGamePathIsSetOrNot.GetBindingExpression(ContentProperty).UpdateTarget();
 
             ComboBoxLanguage.SelectionChanged -= ComboBoxLanguage_SelectionChanged;
-            ComboBoxLanguage.Items.Clear();
-            ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageAuto"), Value = "AUTO" });
-            ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageEnglish"), Value = "EN_US" });
-            ComboBoxLanguage.Items.Add(new ListItem() { Content = Application.Current.FindResource("ComboBoxItemLanguageSimplifiedChinese"), Value = "ZH_CN" });
-            ComboBoxLanguage.Items.Add(new ListItem { Content = FindResource("ComboBoxItemLanguageTraditionalChinese"), Value = "ZH_TW" });
+            ComboBoxLanguage.ItemsSource = LanguageExt.InterfaceOptions();
             ComboBoxLanguage.SelectedValue = Properties.Settings.Default.Language;
             ComboBoxLanguage.SelectionChanged += ComboBoxLanguage_SelectionChanged;
 

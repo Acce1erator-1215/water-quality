@@ -534,7 +534,7 @@
                         </Style.Triggers>
                     </Style>
                     <Style x:Key="NavAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                        <Setter Property="Height" Value="33"/>
+                        <Setter Property="MinHeight" Value="33"/>
                         <Setter Property="Margin" Value="0,1"/>
                         <Setter Property="Padding" Value="2,0"/>
                         <Setter Property="Background" Value="Transparent"/>
@@ -550,7 +550,7 @@
                                                    Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
                                                    FontFamily="Segoe MDL2 Assets" FontSize="15"/>
                                         <TextBlock x:Name="Caption" Text="{Binding}" Margin="4,0,0,0" FontSize="14"
-                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                   VerticalAlignment="Center" TextWrapping="Wrap"/>
                                     </DockPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="Compact">
@@ -688,7 +688,7 @@
             <Grid Grid.Row="1" x:Name="AnalysisView" Visibility="Collapsed">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
                 <WrapPanel x:Name="AnalysisToolbar" Margin="0,0,0,12">                <CheckBox  x:Name="ThemeToggle" VerticalAlignment="Center" Content="{DynamicResource DarkMode}" Margin="0,20,12,0" Checked="Theme_Changed" Unchecked="Theme_Changed"/>
-                <ComboBox  x:Name="ComboBoxLanguage" AutomationProperties.Name="{DynamicResource LanguageLabel}" DisplayMemberPath="Content" SelectedValuePath="Value" VerticalAlignment="Center" Margin="0,20,12,0" Width="110" SelectionChanged="ComboBoxLanguage_SelectionChanged"/>
+                <ComboBox  x:Name="ComboBoxLanguage" AutomationProperties.Name="{DynamicResource LanguageLabel}" DisplayMemberPath="Content" SelectedValuePath="Value" VerticalAlignment="Center" Margin="0,20,12,0" Width="172" SelectionChanged="ComboBoxLanguage_SelectionChanged"/>
                 <Label x:Name="LabelGamePathIsSetOrNot"  Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Content="{Binding Source={x:Static p:Settings.Default}, Path=GamePath, Converter={StaticResource CvtGamePathIsSetText}}"/>
                     <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxSortBy" Width="175" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxSortBy_SelectionChanged"/></StackPanel>
                     <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelDisplayStyle}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxMirrored" Width="120" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>

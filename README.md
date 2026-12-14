@@ -1,15 +1,19 @@
 # 水質檢測器
 
-水質檢測器是用來瀏覽《戰艦世界》的隊伍戰績與對戰歷史所開發的APP。
+**繁體中文** · [English](docs/README.en.md) · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md) · [Русский](docs/README.ru.md) · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Español](docs/README.es.md)
+
+[下載 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest)
+
+水質檢測器可以比較《戰艦世界》雙方隊伍、查看單場戰報，或查詢玩家近期與生涯戰績。
 
 ## Windows 使用方式
 
 完整版適用於 Windows 10 2004 以上的 x64 系統，解壓縮後即可使用。輕量版需要安裝 .NET 10 Desktop Runtime x64。
 
 1. 將 Windows x64 壓縮檔完整解壓縮，執行資料夾內的「水質檢測器.exe」。
-2. 在「設定 → 通用」選擇《戰艦世界》的安裝資料夾及伺服器。
+2. 在「設定 → 通用」選擇《戰艦世界》的安裝資料夾及伺服器。可在同一頁切換介面語言，艦名語言另行設定。
 3. 程式會讀取本機重播，背景補查只有名單的場次，並在視窗底部顯示進度。每場存檔後可關閉程式，下次會接續。
-4. 在「對戰歷史」選取場次，可以查看兩隊資料，也可切換到主畫面或匯出 CSV。
+4. 在「歷史對局」選取場次，可以查看兩隊資料，也可切換到主畫面或匯出 CSV。
 
 「目前戰績（補查）」是查詢當時可公開取得的數字。隱藏資料、找不到帳號或來源未回傳的欄位會以短橫線顯示。若本機有 PotatoAlert 歷史資料庫，程式會以唯讀模式載入。快取、歷史及已縮減內容的日誌存放於 Windows 本機應用程式資料目錄。
 

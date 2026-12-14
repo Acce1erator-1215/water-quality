@@ -34,6 +34,7 @@ namespace WaterQuality
             ComboBoxServer.SelectedValue = settings.Server;
             ChkBoxSecondaryServerEnabled.IsChecked = settings.SecondaryServerEnabled;
             ComboBoxSecondaryServer.SelectedValue = settings.SecondaryServer;
+            ComboBoxInterfaceLanguage.ItemsSource = LanguageExt.InterfaceOptions();
             ComboBoxInterfaceLanguage.SelectedValue = settings.Language;
             ComboBoxShipNameLanguage.SelectedValue = settings.ShipNameLanguage;
             ComboBoxAPIType.SelectedValue = settings.APITypeSelection;

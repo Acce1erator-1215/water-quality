@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.4',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.5',
     [switch]$GitHubAssets
 )
 
@@ -82,6 +82,8 @@ if ($LASTEXITCODE -or !$metadata.packages) { throw 'Rust metadata failed' }
 $nativeHash = (Get-FileHash (Join-Path $env:CARGO_TARGET_DIR 'release/water_replay.dll')).Hash
 Run-DotNet run --project (Join-Path $projectRoot 'Regression/WaterQuality.Regression.csproj') -c Release
 
+Run-DotNet run --project (Join-Path $projectRoot 'Regression/WaterQuality.Regression.csproj') -c Release --no-build -- --languages
+
 $lightName = if ($GitHubAssets) { 'water-quality-windows-x64-lite.zip' } else { '水質檢測器-Windows-x64_lite.zip' }
 $fullName = if ($GitHubAssets) { 'water-quality-windows-x64.zip' } else { '水質檢測器-Windows-x64.zip' }
 $sourceName = if ($GitHubAssets) { 'water-quality-source.zip' } else { '水質檢測器-原始碼.zip' }
@@ -103,7 +105,7 @@ $archives = foreach ($job in $jobs) {
 
 $sourceRoot = Join-Path $stage 'source/水質檢測器'
 New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
-foreach ($path in 'WaterQuality', 'ReplayCore', 'Regression', 'Usage', 'ThirdParty', 'WaterQuality.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
+foreach ($path in 'WaterQuality', 'ReplayCore', 'Regression', 'Usage', 'ThirdParty', 'docs', 'WaterQuality.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
     $original = Join-Path $projectRoot $path
     if (Test-Path -LiteralPath $original -PathType Leaf) {
         Copy-Item -LiteralPath $original -Destination $sourceRoot

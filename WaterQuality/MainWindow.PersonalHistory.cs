@@ -22,9 +22,8 @@ namespace WaterQuality
 {
     partial class MainWindow
     {
-        private static readonly Lazy<ResourceDictionary> EnglishReportText = new(() =>
-            LanguageExt.GetResourceDictionaryByLanguage(Models.Language.EN_US));
-        private static string R(string key) => (string)EnglishReportText.Value[key];
+        private static ResourceDictionary ReportStrings => Application.Current.Resources.MergedDictionaries[0];
+        private static string R(string key) => (string)ReportStrings[key];
 
         private static bool IsStoreError(Exception ex) => ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or
             UnauthorizedAccessException or Newtonsoft.Json.JsonException;
@@ -410,7 +409,7 @@ namespace WaterQuality
                         var battles = ship.ToArray();
                         var sample = battles.FirstOrDefault(entry => ShipId(entry) != null) ?? battles[0];
                         var results = HistoryResults.Count(battles.Select(entry => entry.Outcome));
-                        string label = ShipInfoUtils.GetShipNameByID(ShipId(sample) ?? "-1", Models.Language.EN_US, sample.RecordedShip);
+                        string label = ShipInfoUtils.GetShipNameByID(ShipId(sample) ?? "-1", LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage), sample.RecordedShip);
                         return new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ShipId(sample) ?? "")),
                             label, results.Total, RecordedAverage(battles.Select(entry => (double?)entry.Experience), battles.Length, "0"),
                             RecentRating(battles)?.Label ?? "—", results.Rate("0.##%"),
@@ -1000,7 +999,7 @@ namespace WaterQuality
                     var rows = group.Select(ship => ship.Stats).ToArray();
                     var values = Metrics(rows, ship => ship.ShipId == group.Key);
                     return new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(group.Key)),
-                        ShipInfoUtils.GetShipNameByID(group.Key, Models.Language.EN_US), (int)rows.Sum(row => row.Battles),
+                        ShipInfoUtils.GetShipNameByID(group.Key, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage)), (int)rows.Sum(row => row.Battles),
                         values.Xp, values.Rating?.Label ?? "—", values.Wins, values.Damage, values.Frags, values.Planes);
                 }).OrderByDescending(ship => ship.Battles).ThenBy(ship => ship.Ship).ToArray();
                 table.RowHeight = table.ColumnHeaderHeight = 34;
@@ -1077,7 +1076,7 @@ namespace WaterQuality
                     ("PersonalPlanes", nameof(RecentShip.Planes), 1));
                 table.ItemsSource = ships.OrderByDescending(ship => ship.Stats.Battles).Select(ship =>
                     new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ship.ShipId)),
-                        ShipInfoUtils.GetShipNameByID(ship.ShipId, Models.Language.EN_US), (int)ship.Stats.Battles,
+                        ShipInfoUtils.GetShipNameByID(ship.ShipId, LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage)), (int)ship.Stats.Battles,
                         Experience(ship.Stats, byShip[ship.ShipId]), Rating([ship], ship.Stats.Battles)?.Label ?? "—",
                         Average(ship.Stats.Wins, ship.Stats.Battles, "0.##%"), Average(ship.Stats.Damage, ship.Stats.Battles, "0"),
                         Average(ship.Stats.Frags, ship.Stats.Battles, "0.##"), Average(ship.Stats.Planes, ship.Stats.Battles, "0.##"))).ToArray();
@@ -1312,7 +1311,7 @@ namespace WaterQuality
             })
             {
                 var content = new StackPanel();
-                content.Children.Add(new TextBlock { Text = (string?)EnglishReportText.Value[$"ReportSummary{key}"] ?? R(key), TextAlignment = TextAlignment.Center,
+                content.Children.Add(new TextBlock { Text = (string?)ReportStrings[$"ReportSummary{key}"] ?? R(key), TextAlignment = TextAlignment.Center,
                     TextWrapping = TextWrapping.Wrap, FontSize = 20 });
                 var pieces = value.Split(' ', 2);
                 var metric = new TextBlock { Text = pieces[0], TextAlignment = TextAlignment.Center, FontSize = 28,
@@ -1405,10 +1404,12 @@ namespace WaterQuality
             headerStyle.Setters.Add(new Setter(Control.FontSizeProperty, 17d));
             headerStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(2, 0, 2, 0)));
             headerStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+            if (Application.Current?.TryFindResource("ReportColumnCaption") is DataTemplate caption)
+                headerStyle.Setters.Add(new Setter(ContentControl.ContentTemplateProperty, caption));
             grid.ColumnHeaderStyle = headerStyle;
             foreach (var column in columns)
             {
-                object header = EnglishReportText.Value[$"ReportHeader{column.Label}"] ?? R(column.Label);
+                object header = ReportStrings[$"ReportHeader{column.Label}"] ?? R(column.Label);
                 if (column.Label == "PersonalShipClass")
                 {
                     grid.Columns.Add(new DataGridTemplateColumn { Header = header,

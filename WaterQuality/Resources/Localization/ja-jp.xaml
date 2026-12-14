@@ -1,0 +1,787 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:system="clr-namespace:System;assembly=mscorlib">
+    <FontFamily x:Key="InterfaceFont">Yu Gothic UI, Meiryo UI, Segoe UI, Microsoft JhengHei UI</FontFamily>
+    <system:String x:Key="WindowTitleConfig">設定</system:String>
+    <system:String x:Key="WindowTitleWaterQuality">Water Quality</system:String>
+
+    <system:String x:Key="DataGridHeaderPlayer">プレイヤー</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsAccount">アカウント</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsWeighted">加重</system:String>
+    <system:String x:Key="DataGridHeaderStatisticsShip">艦艇</system:String>
+    <system:String x:Key="DataGridHeaderTag">タグ</system:String>
+    <system:String x:Key="DataGridHeaderServer">サーバー</system:String>
+    <system:String x:Key="DataGridHeaderID">ID</system:String>
+    <system:String x:Key="DataGridHeaderName">名前</system:String>
+    <system:String x:Key="DataGridHeaderTime">時間</system:String>
+    <system:String x:Key="DataGridHeaderMessage">メッセージ</system:String>
+    <system:String x:Key="DataGridToolTipAccount">アカウント</system:String>
+    <system:String x:Key="DataGridToolTipWeighted">加重</system:String>
+    <system:String x:Key="DataGridToolTipShip">艦艇</system:String>
+    <system:String x:Key="DataGridToolTipBattles">戦闘数</system:String>
+    <system:String x:Key="DataGridToolTipWinrate">勝率</system:String>
+    <system:String x:Key="DataGridToolTipAvgExp">平均EXP</system:String>
+    <system:String x:Key="DataGridToolTipAvgDmg">平均ダメージ</system:String>
+    <system:String x:Key="DataGridToolTipSolo">ソロ</system:String>
+    <system:String x:Key="DataGridToolTipDiv2">2人分艦隊</system:String>
+    <system:String x:Key="DataGridToolTipDiv3">3人分艦隊</system:String>
+
+    <system:String x:Key="WoWsNumbersServerUnknown">この戦闘のサーバーを特定できませんでした。 「設定」→「一般」でゲームパスまたはサーバーを確認してください。</system:String>
+    <system:String x:Key="WoWsNumbersServerUnavailable">このサーバーは WoWS Numbers の対象外です。</system:String>
+    <system:String x:Key="WoWsNumbersPlayerNotFound">このプレイヤーの公開アカウントが見つかりませんでした。</system:String>
+    <system:String x:Key="WoWsNumbersOpenFailed">WoWS Numbers を開けませんでした。時間をおいて再度お試しください。</system:String>
+    <system:String x:Key="AutomaticUpdates">アップデートを自動的にダウンロードしてインストールする</system:String>
+    <system:String x:Key="CheckForUpdates">アップデートをチェックする</system:String>
+    <system:String x:Key="ReportIssue">問題を報告する</system:String>
+    <system:String x:Key="OpenIssueLog">ログファイルを表示</system:String>
+    <system:String x:Key="ReportIssueHint">GitHub にサインインし、スクリーンショットと Log.txt を同じレポートにドラッグします。レポートと添付ファイルは公開されるため、最初に個人情報がないか確認してください。</system:String>
+    <system:String x:Key="ReportIssueTemplate">### 現象&#xA;&#xA;&#xA;### 再現手順&#xA;&#xA;&#xA;### スクリーンショット + Log.txt&#xA;&#xA;Water Quality v{0}</system:String>
+    <system:String x:Key="ReportIssueOpenFailed">GitHub の問題フォームを開けませんでした。</system:String>
+    <system:String x:Key="ReportIssueLogMissing">添付するアプリケーション ログがまだありません。</system:String>
+    <system:String x:Key="ReportIssueLogOpenFailed">アプリケーション ログの場所を開けませんでした。</system:String>
+    <system:String x:Key="UpdateTitle">アプリケーションのアップデート</system:String>
+    <system:String x:Key="UpdateChecking">アップデートをチェック中…</system:String>
+    <system:String x:Key="UpdateDownloading">ダウンロード中v{0}</system:String>
+    <system:String x:Key="UpdateParallelDownloading">並行してダウンロード中…</system:String>
+    <system:String x:Key="UpdateResuming">ダウンロードを再開しています…</system:String>
+    <system:String x:Key="UpdateRetrying">再接続中 ({0} を試行)…</system:String>
+    <system:String x:Key="UpdateVerifying">ダウンロードが完了しました。アップデートを確認しています…</system:String>
+    <system:String x:Key="UpdatePreparing">インストールの準備をしています。アプリは間もなく再開されます。</system:String>
+    <system:String x:Key="UpdateInstalled">{0} に更新されました。</system:String>
+    <system:String x:Key="UpdateCurrent">最新バージョン ({0}) を使用しています。</system:String>
+    <system:String x:Key="UpdateFailed">アップデートを完了できませんでした。接続と利用可能なディスク容量を確認してから、更新を再度確認してください。</system:String>
+    <system:String x:Key="UpdateInstallFailed">アップデートファイルを書き込めませんでした。アプリ フォルダーが書き込み可能であることを確認し、他の [水質] ウィンドウを閉じてから、再試行してください。</system:String>
+    <system:String x:Key="UpdatePackageFailed">更新パッケージの検証に失敗しました。更新を再度確認して再試行してください。</system:String>
+    <system:String x:Key="UpdateServerBusy">現在、更新サービスはリクエストを拒否しています。後でもう一度試してください。</system:String>
+    <system:String x:Key="BtnSave">保存</system:String>
+    <system:String x:Key="BtnCancel">キャンセル</system:String>
+    <system:String x:Key="BtnDefault">デフォルト</system:String>
+    <system:String x:Key="BtnInsert">挿入</system:String>
+    <system:String x:Key="BtnBrowse">参照</system:String>
+    <TextBlock x:Key="BtnCheckForUpdates" TextAlignment="Center" TextWrapping="Wrap">更新を確認</TextBlock>
+    <system:String x:Key="BtnRefresh">更新</system:String>
+    <system:String x:Key="BtnOpen">リプレイを開く</system:String>
+    <system:String x:Key="BtnConfig">設定</system:String>
+    <system:String x:Key="BtnScreenshot">スクリーンショット</system:String>
+
+    <system:String x:Key="ComboBoxItemLanguageAuto">自動</system:String>
+    <system:String x:Key="ComboBoxItemLanguageEnglish">English</system:String>
+    <system:String x:Key="ComboBoxItemLanguageSimplifiedChinese">简体中文</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndShipTierAndWinrateDescending">タイプ/Tier/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTypeAndWinrateDescending">種類・勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndShipTypeAndWinrateDescending">ティア/タイプ/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByShipTierAndWinrateDescending">ティア/勝率↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateDescending">勝率↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByWinrateAscending">勝率↑</system:String>
+    <system:String x:Key="ComboBoxItemSortByBattlesDescending">戦闘 ↓</system:String>
+    <system:String x:Key="ComboBoxItemSortByBattlesAscending">戦闘 ↑</system:String>
+    <system:String x:Key="ComboBoxItemMirroredDisplayDisabled">ノーマル</system:String>
+    <system:String x:Key="ComboBoxItemMirroredDisplayEnabled">ミラーリング</system:String>
+    <system:String x:Key="ComboBoxItemPlayerNamesVisible">見える</system:String>
+    <system:String x:Key="ComboBoxItemPlayerNamesHidden">隠された</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateAscending">ライン: 勝率 ↑</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeWinrateDescending">ライン：勝率↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndWinrateDescending">バー: タイプ/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndWinrateDescending">バー: ティア/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTypeAndShipTierAndWinrateDescending">バー: タイプ/Tier/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemChartTypeShipTierAndShipTypeAndWinrateDescending">バー: ティア/タイプ/勝率 ↓</system:String>
+    <system:String x:Key="ComboBoxItemServerAuto">自動</system:String>
+    <system:String x:Key="ComboBoxItemServerRU">RU</system:String>
+    <system:String x:Key="ComboBoxItemServerEU">EU</system:String>
+    <system:String x:Key="ComboBoxItemServerNA">NA</system:String>
+    <system:String x:Key="ComboBoxItemServerASIA">ASIA</system:String>
+    <system:String x:Key="ComboBoxItemServerCN">CN</system:String>
+    <system:String x:Key="ComboBoxItemAccountWinrate">アカウント</system:String>
+    <system:String x:Key="ComboBoxItemWeightedWinrate">加重</system:String>
+    <system:String x:Key="ComboBoxItemNoColor">色なし</system:String>
+    <system:String x:Key="ComboBoxItem4Colors">4色</system:String>
+    <system:String x:Key="ComboBoxItem8Colors">8色</system:String>
+    <system:String x:Key="ComboBoxItemRainbow">レインボー</system:String>
+    <system:String x:Key="ComboBoxItemVisible">見える</system:String>
+    <system:String x:Key="ComboBoxItemFaded">色あせた</system:String>
+    <system:String x:Key="ComboBoxItemCollapsed">崩壊した</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeVortex">Vortex API</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeWGPublic">WG Public API</system:String>
+    <system:String x:Key="ComboBoxItemAPITypeWGPublicWithYuyukoProxy">Yuyuko プロキシを使用した WG パブリック API</system:String>
+
+    <system:String x:Key="LabelAllies">味方</system:String>
+    <system:String x:Key="LabelEnemies">敵</system:String>
+    <system:String x:Key="LabelAverageData">平均</system:String>
+    <system:String x:Key="LabelAverageAccountWinrate">アカウント</system:String>
+    <system:String x:Key="LabelAverageWeightedWinrate">加重</system:String>
+    <system:String x:Key="LabelAverageBattleCount">戦闘数</system:String>
+    <system:String x:Key="LabelGamePathIsSet">ゲームパスが設定されました</system:String>
+    <system:String x:Key="LabelGamePathIsNotSet">ゲームパスが設定されていません</system:String>
+    <system:String x:Key="LabelChartType">グラフの種類:</system:String>
+    <system:String x:Key="LabelPlayerListSortBy">プレイヤーリストの並べ替え基準:</system:String>
+    <system:String x:Key="LabelDisplayStyle">表示スタイル:</system:String>
+    <system:String x:Key="LabelPlayerNames">プレイヤー名:</system:String>
+    <system:String x:Key="LabelServer">サーバー</system:String>
+    <system:String x:Key="AutoStartWithGame">World of Warships の起動時に Water Quality を起動</system:String>
+    <system:String x:Key="AutoStartWithGameHint">Windows にサインインした後、このウィンドウが閉じているときでも、バックグラウンドでゲームを検出します。</system:String>
+    <system:String x:Key="AutoStartGameFolderRequired">WorldOfWarships.exe が含まれるゲームのインストール フォルダーを選択します。</system:String>
+    <system:String x:Key="AutoStartSaveFailed">自動起動を更新できませんでした。</system:String>
+    <system:String x:Key="AutoStartPathTooLong">アプリケーションとゲームのパスが長すぎます。いずれかのインストールをより短いパスに移動します。</system:String>
+    <system:String x:Key="LabelGamePath">ゲームのフォルダー</system:String>
+    <system:String x:Key="LabelInterfaceLanguage">表示言語</system:String>
+    <system:String x:Key="ShipNamesFollowInterface">表示言語に合わせる</system:String>
+    <system:String x:Key="LabelShipNameLanguage">艦名の言語</system:String>
+    <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">再試行の上限</TextBlock>
+    <system:String x:Key="LabelSoftwareVersion">ソフトウェアバージョン</system:String>
+    <system:String x:Key="LabelShipListVersion">船舶リストのバージョン</system:String>
+    <system:String x:Key="LabelWinrateRangeSettings">勝率範囲の設定</system:String>
+    <system:String x:Key="LabelWinrateType">使用される勝率タイプ</system:String>
+    <system:String x:Key="LabelColorStyle">カラースタイル</system:String>
+    <system:String x:Key="LabelIcon">アイコン</system:String>
+    <system:String x:Key="LabelApeIcon">低勝率</system:String>
+    <system:String x:Key="LabelUnicumIcon">ユニカム</system:String>
+    <system:String x:Key="LabelHiddenIcon">非表示/利用不可</system:String>
+    <system:String x:Key="LabelWatchIcon">ウォッチリストに登録</system:String>
+    <system:String x:Key="LabelColumnVisibility">列の可視性</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccount">アカウント</system:String>
+    <system:String x:Key="LabelColumnVisibilityWeighted">加重</system:String>
+    <system:String x:Key="LabelColumnVisibilityShip">艦艇</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">アカウントの平均経験値</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">出荷平均経験値</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">出荷平均ダメージ。</system:String>
+    <system:String x:Key="LabelColumnVisibilityTag">タグ</system:String>
+    <system:String x:Key="LabelFontSize">フォントサイズ</system:String>
+    <system:String x:Key="LabelFontSizePlayerColumn">選手コラム</system:String>
+    <system:String x:Key="LabelFontSizeStatisticsColumn">統計コラム</system:String>
+    <system:String x:Key="LabelFontSizeDetailedStatistics">詳細な統計</system:String>
+    <system:String x:Key="LabelFontSizeOutputText">出力テキスト</system:String>
+    <system:String x:Key="LabelOutputTextTemplateGeneralStatistics">出力テキスト テンプレート (一般統計)</system:String>
+    <system:String x:Key="LabelOutputTextTemplateParticularPlayerStatistics">出力テキスト テンプレート (特定のプレイヤー統計)</system:String>
+    <system:String x:Key="LabelInsertTemplateTag">タグの挿入</system:String>
+    <system:String x:Key="LabelTemplateTag">タグ:</system:String>
+    <system:String x:Key="LabelTagDefinition">タグの定義</system:String>
+    <system:String x:Key="LabelApe">低勝率 =</system:String>
+    <system:String x:Key="LabelUnicum">ユニカム =</system:String>
+    <system:String x:Key="LabelWinrate">勝率</system:String>
+    <system:String x:Key="LabelBattles">戦闘数</system:String>
+    <system:String x:Key="LabelAnd">そして</system:String>
+    <system:String x:Key="LabelBelow">以下</system:String>
+    <system:String x:Key="LabelAbove">上</system:String>
+    <system:String x:Key="LabelDelimiter">名前間の区切り文字 (デフォルト: 空白)</system:String>
+    <system:String x:Key="LabelWeightedWinrate">加重勝率</system:String>
+    <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep1">ステップ 1: </system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line1">加重アカウントの勝率を計算する</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep1Line2">ソロ、Div2、Div3 アカウントの勝率。</system:String>
+    <system:String x:Key="LabelWeightedWinrateWeightMultiplier">ウェイト乗数</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountSoloWeightMultiplier">ソロ</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountDiv2WeightMultiplier">2人分艦隊</system:String>
+    <system:String x:Key="LabelWeightedWinrateAccountDiv3WeightMultiplier">3人分艦隊</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartSolo">ソロ</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDiv2">2人分艦隊</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDiv3">3人分艦隊</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartShip">艦艇</system:String>
+    <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">ステップ 2: </system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line1">加重勝率の計算方法</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">加重アカウント勝率と出荷勝率。</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">船の最大重量の勝率</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">最大重量での船の戦い</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">各戦闘タイプの加重勝率への寄与</system:String>
+    <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(艦戦≧最大重量で艦戦の場合)</system:String>
+    <system:String x:Key="LabelAboutLine1">このソフトウェアは完全に無料で、MIT ライセンスに基づくオープンソースです。</system:String>
+    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part1">ウェブ: </system:String>
+    <system:String xml:space="preserve" x:Key="LabelAboutLine2Part2">  QQグループ: 1012624096 / 272868560</system:String>
+    <system:String x:Key="LabelWatchList">ウォッチリスト</system:String>
+    <system:String x:Key="LabelPositive">ポジティブ</system:String>
+    <system:String x:Key="LabelNegtive">ネガティブ</system:String>
+    <system:String x:Key="LabelCheater">チーター/ボット</system:String>
+    <system:String x:Key="LabelAPIType">API タイプ</system:String>
+
+    <system:String x:Key="TabHeaderGeneral">一般</system:String>
+    <system:String x:Key="TabHeaderAppearance">外観</system:String>
+    <system:String x:Key="TabHeaderWinrateAndTag">勝率とタッグ</system:String>
+    <system:String x:Key="TabHeaderTextOutput">テキスト出力</system:String>
+    <system:String x:Key="TabHeaderTextOutputGeneralStatistics">(一般統計)</system:String>
+    <system:String x:Key="TabHeaderTextOutputParticularPlayerStatistics">(特定のプレイヤーの統計)</system:String>
+    <system:String x:Key="TabHeaderWatchList">ウォッチリスト</system:String>
+    <system:String x:Key="TabHeaderAdvanced">上級者向け</system:String>
+
+    <ToolTip x:Key="ToolTipGamePath">
+        <TextBlock>
+            右側のドロップダウン ボタンを使用して、自動検出されたゲーム パスを選択することをお勧めします。
+            <LineBreak/>
+            手動で行う場合は、リプレイ フォルダーではなく、ゲーム フォルダー (WorldOfWarships.exe が存在する場所) を選択してください。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipMaximumRetryAttemptsOnError">
+        <TextBlock>
+            データの取得時にエラーが発生した場合、ソフトウェアは指定された回数まで再試行します。
+            <LineBreak/>
+            再試行を無効にするには、0 に設定します。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWinrateTypeUsed">
+        <TextBlock>
+            選択した勝率タイプがチャートに表示され、タグの割り当てに使用されます。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrate">
+        <TextBlock>
+            加重勝率は、部門でのプレイという要素を考慮した上で、特定の艦艇をプレイしているプレイヤーの潜在的なパフォーマンスの評価です。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateStep1">
+        <TextBlock>
+            アカウント ソロ ウェイト = アカウント ソロ バトル * ソロ ウェイト乗数
+            <LineBreak/>
+            アカウント Div2 ウェイト = アカウント Div2 バトル * Div2 ウェイト乗数
+            <LineBreak/>
+            アカウント Div3 ウェイト = アカウント Div3 バトル * Div3 ウェイト乗数
+            <LineBreak/>
+            アカウントの加重勝率 = (アカウント ソロの勝率 * アカウント ソロの重み + アカウント Div2 の勝率 * アカウント Div2 の重み + アカウント Div3 の勝率 * アカウント Div3 の重み) / (アカウント ソロの重み + アカウント Div2 の重み + アカウント Div3 の重み)
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateWeightMultiplier">
+        <TextBlock>
+            ウェイトマルチプライヤーは、各部門タイプの戦闘とともに、各部門タイプのウェイトを調整します。
+            <LineBreak/>
+            すべての乗数が等しい場合、アカウント加重勝率はアカウント勝率と等しくなります。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWeightedWinrateStep2">
+        <TextBlock>
+            船舶重量 = 船舶勝率の最大重量 / 船舶戦闘 (船舶戦闘数 &lt; 最大重量での船舶戦闘数)
+            <LineBreak/>
+            船舶の最大重量の勝率 (船舶戦闘数 ≥ 最大重量での船舶戦闘数)
+            <LineBreak/>
+            アカウントの重量 = 1 - 船の重量
+            <LineBreak/>
+            加重勝率 = アカウント加重勝率 * アカウント重量 + 船の勝率 * 船の重量
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipColorStyle">
+        <TextBlock>
+            色なし:
+            <LineBreak/>
+            <Run Foreground="#000000" Background="#FFFFFF">任意の勝率</Run>
+            <LineBreak/>
+            <LineBreak/>
+            4色:
+            <LineBreak/>
+            <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FFC71F">47%-52%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#318000">52%-60%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#D042F3">＞60%</Run>
+            <LineBreak/>
+            <LineBreak/>
+            8 色 (WoWS 番号の定義):
+            <LineBreak/>
+            <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FE7903">47%-49%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#FFC71F">49%-52%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#44B300">52%-54%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#318000">54%-56%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#02C9B3">56%-60%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#D042F3">60%-65%</Run>&#160;
+            <Run Foreground="#FFFFFF" Background="#A00DC5">＞65%</Run>
+            <LineBreak/>
+            <LineBreak/>
+            レインボー (無限の色):
+            <LineBreak/>
+            から継続的に変化します <Run Foreground="#FFFFFF" Background="#FE0E00">≤47%</Run> に <Run Foreground="#FFFFFF" Background="#CC00FF">＞65%</Run>
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipGeneralStatistics">
+        <TextBlock>
+            このテンプレートは、戦闘の開始時またはリプレイ ファイルを開いたときに出力テキスト ボックス (右下隅) に生成されるテキストを制御します。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipParticularPlayerStatistics">
+        <TextBlock>
+            このテンプレートは、特定のプレイヤーの統計情報をコピーするときに取得するテキストを制御します (プレイヤーを右クリック -&gt; [プレイヤー統計のコピー])。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipWatchList">
+        <TextBlock>
+            これらはすべて、ウォッチ リストにあるプレイヤーです (プレイヤーを右クリックして、[ウォッチ リストに追加] をクリックします)。
+            <LineBreak/>
+            プレイヤーを右クリックして、Web サイトで統計を確認したり、ウォッチ リストからプレイヤーを削除したりできます。
+            <LineBreak/>
+            ウォッチ リストは、ソフトウェア フォルダー内の WatchList.json ファイルに保存されます。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipAPIType">
+        <TextBlock>
+            Vortex API: すべての新機能がサポートされ、すべてのサーバーがサポートされます。
+            <LineBreak/>
+            WG パブリック API: 一部の新機能はサポートされていない可能性があります。 RU および CN サーバーはサポートされていません。選択は無視され、それらのサーバーでは Vortex API が使用されます。
+            <LineBreak/>
+            Yuyuko プロキシを使用した WG パブリック API: WG パブリック API と同じですが、中国の特定のネットワーク環境下ではより安定している可能性があります。
+            <LineBreak/>
+            <LineBreak/>
+            Vortex API でエラーが発生し続ける場合にのみ、他のオプションを選択することをお勧めします。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipEnableYuyukoAPIPush">
+        <TextBlock>
+            幽々子のAPIによりバトルデータを他の端末にプッシュし、より便利に閲覧できるようになります。 (クライアントは開発中です)
+            <LineBreak/>
+            選択すると、各戦闘の必須データ（プレイヤー名、UID、クラン、シップIDのリストなど）が幽々子サーバーに送信されます。
+            <LineBreak/>
+            個人情報は収集されません。
+        </TextBlock>
+    </ToolTip>
+
+    <ToolTip x:Key="ToolTipDebugMode">
+        <TextBlock>
+            デバッグ用にさらに詳細なログを生成します。
+        </TextBlock>
+    </ToolTip>
+
+    <system:String x:Key="ListItemAllyAvgAccountWinrate">アリー平均アカウントの勝率</system:String>
+    <system:String x:Key="ListItemAllyAvgWeightedWinrate">アリー平均加重勝率</system:String>
+    <system:String x:Key="ListItemAllyAvgBattles">アリー平均戦闘</system:String>
+    <system:String x:Key="ListItemEnemyAvgAccountWinrate">敵の平均アカウントの勝率</system:String>
+    <system:String x:Key="ListItemEnemyAvgWeightedWinrate">敵の平均加重勝率</system:String>
+    <system:String x:Key="ListItemEnemyAvgBattles">敵の平均戦闘</system:String>
+    <system:String x:Key="ListItemAllyApeList">味方 · 低勝率</system:String>
+    <system:String x:Key="ListItemAllyUnicumList">味方 · ユニカム</system:String>
+    <system:String x:Key="ListItemAllyHiddenList">味方の隠しリスト</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">アリーポジティブウォッチリスト</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">アライのネガティブウォッチリスト</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">アリーチーター/ボットウォッチリスト</system:String>
+    <system:String x:Key="ListItemAllyApeCount">味方 · 低勝率 (#)</system:String>
+    <system:String x:Key="ListItemAllyUnicumCount">味方 · ユニカム (#)</system:String>
+    <system:String x:Key="ListItemAllyHiddenCount">味方の隠れた数</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">味方の肯定的な視聴数</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">味方の否定的な視聴数</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">アリーチーター / ボットウォッチ数</system:String>
+    <system:String x:Key="ListItemEnemyApeList">敵 · 低勝率</system:String>
+    <system:String x:Key="ListItemEnemyUnicumList">敵 · ユニカム</system:String>
+    <system:String x:Key="ListItemEnemyHiddenList">敵の隠しリスト</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">敵のポジティブウォッチリスト</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">敵のネガティブウォッチリスト</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">敵チーター/ボット監視リスト</system:String>
+    <system:String x:Key="ListItemEnemyApeCount">敵 · 低勝率 (#)</system:String>
+    <system:String x:Key="ListItemEnemyUnicumCount">敵 · ユニカム (#)</system:String>
+    <system:String x:Key="ListItemEnemyHiddenCount">敵の隠れ数</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">敵のポジティブウォッチ数</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">敵のネガティブウォッチ数</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">敵のチーター / ボットの監視数</system:String>
+    <system:String x:Key="ListItemApeWinrateThreshold">低勝率 (%)</system:String>
+    <system:String x:Key="ListItemUnicumWinrateThreshold">ユニカム (%)</system:String>
+
+    <system:String x:Key="ListItemPlayerName">プレイヤー名</system:String>
+    <system:String x:Key="ListItemClanTag">クランタグ</system:String>
+    <system:String x:Key="ListItemShipName">船名</system:String>
+    <system:String x:Key="ListItemAccountBattles">アカウントバトル</system:String>
+    <system:String x:Key="ListItemShipBattles">船の戦い</system:String>
+    <system:String x:Key="ListItemAccountWinrate">アカウントの勝率</system:String>
+    <system:String x:Key="ListItemWeightedWinrate">加重勝率</system:String>
+    <system:String x:Key="ListItemShipWinrate">船の勝率</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">出荷平均ダメージ</system:String>
+
+    <system:String x:Key="ChkBoxSecondaryServerEnabled">クロスサーバークランバトル用の敵サーバー</system:String>
+    <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">起動時にアップデートを確認する</system:String>
+    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">重複した船が存在する場合にのみプレイヤー名を含める</system:String>
+    <system:String x:Key="ChkBoxExcludeYourself">自分自身を除外する</system:String>
+    <system:String x:Key="ChkBoxUnlockOutputTextbox">出力テキストボックスのロックを解除する</system:String>
+    <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">出力テキストをクリップボードに自動コピー</system:String>
+    <system:String x:Key="ChkBoxUseOldAPI">古い API を使用する</system:String>
+    <system:String x:Key="ChkBoxEnableYuyukoAPIPush">Yuyuko API プッシュ サービスを有効にする (ベータ版)</system:String>
+    <system:String x:Key="ChkBoxEnableDebugMode">デバッグモードを有効にする</system:String>
+
+    <system:String x:Key="NotificationMessageRetrivingData">サーバーからデータを取得しています。お待ちください...</system:String>
+    <system:String x:Key="NotificationMessageDataRetrieved">データは正常に取得されました。</system:String>
+    <system:String x:Key="NotificationMessageFileError">開かれたファイルは、合法的な tempArenaInfo.json または .wowsreplay ファイルではありません。</system:String>
+    <system:String x:Key="NotificationMessageServerAutoDetectionFailed">ゲームサーバーの自動検出に失敗しました。設定ウィンドウでゲームサーバーを手動で選択してください。 </system:String>
+    <system:String x:Key="NotificationMessageConnectionError">Wargaming API への接続に失敗しました。ネットワーク接続を確認するか、後でもう一度試してください。</system:String>
+    <system:String x:Key="NotificationMessageJsonError">取得したデータの形式が正しくありません。ネットワーク接続を確認するか、後でもう一度試してください。</system:String>
+    <system:String x:Key="NotificationMessageOtherError">エラーが発生しました。詳細については、/Log/ フォルダー内のログ ファイルを参照してください。</system:String>
+    <system:String xml:space="preserve" x:Key="NotificationMessageRetrying">再試行中です。試みる </system:String>
+    <system:String x:Key="NotificationMessageAttempt">.</system:String>
+    <system:String x:Key="NotificationMessageMaximumAttemptsReached">最大試行回数に達しました。中止中。</system:String>
+    <system:String xml:space="preserve" x:Key="NotificationMessageScreenshotIsSavedTo">スクリーンショットの保存先は、 </system:String>
+    <system:String x:Key="NotificationMessagePeriod">.</system:String>
+    <system:String x:Key="NotificationMessageSoftwareUpdateDownloading">ソフトウェアアップデートをダウンロード中です。お待ちください...</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">船舶リストの更新をダウンロード中です。お待ちください...</system:String>
+    <system:String x:Key="NotificationMessageSoftwareUpdateComplete">ソフトウェアのアップデートが完了したため、終了します。最新バージョンを使用するには、再度実行してください。</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateComplete">シップリストの更新が完了しました。</system:String>
+    <system:String x:Key="NotificationMessageUpdateConnectionError">アップデートサーバーへの接続に失敗しました。ネットワーク接続を確認するか、後でもう一度試してください。</system:String>
+    <system:String x:Key="NotificationMessageUpdateFileHashError">アップデートサーバーからダウンロードしたファイルが破損しています。ネットワーク接続を確認するか、後でもう一度試してください。</system:String>
+
+    <system:String x:Key="MsgBoxError">エラー</system:String>
+    <system:String x:Key="MsgBoxInputError">入力値が正しくありません。</system:String>
+    <system:String x:Key="MsgBoxGamePathErrorConfirmation">選択したフォルダーに WorldOfWarships.exe が検出されません。ゲームパスの設定が間違っている可能性があります。 (たとえば、ゲームのルート フォルダーの代わりに \replay サブ フォルダーを選択しました。) それでも使用しますか? </system:String>
+    <system:String x:Key="MsgBoxConfirmation">確認</system:String>
+    <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">EULA や World of Warships のゲームとクランのルールに違反するメッセージをゲーム内のパブリック チャネルで送信しないことを約束します。</system:String>
+    <system:String x:Key="MsgBoxUpdate">アップデート</system:String>
+    <system:String x:Key="MsgBoxSoftwareUpdateFound">ソフトウェアアップデートが見つかりました。</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateFound">シップリストの更新が見つかりました。</system:String>
+    <system:String x:Key="MsgBoxUpdatesNotFound">ソフトウェアと出荷リストは最新です。</system:String>
+    <system:String xml:space="preserve" x:Key="MsgBoxCurrentVersion">現在のバージョン: </system:String>
+    <system:String xml:space="preserve" x:Key="MsgBoxLatestVersion">最新バージョン: </system:String>
+    <system:String x:Key="MsgBoxUpdateComfirm">アップデートしますか？</system:String>
+    <system:String x:Key="MsgBoxSoftwareUpdateComplete">ソフトウェアのアップデートが完了したため、終了します。最新バージョンを使用するには、再度実行してください。</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateComplete">シップリストの更新が完了しました。</system:String>
+
+    <system:String x:Key="ContextMenuCopyPlayerStatistics">プレイヤーの統計をコピーする</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">詳細はWOWS公式サイトで確認</system:String>
+    <system:String x:Key="ContextMenuCheckOnWoWSNumbers">WoWS Numbers で見る</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListPositive">ウォッチリストに追加 (ポジティブ)</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListNegtive">ウォッチリストに追加 (除外)</system:String>
+    <system:String x:Key="ContextMenuAddToWatchListCheater">ウォッチリストに追加 (チーター/ボット)</system:String>
+    <system:String x:Key="ContextMenuRemoveFromWatchList">ウォッチリストから削除</system:String>
+
+    <system:String x:Key="StringNone">なし</system:String>
+    <system:String x:Key="StringUnknownShip">未知の船</system:String>
+
+    <system:String x:Key="ComboBoxItemLanguageTraditionalChinese">繁體中文</system:String>
+    <system:String x:Key="Roster">チーム</system:String>
+    <system:String x:Key="Analysis">分析</system:String>
+    <system:String x:Key="DarkMode">ダークモード</system:String>
+    <system:String x:Key="Compact">概要</system:String>
+    <system:String x:Key="ColShip">艦艇</system:String>
+    <system:String x:Key="ColBattles">戦闘数</system:String>
+    <system:String x:Key="ColWR">勝率</system:String>
+    <system:String x:Key="ColDmg">平均ダメージ</system:String>
+    <system:String x:Key="ColSB">艦別戦闘数</system:String>
+    <system:String x:Key="ColSW">艦別勝率</system:String>
+    <system:String x:Key="ColSD">艦別平均ダメージ</system:String>
+    <system:String x:Key="WaitBattle">戦いを待っています</system:String>
+    <system:String x:Key="WaitHint">戦闘に参加するか、リプレイを開いて両方のチームをロードします。</system:String>
+    <system:String x:Key="Summary">戦闘概要</system:String>
+    <system:String x:Key="LogTitle">アクティビティログ</system:String>
+    <system:String x:Key="TeamRate">平均勝率</system:String>
+    <system:String x:Key="TeamWeighted">加重勝率</system:String>
+    <system:String x:Key="TeamBattles">平均戦闘数</system:String>
+    <system:String x:Key="LanguageLabel">言語</system:String>
+    <system:String x:Key="History">戦闘履歴</system:String>
+    <system:String x:Key="Export">CSV 出力</system:String>
+    <system:String x:Key="Layout">チーム編成を切り替える</system:String>
+    <system:String x:Key="SearchMatches">日付、地図、船の検索</system:String>
+    <system:String x:Key="NoMatches">一致しません</system:String>
+    <system:String x:Key="HistoryModeFilter">モード</system:String>
+    <system:String x:Key="HistoryOutcomeFilter">結果</system:String>
+    <system:String x:Key="HistoryFilterAll">すべて</system:String>
+    <system:String x:Key="HistoryModeRandom">ランダム戦</system:String>
+    <system:String x:Key="HistoryModeOther">その他のモード</system:String>
+    <system:String x:Key="HistoryExportList">フィルタリングされた履歴をエクスポートする</system:String>
+    <system:String x:Key="HistoryFilteredCount">{1} 件中 {0} 件が一致</system:String>
+    <system:String x:Key="HistoryMap">地図</system:String>
+    <system:String x:Key="HistoryBattleDamage">与ダメージ</system:String>
+    <system:String x:Key="HistoryBattleFrags">撃沈数</system:String>
+    <system:String x:Key="HistoryBattlePlanes">撃墜数</system:String>
+    <system:String x:Key="HistoryExportFailed">試合履歴CSVを保存できませんでした。</system:String>
+    <system:String x:Key="HistoryDailyAllRandom">毎日のサマリーには、その日のすべてのランダム戦が含まれます</system:String>
+    <system:String x:Key="AnalysisShipComparison">船級比較</system:String>
+    <system:String x:Key="AnalysisShipClass">艦種</system:String>
+    <system:String x:Key="AnalysisUnknownShipClass">不明なクラス</system:String>
+    <system:String x:Key="AnalysisClassSummary">{0} 隻 · {1} WR ({2}/{0})</system:String>
+    <system:String x:Key="AnalysisTeamDistribution">{0} · 勝率カバレッジ {1}/{2} · 平均勝率 {3} · 勝率中央値 {4} · 平均ダメージ{5}</system:String>
+    <system:String x:Key="NoBattleToRefresh">リフレッシュする戦闘はありません。</system:String>
+    <system:String x:Key="LocalBattle">ローカルマッチ</system:String>
+    <system:String x:Key="LayoutShort">レイアウト</system:String>
+    <system:String x:Key="NoSearchResults">一致する戦闘はありません</system:String>
+    <system:String x:Key="ClearSearch">検索をクリア</system:String>
+    <system:String x:Key="MatchCount">{0} 件が一致</system:String>
+    <system:String x:Key="SidebarResize">ドラッグしてナビゲーションのサイズを変更します</system:String>
+    <system:String x:Key="ZoomOutHint">ズームアウト</system:String>
+    <system:String x:Key="ZoomInHint">ズームイン</system:String>
+    <system:String x:Key="ZoomResetHint">100%にリセット</system:String>
+    <system:String x:Key="FeaturedFonts">注目のフォント</system:String>
+    <system:String x:Key="ShowAllFonts">すべてのフォントを表示</system:String>
+    <system:String x:Key="BackgroundPresets">背景のプリセット</system:String>
+    <system:String x:Key="PresetGraphite">グラファイト</system:String>
+    <system:String x:Key="PresetMidnight">真夜中</system:String>
+    <system:String x:Key="PresetHarbor">港</system:String>
+    <system:String x:Key="PresetLagoon">ラグーン</system:String>
+    <system:String x:Key="PresetPine">パイン</system:String>
+    <system:String x:Key="PresetOlive">オリーブ</system:String>
+    <system:String x:Key="PresetSand">砂岩</system:String>
+    <system:String x:Key="PresetTerra">テラコッタ</system:String>
+    <system:String x:Key="PresetMulberry">桑</system:String>
+    <system:String x:Key="PresetIndigo">黄昏インディゴ</system:String>
+    <system:String x:Key="AppearanceTypography">フォントとサイズ</system:String>
+    <system:String x:Key="UseCustomFont">カスタムフォントを使用する</system:String>
+    <system:String x:Key="FontSample">チーム統計 · Devastating Strike ds(202)</system:String>
+    <system:String x:Key="AppearanceBackground">背景と透明性</system:String>
+    <system:String x:Key="UseBackgroundColor">カスタムカラー</system:String>
+    <system:String x:Key="ChooseBackgroundColor">色を選択してください…</system:String>
+    <system:String x:Key="UseBackgroundImage">背景画像</system:String>
+    <system:String x:Key="ImageVisibility">画像の可視性</system:String>
+    <system:String x:Key="UseGlass">半透明ガラスを有効にする</system:String>
+    <system:String x:Key="GlassTransparency">ガラスの透明度</system:String>
+    <system:String x:Key="InvalidBackgroundColor">#264052 などの 6 桁の色を入力します。</system:String>
+    <system:String x:Key="InvalidBackgroundImage">読み取り可能な PNG、JPEG、BMP、GIF、または TIFF 画像を選択します。</system:String>
+    <system:String x:Key="BackgroundImageLabel">背景画像</system:String>
+    <system:String x:Key="ShowDevastatingStrikes">「破壊的一撃」の回数を表示</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">Devastating Strike の現在のアカウント合計</system:String>
+    <system:String x:Key="KarmaLabel">カルマ</system:String>
+    <system:String x:Key="HideSidebar">サイドバーを隠す</system:String>
+    <system:String x:Key="ShowSidebar">サイドバーを表示</system:String>
+    <system:String x:Key="HistoryWin">勝利</system:String>
+    <system:String x:Key="HistoryLoss">敗北</system:String>
+    <system:String x:Key="HistoryDraw">引き分け</system:String>
+    <system:String x:Key="HistoryUnknown">不明</system:String>
+    <system:String x:Key="OpenHistoryMatch">メイン画面に表示</system:String>
+    <system:String x:Key="HistoryTierRange">階層</system:String>
+    <system:String x:Key="ReplayOnlyHistory">ローカルリプレイ</system:String>
+    <system:String x:Key="QueryCurrentKarma">再検索</system:String>
+    <system:String x:Key="CurrentKarmaLabel">現在のカルマ</system:String>
+    <system:String x:Key="HistoricalKarmaMissing">カルマはこの試合では保存されませんでした</system:String>
+    <system:String x:Key="QueryingKarma">現在のカルマを調べる</system:String>
+    <system:String x:Key="CurrentKarmaNote">現在のデータを追加しました (青緑色の数字は現在のカルマです)</system:String>
+    <system:String x:Key="KarmaUnavailable">利用可能な追加データはありません</system:String>
+    <system:String x:Key="CurrentClanColorLabel">現在のクランカラー</system:String>
+    <system:String x:Key="QueryReplayStats">現在の統計を調べる</system:String>
+    <system:String x:Key="QueryingReplayStats">現在の統計を調べています…</system:String>
+    <system:String x:Key="ReplayStatsExplanation">リプレイ名簿のみが保存されました。現在の勝率、ダメージ、クラン、カルマを調べることができます。</system:String>
+    <system:String x:Key="CurrentReplayStats">現在の統計（調べたもの）</system:String>
+    <system:String x:Key="ReplayStatsPartial">一部の統計は利用できません</system:String>
+    <system:String x:Key="ReplayStatsFailed">検索に失敗しました。オリジナルの名簿はまだ入手可能です。</system:String>
+    <system:String x:Key="AutoReplayProgress">自動検索 {0}/{1}</system:String>
+    <system:String x:Key="AutoReplayRetry">再試行保留中 · {0}/{1}</system:String>
+    <system:String x:Key="AutoReplayUnavailable">ルックアップが一時停止されました。すぐに再試行します。</system:String>
+    <system:String x:Key="ReplayProgressLabel">ルックアップの進行状況を再生する</system:String>
+    <system:String x:Key="HistoryMatches">日別戦績</system:String>
+    <system:String x:Key="HistoryUnknownDate">日付不明</system:String>
+    <system:String x:Key="HistoryWinsCount">{0}勝</system:String>
+    <system:String x:Key="HistoryLossesCount">{0}敗</system:String>
+    <system:String x:Key="HistoryDrawsCount">{0}分</system:String>
+    <system:String x:Key="HistoryUnknownCount">{0}未確認</system:String>
+    <system:String x:Key="PersonalRecent">直近の戦績</system:String>
+    <system:String x:Key="PersonalOtherPlayer">他のプレイヤー</system:String>
+    <system:String x:Key="PersonalFindPlayer">検索</system:String>
+    <system:String x:Key="PersonalUseLocal">自分に戻る</system:String>
+    <system:String x:Key="PersonalFavorites">お気に入り</system:String>
+    <system:String x:Key="PersonalSaveFavorite">お気に入りを追加</system:String>
+    <system:String x:Key="PersonalRemoveFavorite">お気に入りを削除</system:String>
+    <system:String x:Key="PersonalEnterPlayer">プレイヤー名を入力し、サーバーを選択します。</system:String>
+    <system:String x:Key="PersonalStorageFailed">このコンピュータ上でプレイヤー データを読み取ったり、保存したりできませんでした。</system:String>
+    <system:String x:Key="PersonalNoPlayerSnapshot">この期間に確認された戦闘はありません。より長い期間をお試しください。お気に入りは、アプリが開いている間、毎日の統計を収集します。</system:String>
+    <system:String x:Key="PersonalSharedSince">この期間の共有 Vortex ベースライン · {0}</system:String>
+    <system:String x:Key="PersonalLoadingOnlineHistory">戦闘履歴とローカルリプレイを確認中…</system:String>
+    <system:String x:Key="PersonalOnlineCoverage">バトルインテルの夜の履歴 · ランダム戦のみ。利用できないメトリクスは - として表示されます。</system:String>
+    <system:String x:Key="PersonalOnlinePartial">バトルインテルの夜の歴史・部分取材。日付と合計は、利用可能なランダム戦闘データを反映しています。</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">バトルインテルの夜の歴史・部分取材。 3 つのランダム バトル ディビジョンはすべて、{0}/{1} のリクエストされた暦日にカバーされます。</system:String>
+    <system:String x:Key="PersonalOnlineAvailable">利用可能な日付: {0}</system:String>
+    <system:String x:Key="PersonalOnlineShipCoverage">船の詳細には、{0}/{1} の戦闘が含まれています。</system:String>
+    <system:String x:Key="PersonalOnlineMissingFields">分数はデータ付きの戦闘/総戦闘数を示します。 — ソースにこの期間の検証済みの結果がないことを意味します。</system:String>
+    <system:String x:Key="PersonalLaterBattles">アカウントのスナップショットで確認されたその後の {0} 回の戦闘が含まれます。</system:String>
+    <system:String x:Key="PersonalNoVerifiedCounters">この歴史にはBXPと航空機撃墜数がありません。これらの戦闘では、一致するリプレイ結果やスナップショットの違いはありません。</system:String>
+    <system:String x:Key="PersonalPublicBattles">ゆゆこ · {1} 以降の {0} 回の戦闘 + {2} 回以前に記録された戦闘 · 部分的な履歴</system:String>
+    <system:String x:Key="PersonalReplayOnly">ローカル リプレイのみ · これらは、このプレイヤーの記録されたランダム バトルです。他の戦闘が欠落している可能性があります。</system:String>
+    <system:String x:Key="PersonalVerifiedBaseXp">確認済みの基本 XP</system:String>
+    <system:String x:Key="PersonalInferredBxp">≈ 検証された {0} 戦と推定された {1} 戦が含まれます · 検証された平均 BXP {2}</system:String>
+    <system:String x:Key="PersonalAverageBxp">平均 BXP {0}</system:String>
+    <system:String x:Key="PersonalSnapshotBxp">Vortex · {2} ～ {3} · {1} 戦の平均基本EXP {0}</system:String>
+    <system:String x:Key="PersonalReplayBxp">ローカル リプレイ スコアボード · 平均{1} の記録された戦闘で {0} BXP</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">船でBXPをリプレイ</system:String>
+    <system:String x:Key="PersonalTableBxpCoverage">BXP の上にカーソルを置くと、スコアが確認された戦闘の数が表示されます。</system:String>
+    <system:String x:Key="PersonalOnlineBxpUnavailable">オンライン履歴には BXP は含まれません。このプレイヤーには、選択した期間の読み取り可能なローカル リプレイ スコアがありません。</system:String>
+    <system:String x:Key="PersonalCheckingReplayBxp">ローカルのリプレイ スコアボードを確認しています…</system:String>
+    <system:String x:Key="PersonalSnapshotUnavailable">この期間の完全な内訳はありません。</system:String>
+    <system:String x:Key="PersonalSnapshotCoverage">Vortex・ランダム 表示された2枚のスナップショット間でバトルを行います。</system:String>
+    <system:String x:Key="PersonalSnapshotPartialWindow">Vortex · 部分的な日付の範囲。最初に保存されたスナップショットは、選択した期間の開始時よりも新しいです。</system:String>
+    <system:String x:Key="PersonalSnapshotZeroBattles">これら 2 つのスナップショットの間には、新しいランダム バトルはありません。</system:String>
+    <system:String x:Key="PersonalSavedSnapshots">保存されたスナップショット</system:String>
+    <system:String x:Key="PersonalNoSavedSnapshots">このアカウントには以前のスナップショットは保存されていません。</system:String>
+    <system:String x:Key="PersonalSnapshotComparison">スナップショットの比較</system:String>
+    <system:String x:Key="PersonalUseSnapshot">選択したものから比較</system:String>
+    <system:String x:Key="PersonalSnapshotIncompatible">選択したスナップショットは最新のカウンターと比較できません。別のスナップショットまたは最近の期間を選択します。</system:String>
+    <system:String x:Key="PersonalLifetimeBattles">生涯の戦い</system:String>
+    <system:String x:Key="PersonalSnapshotDivisionCoverage">師団の詳細には、{0}/{1} の戦いが含まれています。</system:String>
+    <system:String x:Key="PersonalOnlineRecent">オンライン履歴を表示する</system:String>
+    <system:String x:Key="PersonalShowSnapshots">Vortex スナップショットを表示する</system:String>
+    <system:String x:Key="PersonalImportIsac">ISAC スナップショットをインポートする</system:String>
+    <system:String x:Key="PersonalImportCount">{0} 個の新しいスナップショットをインポートしました。</system:String>
+    <system:String x:Key="PersonalImportFailed">インポートに失敗しました。プレイヤーの ISAC サーバー フォルダー (asia、eu、または na) から元の &lt;account ID&gt;.json ファイルを選択します。</system:String>
+    <system:String x:Key="PersonalOverall">通算戦績</system:String>
+    <system:String x:Key="PersonalAccount">プレイヤー</system:String>
+    <system:String x:Key="PersonalPeriod">期間</system:String>
+    <system:String x:Key="PersonalNoAccount">戦闘履歴にプレイヤー アカウントが見つかりません。</system:String>
+    <system:String x:Key="PersonalNoRecent">この期間では局地戦はありません。</system:String>
+    <system:String x:Key="PersonalResults">結果</system:String>
+    <system:String x:Key="PersonalServer">サーバー</system:String>
+    <system:String x:Key="PersonalQuery">統計を調べる</system:String>
+    <system:String x:Key="PersonalOverallSource">ライフタイムランダム戦と部門の公開ゲームデータ。</system:String>
+    <system:String x:Key="PersonalMode">分艦隊</system:String>
+    <system:String x:Key="PersonalWins">勝利</system:String>
+    <system:String x:Key="PersonalRandom">ランダム戦全体</system:String>
+    <system:String x:Key="PersonalFrags">平均撃沈数</system:String>
+    <system:String x:Key="PersonalSurvival">サバイバル</system:String>
+    <system:String x:Key="PersonalSelectServer">このプレイヤーのサーバーを選択します。</system:String>
+    <system:String x:Key="PersonalQueryHint">このプレイヤーの生涯統計を調べてください。</system:String>
+    <system:String x:Key="PersonalLoading">アカウント統計を調べています…</system:String>
+    <system:String x:Key="PersonalNotFound">このプレイヤーは選択したサーバー上に見つかりませんでした。</system:String>
+    <system:String x:Key="PersonalHidden">このプレイヤーの統計は非公開です。</system:String>
+    <system:String x:Key="PersonalQueryFailed">統計情報は一時的に利用できません。もう一度やり直してください。</system:String>
+    <system:String x:Key="PersonalTier">Tier</system:String>
+    <system:String x:Key="PersonalBaseXp">基本EXP</system:String>
+    <system:String x:Key="PersonalRating">PR</system:String>
+    <system:String x:Key="PersonalPlanes">平均撃墜数</system:String>
+    <system:String x:Key="PersonalByDivision">ソロ・分艦隊別</system:String>
+    <system:String x:Key="PersonalDivisionUnknown">部門は記録されていません</system:String>
+    <system:String x:Key="PersonalByShip">艦艇別戦績</system:String>
+    <system:String x:Key="PersonalByClass">艦種別</system:String>
+    <system:String x:Key="PersonalByTier">Tier 別戦闘数</system:String>
+    <system:String x:Key="PersonalShipClass">艦種</system:String>
+    <system:String x:Key="PersonalNoShipStats">船の詳細は不明です。</system:String>
+    <system:String x:Key="PersonalDestroyer">駆逐艦</system:String>
+    <system:String x:Key="PersonalCruiser">巡洋艦</system:String>
+    <system:String x:Key="PersonalBattleship">戦艦</system:String>
+    <system:String x:Key="PersonalCarrier">空母</system:String>
+    <system:String x:Key="PersonalSubmarine">潜水艦</system:String>
+    <system:String x:Key="PersonalRatingHelp">PR は WoWS Numbers に艦艇別の基準値があるランダム戦から算出します。括弧内は算出対象の戦闘数／総戦闘数です。</system:String>
+    <system:String x:Key="HistoryUnknownAccount">身元不明のアカウント</system:String>
+    <system:String x:Key="PersonalDays">過去{0}日間</system:String>
+    <system:String x:Key="PersonalRecentTitle">過去{0}日間の戦績</system:String>
+    <system:String x:Key="PersonalCoverage">ランダム戦 · 記録された結果のみ。戦闘範囲の値にマウスを移動します。</system:String>
+    <system:String x:Key="ReportHeaderColShip">艦艇</system:String>
+    <system:String x:Key="ReportSummaryColDmg">ダメージ</system:String>
+    <system:String x:Key="ReportHeaderColBattles">戦闘数</system:String>
+    <system:String x:Key="ReportHeaderPersonalBaseXp">BXP</system:String>
+    <system:String x:Key="ReportHeaderColDmg">ダメージ</system:String>
+    <system:String x:Key="ReportHeaderPersonalFrags">撃沈</system:String>
+    <system:String x:Key="ReportHeaderPersonalPlanes">撃墜</system:String>
+    <system:String x:Key="HistoryRandomRate">毎日の概要: ランダム戦</system:String>
+    <system:String x:Key="AnalysisNoBattle">リプレイを開くか、戦闘履歴から試合を選択して、両チームを比較します。</system:String>
+    <system:String x:Key="AnalysisNoRates">この戦闘ではプレイヤーの勝率はわかりません。</system:String>
+    <system:String x:Key="AnalysisLiveRoster">現在の名簿</system:String>
+    <system:String x:Key="AnalysisDistribution">プレイヤーの勝率分布</system:String>
+    <system:String x:Key="AnalysisTeamSummary">{0} · カバレッジ {1}/{2} · 平均勝率 {3} · 平均{4} にダメージを与える</system:String>
+    <system:String x:Key="HistoryEncounters">遭遇履歴</system:String>
+    <system:String x:Key="EncounterCategory">表示する</system:String>
+    <system:String x:Key="EncounterPlayers">すべてのプレイヤー</system:String>
+    <system:String x:Key="EncounterClans">すべてのクラン</system:String>
+    <system:String x:Key="EncounterSearch">名前の検索</system:String>
+    <system:String x:Key="EncounterClan">クラン</system:String>
+    <system:String x:Key="EncounterCount">遭遇回数</system:String>
+    <system:String x:Key="EncounterElapsed">最後に遭遇してからの経過時間</system:String>
+    <system:String x:Key="EncounterLastSeen">最後の出会い</system:String>
+    <system:String x:Key="EncounterExplanation">両方のチームをカウントし、自分のアカウントは除外します。各プレイヤーまたはクランは、戦闘ごとに 1 回カウントされます。記録されたクランタグが優先されます。タグのないリプレイでは、検索時にクランを使用できます。</system:String>
+    <system:String x:Key="EncounterSelectAccount">最初にゲームアカウントを選択します。</system:String>
+    <system:String x:Key="EncounterLoading">現地での戦績を数えてみると…</system:String>
+    <system:String x:Key="EncounterEmpty">表示できる出会いはありません。</system:String>
+    <system:String x:Key="EncounterNoResults">一致する名前はありません。</system:String>
+    <system:String x:Key="EncounterFailed">エンカウント履歴を読み取れません。</system:String>
+    <system:String x:Key="EncounterDaysAgo">{0}日{1}時間前</system:String>
+    <system:String x:Key="EncounterHoursAgo">{0}時間{1}分前</system:String>
+    <system:String x:Key="EncounterMinutesAgo">{0}分前</system:String>
+    <system:String x:Key="EncounterJustNow">1分以内</system:String>
+    <system:String x:Key="BattleChat">戦闘チャット</system:String>
+    <system:String x:Key="BattleChatLoading">リプレイチャットを読んでいます…</system:String>
+    <system:String x:Key="BattleChatMissing">一致するローカル リプレイがありません。上のボタンを使用してリプレイを開きます。</system:String>
+    <system:String x:Key="BattleChatEmpty">このリプレイには表示するチャット メッセージがありません。</system:String>
+    <system:String x:Key="BattleChatRecorded">レコーディング プレイヤーが受信したテキスト チャットを表示します。時間はリプレイの開始から計測されます。</system:String>
+    <system:String x:Key="BattleChatReadFailed">このリプレイからチャットを読み取ることができません。</system:String>
+    <system:String x:Key="BattleChatAll">すべて</system:String>
+    <system:String x:Key="BattleChatTeam">チーム</system:String>
+    <system:String x:Key="BattleChatDivision">分艦隊</system:String>
+    <system:String x:Key="BattleChatUnknownSender">プレイヤー番号{0}</system:String>
+    <system:String x:Key="HistoryReadingReports">ローカル戦闘レポートを読む {0}/{1}</system:String>
+    <system:String x:Key="PersonalAllRecorded">すべての歴史</system:String>
+    <system:String x:Key="PersonalAllRecordedTitle">記録されたすべてのランダム戦</system:String>
+    <system:String x:Key="BattleChatSelf">あなた</system:String>
+    <system:String x:Key="BattleChatAlly">アリー</system:String>
+    <system:String x:Key="BattleChatEnemy">敵</system:String>
+    <system:String x:Key="BattleChatUnknownSide">知られざる一面</system:String>
+    <system:String x:Key="HistoryRestoreReplay">リプレイから結果を回復する</system:String>
+    <system:String x:Key="HistoryResultNeedsReplay">ローカルリプレイはありません。結果を回復するには、この戦闘のバックアップ リプレイを選択してください。</system:String>
+    <system:String x:Key="HistoryResultNotRecorded">利用可能なデータには結果が含まれていません。この戦闘の完全なリプレイを選択してください。</system:String>
+    <system:String x:Key="HistoryRestoreWrongMatch">選択したリプレイには、日付、プレイヤー、または船が異なります。</system:String>
+    <system:String x:Key="HistoryRestoreFailed">このリプレイのバトルレポートを保存できません。</system:String>
+    <system:String x:Key="PlayerTracker">プレイヤー追跡</system:String>
+    <system:String x:Key="EncounterCurrent">現在の一致</system:String>
+    <system:String x:Key="EncounterPeriod">期間</system:String>
+    <system:String x:Key="EncounterAllTime">ずっと</system:String>
+    <system:String x:Key="EncounterLast7">過去 7 日間</system:String>
+    <system:String x:Key="EncounterLast30">過去 30 日間</system:String>
+    <system:String x:Key="EncounterLast90">過去90日間</system:String>
+    <system:String x:Key="EncounterRangeCount">期間中</system:String>
+    <system:String x:Key="EncounterSide">側面</system:String>
+    <system:String x:Key="EncounterTrack">追跡する</system:String>
+    <system:String x:Key="EncounterUntrack">追跡を解除</system:String>
+    <system:String x:Key="EncounterTrackedOnly">追跡中のみ</system:String>
+    <system:String x:Key="EncounterDates">出会いの日付</system:String>
+    <system:String x:Key="EncounterCurrentHelp">メイン画面で開いている試合を表示します。平均ダメージはアカウント統計から得られます。エンカウント数は、選択したアカウントのローカル戦闘履歴から取得されます。</system:String>
+    <system:String x:Key="EncounterNoCurrent">メイン画面で開いている試合はありません。</system:String>
+    <system:String x:Key="BattleReport">戦闘結果</system:String>
+    <system:String x:Key="BattleReportLoading">戦闘結果を読んでいます…</system:String>
+    <system:String x:Key="BattleReportNoScoreboard">このリプレイには、読み取り可能な戦闘終了スコアボードがありません。</system:String>
+    <system:String x:Key="BattleReportOtherModes">このモードではリプレイの結果のみ表示します。PR と貢献度の対象はランダム戦とランク戦です。</system:String>
+    <system:String x:Key="BattleReportNoBenchmarks">WoWS Numbers の艦艇別基準値を取得できません。リプレイの結果を表示します。</system:String>
+    <system:String x:Key="BattleReportRatingHelp">単戦 PR は Toolkit と同様、録画したプレイヤーの勝敗を使用します。MC は戦闘結果に基づきます。魚雷警報などの判定には追加のイベントデータが必要です。</system:String>
+    <system:String x:Key="BattleReportTeam">{0} · 平均 PR {1} · PR 中央値 {2} · 平均基礎 XP {3} · 平均ダメージ {4} · 合計ダメージ {5}</system:String>
+    <system:String x:Key="BattleReportPR">戦闘PR</system:String>
+    <system:String x:Key="BattleReportContribution">MC</system:String>
+    <system:String x:Key="BattleReportDamage">与ダメージ</system:String>
+    <system:String x:Key="BattleReportSpotting">観測ダメージ</system:String>
+    <system:String x:Key="BattleReportPotential">潜在ダメージ</system:String>
+    <system:String x:Key="EncounterTrackFailed">追跡されたプレイヤーのリストを保存できませんでした。</system:String>
+    <system:String x:Key="PersonalReplayAdditional">ローカル リプレイでは、オンライン範囲外でさらに {0} 件のランダム バトルが確認されます。勝率、ダメージ、詳細なオンライン表はオンラインサンプルを使用しています。</system:String>
+    <system:String x:Key="PersonalReplayBxpDivisions">部門別のリプレイBXP</system:String>
+    <system:String x:Key="OpenCurrentReplay">リプレイ再生</system:String>
+    <system:String x:Key="ImportOtherReplay">別のリプレイをインポートする</system:String>
+    <system:String x:Key="BattleReportPlay">ゲームで再生</system:String>
+    <system:String x:Key="BattleReportLocate">リプレイファイルを表示</system:String>
+    <system:String x:Key="BattleReportMoreStats">詳細コラム</system:String>
+    <system:String x:Key="BattleReportTeamCompact">{0} 平均 PR · {1} 平均基本 XP · {2} 総ダメージ</system:String>
+    <system:String x:Key="BattleReportNoLinkedReplay">現在の試合のリプレイは見つかりませんでした。戦闘履歴から試合を選択するか、「別のリプレイをインポート」を使用して別のファイルを開きます。</system:String>
+    <system:String x:Key="BattleReportPlayFailed">ゲーム内再生を開始できませんでした。ゲームフォルダーとリプレイバージョンを確認してください。レポートとリプレイ ファイルは引き続き利用できます。</system:String>
+    <system:String x:Key="PersonalFindSharedReplay">コミュニティ リプレイを探す</system:String>
+    <system:String x:Key="PersonalImportSharedReplay">BXP のリプレイをインポートする</system:String>
+    <system:String x:Key="PersonalSharedReplayImported">{0} ランダム バトル リプレイ ファイルが受け入れられます。スコアは選択したアカウントと期間に対してのみカウントされます。</system:String>
+    <system:String x:Key="PersonalSharedReplayFailed">リプレイ アーカイブを開いたり、インポートしたりできませんでした。</system:String>
+    <system:String x:Key="BattleReportReplayVersionMissing">このリプレイにはゲーム ビルド {0} が必要です。そのビルドは現在のインストールでは使用できません。引き続きレポートを表示したり、ファイルを公開したりできます。</system:String>
+    <system:String x:Key="RosterCareerPR">ランダム戦の通算 PR（WoWS Numbers）</system:String>
+    <system:String x:Key="NavMatch">現在の戦闘</system:String>
+    <system:String x:Key="NavPlayerStats">戦績検索</system:String>
+    <system:String x:Key="NavPlayerStatsHint">最近の統計と全体的な統計を表示する</system:String>
+    <system:String x:Key="SettingsPreview">サイズのプレビュー</system:String>
+    <system:String x:Key="SettingsGame">ゲームと接続</system:String>
+    <system:String x:Key="SettingsLanguage">言語</system:String>
+    <system:String x:Key="SettingsTable">チームテーブル</system:String>
+    <system:String x:Key="SettingsBackdrop">背景</system:String>
+    <system:String x:Key="SettingsSupport">更新とサポート</system:String>
+    <system:String x:Key="SettingsUpdate">アプリのアップデート</system:String>
+    <system:String x:Key="SettingsImage">画像と透明性</system:String>
+    <system:String x:Key="NavLookup">統計</system:String>
+    <system:String x:Key="NavTools">表示とエクスポート</system:String>
+    <system:String x:Key="NavReport">戦闘レポート</system:String>
+    <system:String x:Key="NavAnalysis">チーム比較</system:String>
+    <system:String x:Key="NavOpen">ファイルを開く</system:String>
+    <system:String x:Key="NavOpenHint">リプレイを開くか、JSON を照合します</system:String>
+    <system:String x:Key="NavLayout">配置切替</system:String>
+    <system:String x:Key="NavShot">スクリーンショット</system:String>
+    <system:String x:Key="NavRefresh">最新の戦闘を再読込</system:String>
+    <system:String x:Key="AutoRecordEncounters">両チームの公開戦績を自動記録</system:String>
+    <system:String x:Key="AutoRecordEncountersHint">プレイヤーのリージョンとアカウント ID を共有履歴に送信します。毎日更新され、最後の検索または検出から 31 日間保存されます。</system:String>
+    <system:String x:Key="EncounterRecordingNotice">公開戦績の記録のため、サーバーとアカウント ID をクラウドに送信します。「設定」→「一般」で無効にできます。</system:String>
+    <system:String x:Key="HistoryLikelyWin">勝つ可能性が高い</system:String>
+    <system:String x:Key="HistoryLikelyNonWin">勝てない可能性が高い</system:String>
+    <system:String x:Key="HistoryNoResult">最終スコアなし</system:String>
+    <system:String x:Key="HistoryMissingReport">報告なし</system:String>
+    <system:String x:Key="HistoryUnconfirmed">未検証</system:String>
+    <system:String x:Key="ReportCredits">純収支</system:String>
+    <system:String x:Key="ReportTeamDamage">チーム与ダメージ</system:String>
+    <system:String x:Key="ReportStandard">通常戦</system:String>
+    <system:String x:Key="ReportArmsRace">軍拡競争</system:String>
+    <system:String x:Key="ReportDomination">制圧戦</system:String>
+    <system:String x:Key="ReportActions">アクション</system:String>
+    <system:String x:Key="ReportChat">チャット</system:String>
+    <system:String x:Key="ReportPartial">最終スコアボードはありません。利用可能なゲーム ログまたはアーカイブされた結果のみが表示されます。</system:String>
+    <system:String x:Key="HistoryInferenceHelp">歴代の船舶統計から推定。勝率から除外されます。勝てない場合は引き分けまたは負けの可能性があります。</system:String>
+    <system:String x:Key="UpdateNow">今すぐ更新</system:String>
+    <system:String x:Key="UpdateLater">後で</system:String>
+    <system:String x:Key="UpdateAvailable">バージョン {0} が利用可能です。</system:String>
+    <system:String x:Key="UpdateSoon">バージョン {0} が利用可能です。自動的に更新され、{1} 秒後に再起動されます。</system:String>
+    <system:String x:Key="UpdateSchedule">起動時と毎時チェックします。自動インストールがオフの場合でも、通知はオンのままになります。</system:String>
+</ResourceDictionary>

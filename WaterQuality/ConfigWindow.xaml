@@ -9,6 +9,11 @@
         mc:Ignorable="d"
         Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="{DynamicResource InterfaceFont}" TextOptions.TextFormattingMode="Display" Title="{DynamicResource WindowTitleConfig}" Width="940" Height="706" MinWidth="800" UseLayoutRounding="True" MinHeight="430" WindowStartupLocation="CenterOwner" FontSize="14">
     <Window.Resources>
+        <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
+            <Setter Property="ContentTemplate">
+                <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></Setter.Value>
+            </Setter>
+        </Style>
         <cvt:ComboBoxSecondaryServerVisibilityConverter x:Key="CvtSecondaryServer"/>
         <Style x:Key="Section" TargetType="Border">
             <Setter Property="Margin" Value="0,0,0,12"/>
@@ -31,7 +36,7 @@
                                 <Border x:Name="Mark" Width="3" CornerRadius="1.5" Margin="0,0,13,0"/>
                                 <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="16"
                                            VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                                <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -57,7 +62,7 @@
                             <Border x:Name="Switch" DockPanel.Dock="Left" Width="34" Height="19" Background="{DynamicResource Edge}" CornerRadius="10" Margin="0,0,9,0">
                                 <Ellipse x:Name="Dot" Fill="{DynamicResource Muted}" Width="13" Height="13" Margin="3" HorizontalAlignment="Left"/>
                             </Border>
-                            <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                            <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
@@ -206,12 +211,7 @@
                                 <DockPanel Margin="0,0,0,12">
                                     <Label Width="190" Content="{DynamicResource LabelInterfaceLanguage}" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="ComboBoxInterfaceLanguage" AutomationProperties.Name="{DynamicResource LabelInterfaceLanguage}"
-                                              DisplayMemberPath="Content" SelectedValuePath="Value" Width="310" Height="34" HorizontalAlignment="Left">
-                                        <model:ListItem Content="{DynamicResource ComboBoxItemLanguageAuto}" Value="AUTO"/>
-                                        <model:ListItem Content="English" Value="EN_US"/>
-                                        <model:ListItem Content="繁體中文" Value="ZH_TW"/>
-                                        <model:ListItem Content="简体中文" Value="ZH_CN"/>
-                                    </ComboBox>
+                                              DisplayMemberPath="Content" SelectedValuePath="Value" Width="310" Height="34" HorizontalAlignment="Left"/>
                                 </DockPanel>
                                 <DockPanel Margin="0,0,0,12">
                                     <Label Width="190" Content="{DynamicResource LabelShipNameLanguage}" VerticalAlignment="Center"/>
