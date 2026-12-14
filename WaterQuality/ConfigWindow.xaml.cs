@@ -315,8 +315,20 @@ namespace WaterQuality
 
         internal static Uri UserGuideUrl(Language language)
         {
-            string locale = LanguageExt.Resolve(language).ToString().ToLowerInvariant().Replace('_', '-');
-            return new Uri($"https://github.com/Acce1erator-1215/water-quality/blob/dev/docs/manual/{locale}.md");
+            string readme = LanguageExt.Resolve(language) switch
+            {
+                Models.Language.ZH_TW => "docs/README.zh-TW.md",
+                Models.Language.ZH_CN => "docs/README.zh-CN.md",
+                Models.Language.PT_BR => "docs/README.pt-BR.md",
+                Models.Language.JA_JP => "docs/README.ja.md",
+                Models.Language.KO_KR => "docs/README.ko.md",
+                Models.Language.RU_RU => "docs/README.ru.md",
+                Models.Language.FR_FR => "docs/README.fr.md",
+                Models.Language.DE_DE => "docs/README.de.md",
+                Models.Language.ES_ES => "docs/README.es.md",
+                _ => "README.md"
+            };
+            return new Uri($"https://github.com/{ApplicationUpdate.Repository}/blob/dev/{readme}#guide");
         }
 
         private void UserGuide_Click(object sender, RoutedEventArgs e)

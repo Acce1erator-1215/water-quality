@@ -1,6 +1,6 @@
 # 水质检测器 · 战舰世界
 
-[繁體中文](../README.md) · [English](README.en.md) · **简体中文** · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
+[English](../README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
 《战舰世界》开局后，快速查看对手的账号和单舰战绩。赛后还能复盘、看聊天记录、查近期表现。**支持国服（360 服）**，参见[国服设置](#cn)。
 

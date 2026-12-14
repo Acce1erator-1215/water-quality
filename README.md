@@ -1,206 +1,200 @@
-# 水質檢測器
+# Water Quality for World of Warships
 
-**繁體中文** · [English](docs/README.en.md) · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md) · [Русский](docs/README.ru.md) · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Español](docs/README.es.md)
+**English** · [繁體中文](docs/README.zh-TW.md) · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md) · [Русский](docs/README.ru.md) · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Español](docs/README.es.md)
 
-《戰艦世界》開局後，直接對照兩隊玩家的帳號與單艦戰績。打完再從歷史對局查戰報、回看聊天，或看看自己最近常開的艦船表現如何。
+Browse team lineups, open a post-battle scoreboard or check how a player has been doing lately. The app reads your own replays. You don’t need to install a separate replay viewer.
 
-⬇　**[下載 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　Windows 10 2004+　·　x64
+⬇　**[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　Windows 10 2004+　·　x64
 
 <a name="guide"></a>
 
-## 開局看對手，戰後查回放
+## From the opening lineup to the replay
 
-**第一次使用** | **對局與回放** | **玩家戰績**
+**Getting started** | **Battles and replays** | **Player stats**
 :--- | :--- | :---
-[安裝與語言](#install) | [隊伍戰績](#teams) | [業力](#karma)
-[設定 → 通用](#settings) | [兩隊比較](#compare) | [查水表](#stats)
-[外觀](#appearance) | [歷史對局](#history) | [帳號總戰績](#overall)
-[隱藏側欄](#wide) | [對局聊天](#chat) | [玩家追蹤](#tracker)
-[自動更新與發行](#updates) | [本場戰報](#report) | [公開戰績與本機資料](#data)
+[Set up the game and ship names](#install) | [Teams](#teams) | [Karma](#karma)
+[Settings → General](#settings) | [Compare teams](#compare) | [Player stats](#stats)
+[Appearance](#appearance) | [Match history](#history) | [Overall](#overall)
+[Hide sidebar](#wide) | [Battle chat](#chat) | [Player tracker](#tracker)
+[Updates](#updates) | [Battle report](#report) | [Shared history and local files](#data)
 
-> 從第一場對局開始。下圖使用示範帳號與模擬戰績，實際數字會依你的重播和可查到的公開紀錄而異。
+> Follow one battle from the team list to the final scoreboard. The screenshots use fictional captains and sample results.
 
 <a name="teams"></a>
 
-## 01　開局先看對手實力
+## 01　Read the opposition at a glance
 
-進入一場遊戲時，開啟「隊伍戰績」。左邊是我方，右邊是敵方。先找出與你同艦種、同階的對手，從整列底色看生涯 PR，再看他使用這艘船的場數與表現。點圖可放大。
+When a battle loads, open Teams. Allies are on the left and enemies on the right. Match up ships of the same class and tier. Scan the row colors for career PR, then check how much experience each opponent has on this particular ship. Click an image to enlarge it.
 
-[![隊伍戰績](docs/screenshots/zh-tw/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/teams.png)
+[![Teams](docs/screenshots/en-us/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/teams.png)
 
-> 以右側的 Captain_P 為例，帳號勝率是 59.5%，但開大和的 207 場中，單艦勝率是 52.2%。比較時要一起看場數，場數少時，幾場勝敗就能讓數字大幅變動。「—」代表資料不足。
+> Captain_P has a 59.5% account win rate. In Yamato, the same player has won 52.2% over 207 battles. Check the sample size before drawing conclusions. A dash means unavailable data.
 
 <a name="karma"></a>
 
-### 隊伍戰績 · 業力
+### Teams · Karma
 
-玩家名稱右側的小數字是業力，反映遊戲內的稱讚與檢舉。「—」表示查不到，0 表示已知為零。歷史對局補查的青色數字是目前業力。
+The number next to a player’s name is Karma. It reflects compliments and reports. A dash means unavailable. Teal numbers in refreshed history show current Karma.
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="wide"></a>
 
-### 隱藏側欄
+### Hide sidebar
 
-選「隱藏側欄」可把寬度留給兩隊資料。按左上角 ☰ 就能展開側欄。
+Choose **Hide sidebar** to give both teams more room. Use ☰ at the top left to bring it back.
 
-[![隱藏側欄](docs/screenshots/zh-tw/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/wide.png)
+[![Hide sidebar](docs/screenshots/en-us/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/wide.png)
 
 <a name="compare"></a>
 
-### 兩隊比較
+### Compare teams
 
-從側欄切到「兩隊比較」。上方折線圖把玩家依勝率排序，下方曲線呈現勝率分布。右側先確認有幾位玩家公開戰績，再看平均值、中位數和各艦種的差距。
+Select **Compare teams** in the sidebar. The top chart ranks players by win rate. The lower chart shows the distribution. Check how many players have public stats before comparing team averages, medians and ship classes.
 
-[![兩隊比較](docs/screenshots/zh-tw/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/compare.png)
+[![Compare teams](docs/screenshots/en-us/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/compare.png)
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="install"></a>
 
-## 02　安裝與語言
+## 02　Set up the game and ship names
 
 **Windows 10 2004+ · x64**　[water-quality-windows-x64.zip](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)
 
-1. 下載上方的 ZIP，裡面已包含 .NET。右鍵選「全部解壓縮」，保留整個資料夾。
-2. 執行 `水質檢測器.exe`。開啟「設定 → 通用」，選取含 `WorldOfWarships.exe` 的資料夾，確認伺服器。
-3. 「艦名語言」選繁體中文就會顯示「大和」和「米諾陶」。想保留繁中介面和英文艦名，將艦名語言改為 English。開啟簡稱後，Vittorio Veneto 會顯示為 V. Veneto。確認預覽後按「儲存」。
+1. Download only this file. It includes .NET. Right-click it, select Extract All and keep the folder intact.
+2. Run `水質檢測器.exe`. In Settings → General, choose the folder containing `WorldOfWarships.exe` and check the server.
+3. Set Ship name language to English to keep English names in any interface. Turn on short names to see V. Veneto instead of Vittorio Veneto. Check the preview and select Save.
 
-[![安裝與語言](docs/screenshots/zh-tw/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/settings.png)
+[![Set up the game and ship names](docs/screenshots/en-us/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/settings.png)
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="settings"></a>
 
-## 03　設定 → 通用
+## 03　Settings → General
 
-**開啟《戰艦世界》時自動啟動水質檢測器**
+**Start Water Quality when World of Warships opens**
 
-登入 Windows 後在背景偵測遊戲。關閉水質檢測器後，仍可在下一次開啟遊戲時自動啟動。
+Detects the game in the background after you sign in to Windows, even when this window is closed.
 
-[![開啟《戰艦世界》時自動啟動水質檢測器](docs/screenshots/zh-tw/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/start.png)
+[![Start Water Quality when World of Warships opens](docs/screenshots/en-us/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/start.png)
 
 <a name="appearance"></a>
 
-**外觀**　玩家名稱和數據可以分開調整字級。
+**Appearance**　Adjust the size of names and stats separately.
 
-[![外觀](docs/screenshots/zh-tw/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/appearance.png)
+[![Appearance](docs/screenshots/en-us/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/appearance.png)
 
-**背景**　選擇背景圖片並調整透明度，讓表格更容易閱讀。
+**Background**　Choose an image and set the transparency.
 
-[**更新與支援**](#updates)　可在這裡選擇是否自動下載並安裝更新。
+**Updates and help**　Download and install updates automatically
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="history"></a>
 
-## 04　找一場對局
+## 04　Find a battle
 
-開啟「歷史對局」，先選遊戲帳號，再輸入日期、地圖或艦名。展開日期，點左邊的 North。按「在主畫面顯示」可比較兩隊，按「戰後戰報」看本場。匯出 CSV 只匯出選取的對局，匯出篩選結果則涵蓋符合條件的場次。
+In Match history, select your account and search by date, map or ship. Expand a day and select North. Show on main screen loads the teams. Post-battle report opens that battle’s results. Export CSV saves the selected battle, while the filtered export covers all matching battles.
 
-[![找一場對局](docs/screenshots/zh-tw/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/history.png)
+[![Find a battle](docs/screenshots/en-us/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/history.png)
 
-輸入 `North` 後，左側 12 場只剩 2 場符合條件。按搜尋框旁的 × 可還原清單。
+Enter `North` to narrow the list from 12 battles to two. Select × beside the search box to restore the list.
 
-[![歷史對局 · North](docs/screenshots/zh-tw/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/filter.png)
+[![Match history · North](docs/screenshots/en-us/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/filter.png)
 
-程式會讀取本機重播，背景補查只有名單的場次，並在視窗底部顯示進度。關閉程式後，下次啟動會從上次的進度繼續。
+The progress bar tracks background lookups for roster-only entries. Saved progress survives a restart.
 
-「目前戰績（補查）」是查詢當時可公開取得的數字。隱藏資料、找不到帳號或來源未回傳的欄位會以短橫線顯示。若本機有 PotatoAlert 歷史資料庫，程式會以唯讀模式載入。快取、歷史及已縮減內容的日誌存放於 Windows 本機應用程式資料目錄。
+> If a battle is missing, clear filters and check your account, game folder and replay files.
 
-> 找不到對局時，先清除篩選，再確認帳號、遊戲路徑與重播檔。
-
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="chat"></a>
 
-## 05　回看對局聊天
+## 05　Read a replay’s chat
 
-點「對局聊天」選擇重播檔。00:22 的 Captain_B 在隊伍頻道發言，00:26 的 Captain_A 則只回覆給分艦隊。時間從重播開始計算，只能查看錄製者當時收到的訊息。
+Open Battle chat and select the replay. At 00:22 Captain_B writes to the team. At 00:26 Captain_A replies only to the division. Times start at the beginning of the replay. Only messages received by the recording player are available.
 
-[![對局聊天](docs/screenshots/zh-tw/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/chat.png)
+[![Battle chat](docs/screenshots/en-us/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/chat.png)
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="report"></a>
 
-## 06　讀懂戰報
+## 06　Read the scoreboard
 
-看 Captain_A 這列。大和造成 123,456 傷害，擊沉 2 艘、擊落 4 架，拿到 1,840 基礎經驗（BXP）。單場 PR 2,090 用來比較這場和同艦基準的表現。MC 是另一項以結算資料估算的貢獻分數。
+Captain_A dealt 123,456 damage in Yamato, sank two ships, shot down four aircraft and earned 1,840 base XP (BXP). The battle PR of 2,090 compares this performance with the ship’s benchmarks. MC estimates contribution from the available results.
 
-[![戰後戰報 · 顯示詳細欄位](docs/screenshots/zh-tw/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/score.png)
+[![Post-battle report · Detailed Columns](docs/screenshots/en-us/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/score.png)
 
-> 「—」表示缺少能確認的資料，0 才是已知的零。要回看這場，從戰報選擇觀看回放。若找不到對應重播，先確認原始 .wowsreplay 檔還在，且遊戲版本相容。
+> A dash means the value is unavailable. Zero is a recorded result. To watch the battle, use Watch Replay from the report. Check that the original .wowsreplay file is still available and your game version can open it.
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="stats"></a>
 
-## 07　查自己或其他玩家
+## 07　Look up a player
 
-打開「查水表」會先看到近期戰績。上方可選自己的帳號，也能輸入其他玩家的完整名稱、選對伺服器再按「查詢」。確認報表上的名稱後切換期間，或按「帳號總戰績」看生涯表現。
+Player stats opens on Recent. Select your own account or enter another player’s exact name, choose the server and click Look up. Check the name above the report, then change the period or switch to Overall for lifetime stats.
 
-[![查自己或其他玩家](docs/screenshots/zh-tw/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/recent.png)
+[![Look up a player](docs/screenshots/en-us/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/recent.png)
 
-> 圖中近 7 天打了 3 場，勝 2 場，勝率 66.67%，場均傷害 103,456。PR 旁若有 35/43，代表只用其中 35 場計算。私人戰績、缺少快照或重播未記錄結算，都可能使資料不完整。
+> Here Captain_A won two of three battles in seven days, averaging 103,456 damage. A PR marked 35/43 uses 35 battles out of 43. Private profiles, missing snapshots and incomplete replays can leave gaps.
+
+### Reading the stats
+
+BXP is base XP. A dash means no verified value. A fresh lookup shows the public stats available at the time of the lookup.
 
 <a name="overall"></a>
 
-### 帳號總戰績
+### Overall
 
-先看單排和分艦隊的場數與勝率，再用圓環圖找出最常玩的艦種。下方長條圖按階級統計場數。
+Compare solo and division win rates alongside the number of battles. The ring shows the ship classes you play most. The bars show battles by tier.
 
-[![帳號總戰績](docs/screenshots/zh-tw/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/overall.png)
+[![Overall](docs/screenshots/en-us/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/overall.png)
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="tracker"></a>
 
-## 08　追蹤常遇到的玩家
+## 08　Track familiar players
 
-「玩家追蹤」會統計敵我雙方，排除自己。同一玩家每場只算一次。選期間、搜尋名稱、點選玩家，再按「追蹤」。星號代表已追蹤，勾選「只看已追蹤」可縮小清單。圖中的 Captain_B 共遇過 7 場。
+Player tracker counts allies and opponents once per battle, excluding you. Choose a period, search for a name, select the row and click Track. A star marks tracked players. Select Tracked only to narrow the list. Captain_B appears in seven battles here.
 
-[![追蹤常遇到的玩家](docs/screenshots/zh-tw/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/tracker.png)
+[![Track familiar players](docs/screenshots/en-us/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/tracker.png)
 
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="data"></a>
 
-## 09　公開戰績與本機資料
+## 09　Shared history and local files
 
-「設定 → 通用 → 自動記錄對局玩家的公開戰績」預設開啟。從 2.4.27 或更早版本升級會自動開啟一次，包含先前已關閉的設定。升級後可隨時關閉，後續啟動會保留選擇。
+Automatic tracking is on by default. Upgrading from 2.4.27 or earlier turns it on once, even if previously disabled. Turn it off in **Settings → General** to stop new automatic submissions. Manual lookups still work.
 
-啟用後，程式會在背景逐一送出雙方玩家的伺服器和公開帳號 ID，讓共用戰績服務每日向 Vortex 取得公開累計值。這項功能不會傳送玩家姓名、隊伍、對局編號、聊天或重播檔。
+Only server and account ID are submitted per player on both teams for daily public Vortex snapshots. Names, team assignments, battle IDs, chat and replay files aren’t included. History lasts about 31 days after the latest lookup or enrollment and is cleared once a profile is confirmed private. Your first lookup can only cover days already recorded. Cache, history and reduced logs stay in local app data. An existing PotatoAlert database is read only.
 
-停用後停止自動建檔，手動使用「查水表」仍可查詢。紀錄自最後一次查詢或建檔起保留約 31 天，確認戰績已隱藏後清除。首次查詢可取得的期間取決於已有的紀錄。
-
-繁中介面使用 Noto Sans TC 或 Windows 提供的繁中字型。艦名可跟隨介面或獨立指定十種語言，支援全名和簡稱。繁中直接顯示中文慣用譯名。簡中使用國際服譯名。
-
-艦名資料取自《戰艦世界》客戶端的 global.mo，並與 [Wargaming Vortex](https://vortex.worldofwarships.asia/api/encyclopedia/en/vehicles/) 對照。更新方式見 [艦名產生工具](WaterQuality/Resources/build_ship_names.py)。
-
-[↑ 目錄](#guide)
+[↑ Contents](#guide)
 
 <a name="updates"></a>
 
-## 自動更新與發行
+## Updates
 
-**設定 → 更新與支援 → 檢查更新**
+**Settings → Updates and help → Check for updates**
 
-[![自動更新與發行](docs/screenshots/zh-tw/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/updates.png)
+[![Updates](docs/screenshots/en-us/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/updates.png)
 
-啟動時和每隔一小時檢查版本。同一次啟動中，同一版本只通知一次。可選「立即更新」或「稍後再說」。開啟「設定 → 更新與支援 → 自動下載並安裝更新」時，程式在主視窗位於前景時倒數 60 秒後安裝，切到遊戲時暫停倒數。關閉自動安裝仍會收到通知。
+The app checks at launch and every hour, notifying you once per version per session. With automatic installation enabled under **Updates and help**, the 60-second countdown pauses while the game has focus. Downloads can resume and are checked for size and SHA-256 before the app restarts.
 
-下載視窗顯示速度、百分比與檔案大小。大型更新下載偏慢時，程式可在伺服器支援的情況下改用三個連線同時下載。下載中斷時，程式會嘗試接續下載，再驗證檔案大小及 SHA-256，確認後安裝並重新開啟。舊輕量版使用者請手動下載新版，解壓縮到新資料夾後啟動。
-
-維護者推送 `v2.2.0` 這類版本標籤後，GitHub Actions 會編譯、跑回歸測試，並將Windows 版、原始碼和更新清單發行到 Releases。程式優先讀取公開版號與更新清單，支援舊發行檔時才使用 GitHub REST API。
-
-[↑ 目錄](#guide) · [從原始碼編譯](#build)
+[↑ Contents](#guide) · [Build and verify](#build)
 
 <a name="build"></a>
 
-## 從原始碼編譯
+## Build and verify
 
-完整建置需要 Windows x64、.NET 10 SDK、PowerShell 7、Rust stable（x86_64-pc-windows-msvc）及 MSVC C++ 建置工具。請從原始碼根目錄執行下列指令。正式發行包已附上重播核心，玩家不需要安裝 Rust。
+Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
+
+Rust handles streaming replay decoding. C# handles scoring, history and the UI and can take over parsing. Release builds include the native library. To use the WG Public API, set `WATER_QUALITY_WG_APP_ID`. Otherwise Vortex is used.
 
 ```powershell
 cargo build --manifest-path .\ReplayCore\Cargo.toml --release --locked
@@ -208,18 +202,12 @@ dotnet run --project .\Regression\WaterQuality.Regression.csproj -c Release
 .\Publish.ps1 -OutputDirectory .\publish
 ```
 
-Rust 負責串流解密、解壓縮與結算欄位擷取。計分、淨收入、歷史資料庫和畫面由 C# 處理。缺少 DLL 或遇到不支援的格式會交回 C# 解析。打包腳本會測試並核對兩個版本的 DLL 雜湊。
+Replace the example game directory and the expected number of saved reports (649). The commands benchmark warmed-up parsing, compare C# and Rust results without the report cache, then check stored reports read-only.
 
-使用本機重播驗證時，請將路徑換成遊戲根目錄。第一項量測預熱後的完整解析與重掃成本。第二項略過戰報快取並交替兩套解析器的先後順序，比對結算與 Recent，合計 C# 和 Rust 的配置量。第三項會唯讀比對已有戰報，請將 649 改為預期對得上的戰報筆數。
-
-~~~powershell
+```powershell
 dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
-~~~
+```
 
-ReplayCore/schedule.py 可重建遊戲重播格式使用的固定 Blowfish 查找表。一般建置直接使用已提交的表格，測試時會與 RustCrypto 逐區塊比對。
-
-專案預設使用 Vortex 取得公開戰績。若選用 Wargaming Public API，可用環境變數 `WATER_QUALITY_WG_APP_ID` 設定自己的 application ID。沒有設定時會使用 Vortex。
-
-[↑ 目錄](#guide)
+[↑ Contents](#guide)

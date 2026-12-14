@@ -1,6 +1,6 @@
 # Water Quality｜World of Warships 戦績ビューア
 
-[繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · **日本語** · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
+[English](../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · **日本語** · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
 味方と敵の編成を見比べたり、リプレイから戦闘結果を振り返ったりできます。ほかのリプレイ解析ソフトは不要です。
 

@@ -1,6 +1,6 @@
 # Water Quality · 월드 오브 워쉽 전적 조회
 
-[繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **한국어** · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
+[English](../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **한국어** · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
 양 팀의 전력을 비교하고 리플레이로 전투 결과를 확인하거나 다른 플레이어의 최근 전적을 조회할 수 있습니다. 리플레이 분석 프로그램을 따로 설치할 필요가 없습니다.
 

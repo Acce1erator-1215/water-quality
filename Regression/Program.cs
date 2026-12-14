@@ -1449,10 +1449,16 @@ internal static class Program
                     dialog.UpdateLayout();
                     Check(((FrameworkElement)dialog.Content).ActualWidth > 0, code + " settings layout");
                 }
+                string guide = culture.Name switch
+                {
+                    "en-US" => "README.md",
+                    "zh-TW" or "zh-CN" or "pt-BR" => $"docs/README.{culture.Name}.md",
+                    _ => $"docs/README.{culture.TwoLetterISOLanguageName}.md"
+                };
                 Check(dialog.FindName("UserGuideButton") is Button &&
                     WaterQuality.ConfigWindow.UserGuideUrl(language).AbsoluteUri ==
-                    $"https://github.com/Acce1erator-1215/water-quality/blob/dev/docs/manual/{culture.Name.ToLowerInvariant()}.md",
-                    code + " online guide");
+                    $"https://github.com/Acce1erator-1215/water-quality/blob/dev/{guide}#guide",
+                    code + " README navigation");
                 Console.WriteLine($"{code}: {strings.Count} resources, {combo.Text}, {strings["PersonalRecent"]}");
                 dialog.Close();
             }

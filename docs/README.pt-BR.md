@@ -1,6 +1,6 @@
 # Water Quality para World of Warships
 
-[繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · **Português (Brasil)** · [Español](README.es.md)
+[English](../README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · **Português (Brasil)** · [Español](README.es.md)
 
 Compare as equipes, reveja o placar de uma batalha e confira o desempenho recente de um jogador. O aplicativo lê os replays do jogo sem precisar de outro programa.
 
