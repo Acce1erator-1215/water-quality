@@ -140,39 +140,27 @@ namespace WaterQuality
         private void AutoDetectGamePath()
         {
             ComboBoxGamePath.Items.Clear();
-            RegistryKey hkcuUninstall = Registry.CurrentUser.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall")!;
-            RegistryKey hklmUninstall = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall")!;
-
-            foreach (string subKeyName in hkcuUninstall.GetSubKeyNames())
+            const string uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+            foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
             {
-                RegistryKey key = hkcuUninstall.OpenSubKey(subKeyName)!;
-                string publisher = (key.GetValue("Publisher") ?? "").ToString()!;
-                if (publisher == "Wargaming.net" || publisher == "Wargaming Group Limited" || publisher == "360.cn" || publisher == "Lesta Games")
+                try
                 {
-                    string installLocation = (key.GetValue("InstallLocation") ?? "").ToString()!;
-                    if (Directory.Exists(installLocation))
+                    using var apps = hive.OpenSubKey(uninstall);
+                    if (apps == null) continue;
+                    foreach (string name in apps.GetSubKeyNames())
                     {
-                        if (File.Exists($@"{installLocation}\WorldOfWarships.exe"))
-                        {
-                            ComboBoxGamePath.Items.Add(installLocation);
-                        }
+                        using var entry = apps.OpenSubKey(name);
+                        if (entry?.GetValue("Publisher") is not ("Wargaming.net" or "Wargaming Group Limited" or "360.cn" or "Lesta Games"))
+                            continue;
+                        if (entry.GetValue("InstallLocation") is string path && !string.IsNullOrWhiteSpace(path) &&
+                            File.Exists(Path.Combine(path, "WorldOfWarships.exe")) && !ComboBoxGamePath.Items.Contains(path))
+                            ComboBoxGamePath.Items.Add(path);
                     }
                 }
-            }
-            foreach (string subKeyName in hklmUninstall.GetSubKeyNames())
-            {
-                RegistryKey key = hklmUninstall.OpenSubKey(subKeyName)!;
-                string publisher = (key.GetValue("Publisher") ?? "").ToString()!;
-                if (publisher == "Wargaming.net" || publisher == "Wargaming Group Limited" || publisher == "360.cn" || publisher == "Lesta Games")
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
                 {
-                    string installLocation = (key.GetValue("InstallLocation") ?? "").ToString()!;
-                    if (Directory.Exists(installLocation))
-                    {
-                        if (File.Exists($@"{installLocation}\WorldOfWarships.exe"))
-                        {
-                            ComboBoxGamePath.Items.Add(installLocation);
-                        }
-                    }
+                    // Discovery is optional. Keep the saved path and manual picker available.
+                    LogUtils.WriteError("Detect game folder", ex);
                 }
             }
         }
