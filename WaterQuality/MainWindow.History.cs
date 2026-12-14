@@ -1218,7 +1218,7 @@ namespace WaterQuality
                 {
                     var summary = days[group.Key];
                     var header = !isFiltered ? summary :
-                        new HistoryDay(summary.Date, summary.Results, filteredExpansion.GetValueOrDefault(summary.Date, true), day => Filter(day));
+                        new HistoryDay(summary.Date, summary.Results, filteredExpansion.GetValueOrDefault(summary.Date, true));
                     items.Add(header);
                     if (header.IsExpanded) items.AddRange(group);
                 }
@@ -1244,6 +1244,14 @@ namespace WaterQuality
                 clear.IsEnabled = search.Text.Length > 0;
                 exportList.IsEnabled = visible.Count > 0;
             }
+            // Day headers can outlive their containers. Keep the window callback on the list.
+            list.AddHandler(Button.ClickEvent, new RoutedEventHandler((_, args) =>
+            {
+                if (args.OriginalSource is not Button { DataContext: HistoryDay day }) return;
+                args.Handled = true;
+                day.IsExpanded = !day.IsExpanded;
+                Filter(day);
+            }));
             string DailyKey(DateOnly? day) => day?.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture) ?? T("HistoryUnknownDate");
             bool accountPending = false;
             void SelectHistoryAccount(bool keepExpanded = false)
@@ -1261,7 +1269,7 @@ namespace WaterQuality
                 days.Clear();
                 foreach (var day in accountEntries.GroupBy(entry => DailyKey(entry.Day)))
                     days.Add(day.Key, new HistoryDay(day.Key, HistoryResults.Count(day.Where(entry => entry.IsRandom).Select(entry => entry.Outcome)),
-                        expanded?.GetValueOrDefault(day.Key) ?? (days.Count == 0), selectedDay => Filter(selectedDay)));
+                        expanded?.GetValueOrDefault(day.Key) ?? (days.Count == 0)));
                 Filter();
             }
             tabs.SelectionChanged += (_, e) =>

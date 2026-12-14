@@ -313,11 +313,22 @@ namespace WaterQuality
         internal static Uri IssueReportUrl(string template, Version version) =>
             new($"https://github.com/{ApplicationUpdate.Repository}/issues/new?body={Uri.EscapeDataString(string.Format(template, version))}");
 
+        internal static Uri UserGuideUrl(Language language)
+        {
+            string locale = LanguageExt.Resolve(language).ToString().ToLowerInvariant().Replace('_', '-');
+            return new Uri($"https://github.com/Acce1erator-1215/water-quality/blob/dev/docs/manual/{locale}.md");
+        }
+
         private void UserGuide_Click(object sender, RoutedEventArgs e)
         {
             var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
-            var guide = new UserGuideWindow(language) { Owner = this };
-            guide.ShowDialog();
+            var url = UserGuideUrl(language).AbsoluteUri;
+            try { using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
+            {
+                LogUtils.WriteError("UserGuide", ex);
+                System.Windows.MessageBox.Show(this, url, (string)FindResource("UserGuide"));
+            }
         }
 
         private void ReportIssue_Click(object sender, RoutedEventArgs e)

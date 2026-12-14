@@ -359,28 +359,28 @@
             </TextBlock>
         </DataTemplate>
         <DataTemplate x:Key="HistoryDayEntry">
-            <Button HorizontalContentAlignment="Stretch" Margin="0,2,0,3" Padding="9,7" Click="HistoryDay_Click"
+            <Button HorizontalContentAlignment="Stretch" Margin="0,2,0,3" Padding="9,7"
                     Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}"
-                    AutomationProperties.Name="{Binding Headline}" ToolTip="{DynamicResource HistoryRandomRate}">
+                    AutomationProperties.Name="{Binding Headline, Mode=OneTime}" ToolTip="{DynamicResource HistoryRandomRate}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Path Data="{Binding Arrow}" Stretch="Uniform" Width="8" Height="8"
+                    <Path Data="{Binding Arrow, Mode=OneTime}" Stretch="Uniform" Width="8" Height="8"
                           Stroke="{DynamicResource Muted}" StrokeThickness="1.5" Margin="0,0,10,0"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Rate}" Foreground="{Binding RateBrush}"
+                    <TextBlock Grid.Column="2" Text="{Binding Rate, Mode=OneTime}" Foreground="{Binding RateBrush, Mode=OneTime}"
                                FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="5,0,0,0"/>
                     <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding DayLabel}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding ResultLabel}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding DayLabel, Mode=OneTime}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding ResultLabel, Mode=OneTime}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Grid>
             </Button>
         </DataTemplate>
         <Style x:Key="HistoryEntryContainer" TargetType="ListBoxItem">
-            <Setter Property="Background" Value="{Binding OutcomeFill}"/>
+            <Setter Property="Background" Value="{Binding OutcomeFill, Mode=OneTime}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="MaxWidth" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollContentPresenter}}"/>
@@ -406,7 +406,7 @@
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                <DataTrigger Binding="{Binding IsHeader, Mode=OneTime}" Value="True">
                     <Setter Property="Padding" Value="0"/>
                     <Setter Property="BorderThickness" Value="0"/>
                     <Setter Property="IsTabStop" Value="False"/>
@@ -416,12 +416,12 @@
         </Style>
         <DataTemplate x:Key="HistoryEntry">
             <StackPanel>
-                <TextBlock Text="{Binding VisibleDetail}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                <TextBlock Text="{Binding VisibleDetail, Mode=OneTime}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label, Mode=OneTime}"/>
                 <DockPanel Margin="0,2,0,0">
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding OutcomeLabel}" FontSize="12"
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding OutcomeLabel, Mode=OneTime}" FontSize="12"
                                FontWeight="SemiBold" Margin="8,0,0,0"/>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding SourceLabel}" Margin="6,0,0,0" FontSize="11" Opacity=".9"/>
-                    <TextBlock Text="{Binding DisplayStamp}" FontSize="12" Opacity=".9"
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SourceLabel, Mode=OneTime}" Margin="6,0,0,0" FontSize="11" Opacity=".9"/>
+                    <TextBlock Text="{Binding DisplayStamp, Mode=OneTime}" FontSize="12" Opacity=".9"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </DockPanel>
             </StackPanel>

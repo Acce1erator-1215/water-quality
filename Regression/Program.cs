@@ -1355,8 +1355,7 @@ internal static class Program
 
     private static void VerifyLanguages()
     {
-        // A modal guide pumps the dispatcher. A normal App would start MainWindow,
-        // migrate settings on a new installation and start background jobs here.
+        Check(!typeof(WaterQuality.App).Assembly.GetManifestResourceNames().Any(n => n.StartsWith("manual.")), "online-only guide");
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var dictionaries = app.Resources.MergedDictionaries;
         dictionaries.Add(LanguageExt.GetResourceDictionaryByLanguage(Language.EN_US));
@@ -1450,32 +1449,10 @@ internal static class Program
                     dialog.UpdateLayout();
                     Check(((FrameworkElement)dialog.Content).ActualWidth > 0, code + " settings layout");
                 }
-                bool opened = false;
-                dialog.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
-                {
-                    var guide = dialog.OwnedWindows.OfType<WaterQuality.UserGuideWindow>().Single();
-                    try
-                    {
-                        Check(!app.Windows.OfType<WaterQuality.MainWindow>().Any(), code + " isolated UI");
-                        Check(settings.ShipNameLanguage == "EN_US", code + " preserved ship language");
-                        var viewer = (ScrollViewer)guide.Content;
-                        var body = (StackPanel)viewer.Content;
-                        Check(guide.Title.Contains((string)strings["UserGuide"]), code + " guide language");
-                        foreach (var width in new[] { 740, 1100 })
-                        {
-                            guide.Width = width;
-                            guide.UpdateLayout();
-                            Check(body.Children.OfType<Button>().Count(b => b.Content is string title && title.Contains("GitHub")) == 1, code + " gallery");
-                            var pictures = body.Children.OfType<Image>().ToArray();
-                            Check(pictures.Length == 8 && pictures.All(img => img.ActualHeight > 60 &&
-                                img.ActualWidth <= body.ActualWidth + 1 && img.Source is System.Windows.Media.Imaging.BitmapSource { PixelWidth: > 1200 }), code + " guide layout");
-                        }
-                        opened = true;
-                    }
-                    finally { guide.Close(); }
-                }));
-                ((Button)dialog.FindName("UserGuideButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(opened, code + " guide button");
+                Check(dialog.FindName("UserGuideButton") is Button &&
+                    WaterQuality.ConfigWindow.UserGuideUrl(language).AbsoluteUri ==
+                    $"https://github.com/Acce1erator-1215/water-quality/blob/dev/docs/manual/{culture.Name.ToLowerInvariant()}.md",
+                    code + " online guide");
                 Console.WriteLine($"{code}: {strings.Count} resources, {combo.Text}, {strings["PersonalRecent"]}");
                 dialog.Close();
             }

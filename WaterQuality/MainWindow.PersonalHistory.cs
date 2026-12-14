@@ -84,13 +84,12 @@ namespace WaterQuality
             public override DataTemplate SelectTemplate(object item, DependencyObject container) => item is HistoryDay ? day : match;
         }
 
-        private sealed class HistoryDay(string date, HistoryResults results, bool expanded, Action<HistoryDay> onClick)
+        private sealed class HistoryDay(string date, HistoryResults results, bool expanded)
         {
             public string Date => date;
             public HistoryResults Results => results;
             public bool IsExpanded { get; set; } = expanded;
             public bool IsHeader => true;
-            public Action<HistoryDay> OnClick => onClick;
             public Brush OutcomeFill => Brushes.Transparent;
             public Geometry Arrow => Geometry.Parse(IsExpanded ? "M0,2 L4,6 L8,2" : "M2,0 L6,4 L2,8");
             public string DayLabel => $"{Date}  ({Results.Total})";
@@ -104,16 +103,6 @@ namespace WaterQuality
                 _ => "Muted"
             });
             public override string ToString() => Headline;
-        }
-
-        private void HistoryDay_Click(object sender, RoutedEventArgs args)
-        {
-            if (sender is Button { DataContext: HistoryDay day })
-            {
-                args.Handled = true;
-                day.IsExpanded = !day.IsExpanded;
-                day.OnClick(day);
-            }
         }
 
         private static string OutcomeCounts(HistoryResults results)
