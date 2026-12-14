@@ -74,7 +74,7 @@ export class Population extends DurableObject {
     // transfer journal and real backoffs, even if the object is restarted.
     const alarm=await this.storage.getAlarm();
     const state=JSON.parse(this.sql.exec("SELECT cursor FROM progress WHERE id=1").one().cursor);
-    if (state.reason==="daily reserve" || (state.reason==="timeout" && state.failures>=3 && !state.transfer)){
+    if (state.reason==="daily reserve" || (["timeout","roster timeout"].includes(state.reason) && state.failures>=3 && !state.transfer && !state.rosterStage)){
       // Upgrade an old global roster timeout once. advance() still checks all budgets.
       if(state.reason==="timeout" && state.clans?.length>1) state.clans.push(state.clans.shift());
       await this.storage.setAlarm(Date.now()+1000);
@@ -154,7 +154,7 @@ export class Population extends DurableObject {
     return {daily,api:telemetry(recent,at),dailyWrites,enrollmentWrites,dailyInterval:3,grouped:size-migrated,migrating,groupBytes:groupBytes||0,missed:missed||0,region:"asia",target,enrolled:size,interval:interval || 15,refreshed:refreshed || 0,
       at,scanning:!!scanning,speed,elapsed,pace,batch,
       budget:budget?.date===utcDay(at) ? budget : null,limits,checked:checked || 0,updated:updated || null,
-      pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
+      rosterStage:JSON.parse(cursor).rosterStage??null,pausedUntil:pausedUntil || null,failures:failures || 0, reason:reason || null};
   }
   async remove(id) {
     if (this.sql.exec("DELETE FROM members WHERE id=? AND slot=0 RETURNING id",id).toArray().length)
@@ -167,12 +167,16 @@ export class Population extends DurableObject {
     try { await this.advance(); } finally { this.running=false; }
   }
   async fillQueue(s,t,api,want=batch) {
-      const get=path=>api.get(base+path,12000,"roster ");
+      const get=path=>{
+        s.rosterStage=path.startsWith("search/") ? "search" : "members";
+        return api.get(base+path, s.failures ? 20000 : 12000,"roster ");
+      };
       // Work through the most active clans on each page first. Keep the candidate queue short-lived.
       s.queue=s.queue.filter(([id,seen])=>seen>=t-30*day);
       for (let i=0; i<2 && s.queue.length<want; i++) {
         if (!s.clans.length) {
-          const page=await get("search/clans/?search=&limit=100&battle_type=pvp&offset="+s.offset);
+          const limit=s.failures ? 25 : 100;
+          const page=await get("search/clans/?search=&limit="+limit+"&battle_type=pvp&offset="+s.offset);
           if (!Array.isArray(page.clans)) throw Error("clans");
           s.deferred=[];
           s.offset+=page.clans.length;
@@ -487,7 +491,7 @@ export class Population extends DurableObject {
       s.interval=30;s.good=0;s.failures=(s.failures||0)+1;
       if(fresh && s.reason==="timeout"){
         s.reason="roster timeout";
-        s.pausedUntil=now()+Math.min(300,15*2**Math.min(s.failures-1,5));
+        s.pausedUntil=now()+Math.min(120,15*2**Math.min(s.failures-1,3));
       }else s.pausedUntil=t+Math.min(3600,300*2**Math.min(s.failures-1,4));
       if(s.failures>=3 && fresh && s.reason.startsWith("roster HTTP") && !api.stats.limited) s.clans.shift();
     }

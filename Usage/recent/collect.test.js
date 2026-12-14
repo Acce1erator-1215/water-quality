@@ -150,6 +150,18 @@ test("Roster timeout rotates the clan without dropping pending candidates",async
   assert.deepEqual(s.queue,[[5,100]]);
 });
 
+test("A slow clan search retries smaller pages without skipping the cursor",async ()=>{
+  const s={queue:[],clans:[],failures:2,offset:3400};
+  const api={get:async(url,ms)=>{
+    assert.equal(ms,20000);
+    assert.match(url,/limit=25.*offset=3400/);
+    throw new DOMException("timeout","TimeoutError");
+  }};
+  await assert.rejects(Population.prototype.fillQueue(s,100,api),{name:"TimeoutError"});
+  assert.equal(s.offset,3400);
+  assert.equal(s.rosterStage,"search");
+});
+
 // SQLite with real transactions and gzip, mocked only at the network/RPC boundary.
 function memory(t){
   const db=new DatabaseSync(":memory:");
