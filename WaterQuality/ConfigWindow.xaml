@@ -225,7 +225,6 @@
                                 <DockPanel>
                                     <Label Width="190" Content="{DynamicResource ShipNameDisplay}"/>
                                     <StackPanel>
-                                        <CheckBox x:Name="TraditionalShipAliases" Content="{DynamicResource TraditionalShipAliasesLabel}" Margin="0,0,0,6"/>
                                         <CheckBox x:Name="ShortShipNames" Content="{DynamicResource ShortShipNamesLabel}"/>
                                         <TextBlock x:Name="ShipNamePreview" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     </StackPanel>

@@ -4,13 +4,23 @@
 
 Suivez une bataille depuis la composition des équipes jusqu’au tableau des résultats. Les comptes et les chiffres des captures sont fictifs.
 
+## Évaluer ses adversaires dès le début
+
+Au chargement de la bataille, ouvrez « Équipes ». Les alliés sont à gauche, les adversaires à droite. Comparez les navires de même type et de même rang. La couleur de la ligne indique le PR global. Vérifiez ensuite l’expérience du joueur sur ce navire. Cliquez sur l’image pour l’agrandir.
+
+![Équipes](images/fr-fr-teams.png)
+
+Captain_P affiche 59,5 % de victoires au total, contre 52,2 % en 207 batailles à bord du Yamato. Tenez compte du nombre de batailles. Un tiret indique une donnée indisponible.
+
+![Adversaires · Captain_P](images/fr-fr-enemy.png)
+
 ## 1. Installer et choisir la langue
 
 Décompressez toute l’archive Windows x64 et lancez 水質檢測器.exe. La version allégée nécessite .NET 10 Desktop Runtime x64. Dans Paramètres → Général, choisissez le dossier contenant WorldOfWarships.exe et vérifiez le serveur.
 
 ![Installer et choisir la langue](images/fr-fr-settings.png)
 
-Pour garder l’interface en français et les noms de navires en anglais, choisissez English dans la seconde liste. Avec les noms abrégés, Vittorio Veneto devient V. Veneto. Le chinois traditionnel propose aussi les noms employés par la communauté. Vérifiez l’aperçu et cliquez sur Enregistrer.
+Pour garder l’interface en français et les noms de navires en anglais, choisissez English dans la seconde liste. Avec les noms abrégés, Vittorio Veneto devient V. Veneto. Vérifiez l’aperçu et cliquez sur Enregistrer.
 
 ## 2. Retrouver une bataille
 
@@ -19,6 +29,12 @@ Dans Équipes, comparez les statistiques du compte et celles du navire joué. La
 ![Retrouver une bataille](images/fr-fr-history.png)
 
 Dans Historique, sélectionnez votre compte et cherchez une date, une carte ou un navire. Dépliez la journée et sélectionnez North. « Afficher sur l’écran principal » ouvre les équipes. « Résultats » affiche le bilan de la bataille. Vous pouvez exporter cette bataille ou la liste filtrée au format CSV.
+
+## Relire le chat
+
+Ouvrez « Chat de bataille » et choisissez le replay. À 00:22, Captain_B écrit à son équipe. À 00:26, Captain_A répond uniquement à sa division. Le temps écoulé part du début du replay. Seuls les messages reçus par le joueur qui a enregistré la partie sont visibles.
+
+![Chat de bataille](images/fr-fr-chat.png)
 
 ## 3. Lire le tableau
 

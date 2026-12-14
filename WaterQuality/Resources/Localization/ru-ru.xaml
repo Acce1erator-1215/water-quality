@@ -128,7 +128,9 @@
     <system:String x:Key="LabelShipNameLanguage">Язык названий кораблей</system:String>
     <system:String x:Key="ShipNameDisplay">Формат названий</system:String>
     <system:String x:Key="ShortShipNamesLabel">Показывать сокращённые названия из игры</system:String>
-    <system:String x:Key="TraditionalShipAliasesLabel">Использовать названия, принятые в сообществе игроков на традиционном китайском</system:String>
+    <system:String x:Key="CompareHigh">Высокий процент побед</system:String>
+    <system:String x:Key="CompareLow">Низкий процент побед</system:String>
+    <system:String x:Key="CompareHidden">Скрытая статистика</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">Максимум повторов</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Версия программного обеспечения</system:String>
     <system:String x:Key="LabelShipListVersion">Версия списка кораблей</system:String>

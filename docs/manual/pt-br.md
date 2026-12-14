@@ -4,13 +4,23 @@
 
 Acompanhe uma batalha desde a escalação das equipes até o placar. Os nomes e resultados das imagens são fictícios.
 
+## Avalie os adversários no início da batalha
+
+Ao carregar a batalha, abra «Equipes». Os aliados ficam à esquerda e os adversários à direita. Compare navios da mesma classe e nível. A cor da linha indica o PR geral. Depois confira a experiência do jogador naquele navio. Clique na imagem para ampliar.
+
+![Equipes](images/pt-br-teams.png)
+
+Captain_P tem 59,5% de vitórias na conta e 52,2% em 207 batalhas com o Yamato. Leve em conta o número de batalhas. Um traço indica que o dado não está disponível.
+
+![Inimigos · Captain_P](images/pt-br-enemy.png)
+
 ## 1. Instalação e idioma
 
 Extraia todo o arquivo para Windows x64 e execute 水質檢測器.exe. A versão leve exige o .NET 10 Desktop Runtime x64. Em Configurações → Geral, selecione a pasta que contém WorldOfWarships.exe e confira o servidor.
 
 ![Instalação e idioma](images/pt-br-settings.png)
 
-Para manter a interface em português e ver os navios em inglês, escolha English na segunda lista. Com as abreviações, Vittorio Veneto aparece como V. Veneto. Em chinês tradicional, também é possível usar os nomes adotados pela comunidade. Confira a prévia e clique em Salvar.
+Para manter a interface em português e ver os navios em inglês, escolha English na segunda lista. Com as abreviações, Vittorio Veneto aparece como V. Veneto. Confira a prévia e clique em Salvar.
 
 ## 2. Encontrar uma batalha
 
@@ -19,6 +29,12 @@ Em Equipes, compare as estatísticas da conta e do navio usado. A cor da linha i
 ![Encontrar uma batalha](images/pt-br-history.png)
 
 No Histórico, escolha a conta e pesquise por data, mapa ou navio. Abra o dia e selecione North. Clique em Mostrar na tela principal para comparar as equipes ou em Resultado da batalha para ver o placar. Exporte a batalha selecionada ou toda a lista filtrada em CSV.
+
+## Releia o chat da batalha
+
+Abra «Chat da batalha» e escolha o replay. Aos 00:22, Captain_B fala com a equipe. Aos 00:26, Captain_A responde apenas à divisão. O tempo conta a partir do início do replay. Só aparecem mensagens recebidas por quem gravou a partida.
+
+![Chat da batalha](images/pt-br-chat.png)
 
 ## 3. Entender o placar
 

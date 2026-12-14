@@ -128,7 +128,9 @@
     <system:String x:Key="LabelShipNameLanguage">함선명 언어</system:String>
     <system:String x:Key="ShipNameDisplay">함선명 표시 방식</system:String>
     <system:String x:Key="ShortShipNamesLabel">게임 내 약칭 사용</system:String>
-    <system:String x:Key="TraditionalShipAliasesLabel">중국어 번체 커뮤니티에서 쓰는 함선명 사용</system:String>
+    <system:String x:Key="CompareHigh">승률이 높은 함선</system:String>
+    <system:String x:Key="CompareLow">승률이 낮은 함선</system:String>
+    <system:String x:Key="CompareHidden">전적 비공개</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">최대 재시도 횟수</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">소프트웨어 버전</system:String>
     <system:String x:Key="LabelShipListVersion">함선 목록 버전</system:String>

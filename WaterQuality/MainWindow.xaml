@@ -569,12 +569,12 @@
                 <TextBlock Style="{StaticResource NavHeading}" Text="{DynamicResource NavMatch}"/>
                 <Button x:Name="TeamsNav" Style="{StaticResource NavAction}" Click="Teams_Click"
                         Content="{DynamicResource Roster}" Tag="&#xE80A;"/>
-                <Button x:Name="OpenCurrentReplayButton" Style="{StaticResource NavAction}" Click="BattleReport_Click"
-                        Content="{DynamicResource NavReport}" Tag="&#xE9F9;"/>
                 <Button x:Name="HistoryButton" Style="{StaticResource NavAction}" Click="History_Click"
                         Content="{DynamicResource History}" Tag="&#xE81C;" Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
                 <Button x:Name="BattleChatButton" Style="{StaticResource NavAction}" Click="BattleChat_Click"
                         Content="{DynamicResource BattleChat}" Tag="&#xE8BD;"/>
+                <Button x:Name="OpenCurrentReplayButton" Style="{StaticResource NavAction}" Click="BattleReport_Click"
+                        Content="{DynamicResource NavReport}" Tag="&#xE9F9;"/>
                 <Button x:Name="AnalysisNav" Style="{StaticResource NavAction}" Click="Analysis_Click"
                         Content="{DynamicResource NavAnalysis}" Tag="&#xE9D9;"/>
                 <Button x:Name="BtnRefresh" Style="{StaticResource NavAction}" Click="BtnRefresh_Click"

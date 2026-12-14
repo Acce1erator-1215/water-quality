@@ -507,7 +507,7 @@ namespace WaterQuality
             public HistoryPlayer(string[] cells, bool currentSnapshot, Server fallbackServer)
             {
                 Cells = cells;
-                var recordedServer = WoWsNumbers.ReadServer(cells[18]);
+                var recordedServer = WoWsNumbers.ReadServer(cells.ElementAtOrDefault(18));
                 AccountServer = recordedServer == Server.AUTO ? fallbackServer : recordedServer;
                 string supplementalKarma = cells.ElementAtOrDefault(14) ?? "";
                 DisplayedKarma = ReadMetric(supplementalKarma, false) >= 0 ? supplementalKarma : cells[8];
@@ -1195,8 +1195,8 @@ namespace WaterQuality
                     fields = [
                         entry.DisplayStamp, entry.Stamp, entry.Map, entry.Map.Replace('_', ' '), entry.RecordedShip,
                         ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId),
-                        ShipInfoUtils.DisplayName(shipId, Models.Language.EN_US, false, false, entry.RecordedShip),
-                        ShipInfoUtils.DisplayName(shipId, Models.Language.EN_US, true, false, entry.RecordedShip),
+                        ShipInfoUtils.DisplayName(shipId, Models.Language.EN_US, false, entry.RecordedShip),
+                        ShipInfoUtils.DisplayName(shipId, Models.Language.EN_US, true, entry.RecordedShip),
                         entry.Day?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? ""
                     ];
                     searchIndex.Add(key, fields);

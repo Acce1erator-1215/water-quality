@@ -39,11 +39,9 @@ namespace WaterQuality
             ComboBoxShipNameLanguage.ItemsSource = LanguageExt.InterfaceOptions(shipNames: true);
             ComboBoxShipNameLanguage.SelectedValue = settings.ShipNameLanguage;
             ShortShipNames.IsChecked = settings.ShortShipNames;
-            TraditionalShipAliases.IsChecked = settings.TraditionalShipAliases;
             ComboBoxInterfaceLanguage.SelectionChanged += (_, _) => PreviewShipNames();
             ComboBoxShipNameLanguage.SelectionChanged += (_, _) => PreviewShipNames();
             ShortShipNames.Click += (_, _) => PreviewShipNames();
-            TraditionalShipAliases.Click += (_, _) => PreviewShipNames();
             PreviewShipNames();
             ComboBoxAPIType.SelectedValue = settings.APITypeSelection;
             ComboBoxColorStyle.SelectedIndex = settings.ColorStyle;
@@ -115,7 +113,6 @@ namespace WaterQuality
             settings.Language = ComboBoxInterfaceLanguage.SelectedValue as string ?? settings.Language;
             settings.ShipNameLanguage = ComboBoxShipNameLanguage.SelectedValue as string ?? settings.ShipNameLanguage;
             settings.ShortShipNames = ShortShipNames.IsChecked == true;
-            settings.TraditionalShipAliases = TraditionalShipAliases.IsChecked == true;
             settings.APITypeSelection = ComboBoxAPIType.SelectedValue as string ?? settings.APITypeSelection;
             settings.ColorStyle = ComboBoxColorStyle.SelectedIndex;
             settings.RecordEncounters = AutoRecordEncounters.IsChecked == true;
@@ -180,11 +177,7 @@ namespace WaterQuality
             if (ComboBoxShipNameLanguage.SelectedValue is not string selected ||
                 ComboBoxInterfaceLanguage.SelectedValue is not string ui) return;
             var language = ShipInfoUtils.ResolveShipLanguage(LanguageExt.GetLanguageByName(selected), ui);
-            bool traditional = language == Models.Language.ZH_TW;
-            TraditionalShipAliases.Visibility = traditional ? Visibility.Visible : Visibility.Collapsed;
-            bool aliases = traditional && TraditionalShipAliases.IsChecked == true;
-            ShortShipNames.Visibility = aliases ? Visibility.Collapsed : Visibility.Visible;
-            string NameOf(string id) => ShipInfoUtils.DisplayName(id, language, ShortShipNames.IsChecked == true, aliases);
+            string NameOf(string id) => ShipInfoUtils.DisplayName(id, language, ShortShipNames.IsChecked == true);
             ShipNamePreview.Text = string.Join("  ·  ", NameOf("4276041424"), NameOf("4181669616"), NameOf("3539940816"));
         }
 

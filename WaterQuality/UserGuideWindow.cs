@@ -56,6 +56,25 @@ namespace WaterQuality
                     };
                     System.Windows.Automation.AutomationProperties.SetName(image, line[2..index]);
                     RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                    image.Cursor = System.Windows.Input.Cursors.Hand;
+                    image.MouseLeftButtonUp += (_, _) =>
+                    {
+                        var zoom = new Window
+                        {
+                            Owner = this, Title = System.Windows.Automation.AutomationProperties.GetName(image), Background = Background,
+                            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                            Width = Math.Min(bitmap.PixelWidth + 42, SystemParameters.WorkArea.Width - 20),
+                            Height = Math.Min(bitmap.PixelHeight + 70, SystemParameters.WorkArea.Height - 20),
+                            Content = new ScrollViewer
+                            {
+                                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                                Content = new Image { Source = bitmap, Width = bitmap.PixelWidth, Height = bitmap.PixelHeight }
+                            }
+                        };
+                        zoom.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) zoom.Close(); };
+                        zoom.ShowDialog();
+                    };
                     body.Children.Add(image);
                     continue;
                 }

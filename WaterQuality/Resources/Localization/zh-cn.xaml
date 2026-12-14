@@ -128,7 +128,9 @@
     <system:String x:Key="LabelShipNameLanguage">舰名语言</system:String>
     <system:String x:Key="ShipNameDisplay">舰名显示方式</system:String>
     <system:String x:Key="ShortShipNamesLabel">使用官方简称</system:String>
-    <system:String x:Key="TraditionalShipAliasesLabel">使用繁体中文社区常用译名</system:String>
+    <system:String x:Key="CompareHigh">高胜率战舰</system:String>
+    <system:String x:Key="CompareLow">低胜率战舰</system:String>
+    <system:String x:Key="CompareHidden">隐藏战绩</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">出错时的<LineBreak/>最大重试次数</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">软件版本</system:String>
     <system:String x:Key="LabelShipListVersion">船名列表版本</system:String>

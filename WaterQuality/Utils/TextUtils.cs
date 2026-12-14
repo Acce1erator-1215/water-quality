@@ -141,6 +141,17 @@ namespace WaterQuality.Utils
             ProcessTextOutputPlayerList(ref enemyUnicumList, enemyUnicumCount, strNone!, strDelimter);
 
             string outputText = Properties.Settings.Default.OutputTextTemplateGeneralStatistics;
+            // Localize the shipped templates only. Keep user-written output intact.
+            if (outputText == "我方高勝率艦艇：{AllyUnicumList}。我方低勝率艦艇：{AllyApeList}。我方隱藏戰績：{AllyHiddenList}。敵方高勝率艦艇：{EnemyUnicumList}。敵方低勝率艦艇：{EnemyApeList}。敵方隱藏戰績：{EnemyHiddenList}。" ||
+                outputText == (string)Properties.Settings.Default.Properties["OutputTextTemplateGeneralStatistics"].DefaultValue)
+            {
+                string Team(string label, string side) =>
+                    $"{Application.Current.FindResource(label)}\n" +
+                    $"{Application.Current.FindResource("CompareHigh")} · {{{side}UnicumList}}\n" +
+                    $"{Application.Current.FindResource("CompareLow")} · {{{side}ApeList}}\n" +
+                    $"{Application.Current.FindResource("CompareHidden")} · {{{side}HiddenList}}";
+                outputText = Team("LabelAllies", "Ally") + "\n\n" + Team("LabelEnemies", "Enemy");
+            }
             outputText = outputText.Replace("{ApeWinrateThreshold}", (Properties.Settings.Default.ApeWinrateThreshold / 100).ToString("p1"));
             outputText = outputText.Replace("{UnicumWinrateThreshold}", (Properties.Settings.Default.UnicumWinrateThreshold / 100).ToString("p1"));
             outputText = outputText.Replace("{AllyHiddenList}", allyHiddenList);

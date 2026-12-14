@@ -14,6 +14,20 @@ namespace WaterQuality
 {
     partial class MainWindow
     {
+        private (string Key, int Done, int Total)? replayProgress;
+
+        private void SetReplayBatchText(string key, int done = 0, int total = 0)
+        {
+            replayProgress = (key, done, total);
+            RefreshReplayBatchText();
+        }
+
+        private void RefreshReplayBatchText()
+        {
+            if (replayProgress is { } p)
+                ReplayBatchStatus.Text = string.Format(T(p.Key), p.Done, p.Total);
+        }
+
         private readonly ReplayStatsClient replayLookupClient = new();
         private readonly Dictionary<string, Task<bool>> pendingReplayLookups = new(StringComparer.OrdinalIgnoreCase);
         private event Action<string>? ReplayStatsReady;
@@ -252,7 +266,7 @@ namespace WaterQuality
                 void Progress()
                 {
                     ReplayBatchProgress.Value = completed;
-                    ReplayBatchStatus.Text = string.Format(T("AutoReplayProgress"), completed, replays.Length);
+                    SetReplayBatchText("AutoReplayProgress", completed, replays.Length);
                 }
                 Progress();
                 await Task.WhenAll(Task.Run(() => SaveBackgroundReports(entries, gamePath, token), token), LookupPending());
@@ -275,14 +289,14 @@ namespace WaterQuality
                     }
                 }
                 if (completed < replays.Length)
-                    ReplayBatchStatus.Text = string.Format(T("AutoReplayRetry"), completed, replays.Length);
+                    SetReplayBatchText("AutoReplayRetry", completed, replays.Length);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 LogUtils.WriteError("Automatic replay lookup", ex);
                 ReplayBatchFooter.Visibility = System.Windows.Visibility.Visible;
-                ReplayBatchStatus.Text = T("AutoReplayUnavailable");
+                SetReplayBatchText("AutoReplayUnavailable");
             }
             finally { replayBatchRunning = false; }
         }

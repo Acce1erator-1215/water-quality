@@ -128,7 +128,9 @@
     <system:String x:Key="LabelShipNameLanguage">Ship name language</system:String>
     <system:String x:Key="ShipNameDisplay">Ship name format</system:String>
     <system:String x:Key="ShortShipNamesLabel">Use short names from the game</system:String>
-    <system:String x:Key="TraditionalShipAliasesLabel">Use community names in Traditional Chinese</system:String>
+    <system:String x:Key="CompareHigh">High win rate</system:String>
+    <system:String x:Key="CompareLow">Low win rate</system:String>
+    <system:String x:Key="CompareHidden">Hidden profiles</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">Maximum Retry<LineBreak/>Attempts on Error</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Software Version</system:String>
     <system:String x:Key="LabelShipListVersion">Ship List Version</system:String>

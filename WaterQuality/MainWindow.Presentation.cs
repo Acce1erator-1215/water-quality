@@ -65,6 +65,7 @@ namespace WaterQuality
         private void RefreshPresentation()
         {
             var lang = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
+            if (CurrentReplayBanner.Visibility == Visibility.Visible) RenderCurrentSummary();
             foreach (var snapshot in replayStats.Values)
                 ArchivedShips.Restore(snapshot.Rows, lang);
 
@@ -80,6 +81,7 @@ namespace WaterQuality
                 DataGridAlliesList.Items.Refresh();
                 DataGridEnemiesList.Items.Refresh();
                 TxtOutputText.Text = TextUtils.GenerateGeneralStatisticsOutputText(battle);
+                SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
             }
             foreach (var value in new[] { AllyAvgAccountWinrateValue, EnemyAvgAccountWinrateValue, AllyAvgDamageValue, EnemyAvgDamageValue })
                 value.GetBindingExpression(System.Windows.Documents.TextElement.ForegroundProperty)?.UpdateTarget();

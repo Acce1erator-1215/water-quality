@@ -4,13 +4,23 @@
 
 Vom Teamvergleich bis zum Ergebnis eines Gefechts. Die Namen und Werte in den Abbildungen sind Beispieldaten.
 
+## Gegner beim Gefechtsstart einschätzen
+
+Öffne beim Laden des Gefechts „Teams“. Links steht dein Team, rechts die Gegenseite. Vergleiche Schiffe derselben Klasse und Stufe. Die Zeilenfarbe zeigt das Konto-PR. Prüfe danach, wie viel Erfahrung der Gegner auf diesem Schiff hat. Zum Vergrößern auf das Bild klicken.
+
+![Teams](images/de-de-teams.png)
+
+Captain_P hat insgesamt 59,5 % Siege, auf der Yamato aber 52,2 % bei 207 Gefechten. Achte auf die Gefechtszahl. Ein Strich steht für fehlende Daten.
+
+![Gegner · Captain_P](images/de-de-enemy.png)
+
 ## 1. Spielordner und Schiffsnamen
 
 Entpacke das gesamte Archiv für Windows x64 und starte 水質檢測器.exe. Für die schlanke Version brauchst du die .NET 10 Desktop Runtime x64. Wähle unter Einstellungen → Allgemein den Ordner mit WorldOfWarships.exe und prüfe den Server.
 
 ![Spielordner und Schiffsnamen](images/de-de-settings.png)
 
-Wähle bei den Schiffsnamen English, wenn die Oberfläche auf Deutsch bleiben soll. Mit Kurzformen wird aus Vittorio Veneto der Name V. Veneto. Für traditionelles Chinesisch stehen auch Community-Namen zur Wahl. Prüfe die Vorschau und klicke auf Speichern.
+Wähle bei den Schiffsnamen English, wenn die Oberfläche auf Deutsch bleiben soll. Mit Kurzformen wird aus Vittorio Veneto der Name V. Veneto. Prüfe die Vorschau und klicke auf Speichern.
 
 ## 2. Ein Gefecht finden
 
@@ -19,6 +29,12 @@ Unter Teams siehst du die Werte für das Konto und das gespielte Schiff. Die Zei
 ![Ein Gefecht finden](images/de-de-history.png)
 
 Wähle im Gefechtsverlauf dein Konto. Suche nach Datum, Karte oder Schiff. Klappe den Tag auf und wähle North. Mit „Auf dem Hauptbildschirm anzeigen“ siehst du die Teams, mit „Gefechtsergebnis“ die Einzelwerte. Du kannst das Gefecht oder die gefilterte Liste als CSV exportieren.
+
+## Chat im Replay lesen
+
+Öffne „Gefechtschat“ und wähle ein Replay. Bei 00:22 schreibt Captain_B ans Team, bei 00:26 antwortet Captain_A nur der Division. Die Zeit läuft ab Replaybeginn. Sichtbar sind nur Nachrichten, die der aufzeichnende Spieler empfangen hat.
+
+![Gefechtschat](images/de-de-chat.png)
 
 ## 3. Das Ergebnis lesen
 

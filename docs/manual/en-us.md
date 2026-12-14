@@ -4,13 +4,23 @@
 
 Follow one battle from the team list to the final scoreboard. The screenshots use fictional captains and sample results.
 
+## Read the opposition at a glance
+
+When a battle loads, open Teams. Allies are on the left and enemies on the right. Match up ships of the same class and tier. Scan the row colors for career PR, then check how much experience each opponent has on this particular ship. Click an image to enlarge it.
+
+![Teams](images/en-us-teams.png)
+
+Captain_P has a 59.5% account win rate. In Yamato, the same player has won 52.2% over 207 battles. Check the sample size before drawing conclusions. A dash means unavailable data.
+
+![Enemies · Captain_P](images/en-us-enemy.png)
+
 ## 1. Set up the game and ship names
 
 Extract the entire Windows x64 archive and run 水質檢測器.exe. The lite edition needs the .NET 10 Desktop Runtime x64. In Settings → General, choose the folder containing WorldOfWarships.exe and check the server.
 
 ![Set up the game and ship names](images/en-us-settings.png)
 
-Set Ship name language to English to keep English names in any interface. Turn on short names to see V. Veneto instead of Vittorio Veneto. Traditional Chinese also offers community names. Check the preview and select Save.
+Set Ship name language to English to keep English names in any interface. Turn on short names to see V. Veneto instead of Vittorio Veneto. Check the preview and select Save.
 
 ## 2. Find a battle
 
@@ -19,6 +29,12 @@ Open Teams during a battle to compare account and ship stats. Row colors show ca
 ![Find a battle](images/en-us-history.png)
 
 In Match history, select your account and search by date, map or ship. Expand a day and select North. Show on main screen loads the teams. Post-battle report opens that battle’s results. Export CSV saves the selected battle, while the filtered export covers all matching battles.
+
+## Read a replay’s chat
+
+Open Battle chat and select the replay. At 00:22 Captain_B writes to the team. At 00:26 Captain_A replies only to the division. Times start at the beginning of the replay. Only messages received by the recording player are available.
+
+![Battle chat](images/en-us-chat.png)
 
 ## 3. Read the scoreboard
 

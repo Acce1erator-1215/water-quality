@@ -4,13 +4,23 @@
 
 Sigue una batalla desde la lista de equipos hasta los resultados. Las capturas muestran cuentas y estadísticas ficticias.
 
+## Evalúa a tus rivales al empezar la batalla
+
+Durante la carga, abre «Equipos». A la izquierda están los aliados y a la derecha los enemigos. Compara barcos de la misma clase y nivel. El color de la fila indica el PR global. Comprueba después la experiencia del rival con ese barco. Pulsa la imagen para ampliarla.
+
+![Equipos](images/es-es-teams.png)
+
+Captain_P tiene un 59,5 % de victorias en la cuenta y un 52,2 % en 207 batallas con el Yamato. Fíjate en el número de batallas. Un guion indica que falta el dato.
+
+![Enemigos · Captain_P](images/es-es-enemy.png)
+
 ## 1. Instalación e idioma
 
 Descomprime todo el archivo para Windows x64 y ejecuta 水質檢測器.exe. La versión ligera requiere .NET 10 Desktop Runtime x64. En Ajustes → General, elige la carpeta que contiene WorldOfWarships.exe y comprueba el servidor.
 
 ![Instalación e idioma](images/es-es-settings.png)
 
-Para mantener la interfaz en español y los nombres de los barcos en inglés, elige English en la segunda lista. Activa los nombres abreviados para que Vittorio Veneto aparezca como V. Veneto. En chino tradicional también puedes usar los nombres de la comunidad. Revisa la vista previa y pulsa Guardar.
+Para mantener la interfaz en español y los nombres de los barcos en inglés, elige English en la segunda lista. Activa los nombres abreviados para que Vittorio Veneto aparezca como V. Veneto. Revisa la vista previa y pulsa Guardar.
 
 ## 2. Buscar una batalla
 
@@ -19,6 +29,12 @@ En Equipos puedes comparar las estadísticas de la cuenta y las del barco utiliz
 ![Buscar una batalla](images/es-es-history.png)
 
 En Historial, elige tu cuenta y busca por fecha, mapa o barco. Despliega el día y selecciona North. Pulsa Mostrar en la pantalla principal para comparar los equipos o Resultado de la batalla para ver el marcador. Puedes exportar a CSV esa batalla o toda la lista filtrada.
+
+## Consulta el chat de la batalla
+
+Abre «Chat de batalla» y elige la repetición. En 00:22 Captain_B escribe al equipo y en 00:26 Captain_A responde solo a la división. El tiempo se cuenta desde el inicio de la repetición. Solo se muestran los mensajes recibidos por quien la grabó.
+
+![Chat de batalla](images/es-es-chat.png)
 
 ## 3. Interpretar los resultados
 

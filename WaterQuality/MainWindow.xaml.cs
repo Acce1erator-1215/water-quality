@@ -27,7 +27,19 @@ namespace WaterQuality
 
         private void SwitchLanguage(Language language)
         {
+            var previous = Application.Current.Resources.MergedDictionaries[0];
             Application.Current.Resources.MergedDictionaries[0] = LanguageExt.GetResourceDictionaryByLanguage(language);
+            var messages = NotificationMessageUtils.NotificationMessageCollection;
+            if (messages.Count > 0)
+            {
+                foreach (string key in previous.Keys.OfType<string>())
+                    if (previous[key] is string oldText && TryFindResource(key) is string newText)
+                        foreach (var message in messages)
+                            if (ReferenceEquals(message.Message, oldText)) message.Message = newText;
+                DataGridNotificationMessages.Items.Refresh();
+                StatusLine.Text = messages[^1].Message;
+            }
+            RefreshReplayBatchText();
             LabelGamePathIsSetOrNot.GetBindingExpression(ContentProperty).UpdateTarget();
 
             ComboBoxLanguage.SelectionChanged -= ComboBoxLanguage_SelectionChanged;

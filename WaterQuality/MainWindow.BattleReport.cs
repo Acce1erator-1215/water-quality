@@ -58,6 +58,14 @@ namespace WaterQuality
         private string? currentReplayRevision, summaryGamePath;
         private DateTime nextReplayCheck;
         private bool checkingCurrentReplay;
+        private (JObject Arena, ReplayHeadline Header)? displayedSummary;
+
+        private void RenderCurrentSummary()
+        {
+            if (displayedSummary is not { } data) return;
+            CurrentReplayBanner.Background = ReplayHeading(SummaryResult, SummaryDetails, data.Arena, data.Header);
+            FillReplayMetrics(CurrentReplayMetrics, data.Header);
+        }
 
         private (string? Link, DateTime? Stamp, string? Player, string? Ship) CurrentReplayContext(MatchEntry? archive)
         {
@@ -116,8 +124,8 @@ namespace WaterQuality
                 summaryGamePath = gamePath;
                 summaryReplayPath = result.path;
                 summaryBuild = ((string?)result.arena["clientVersionFromExe"])?.Split(',').LastOrDefault();
-                CurrentReplayBanner.Background = ReplayHeading(SummaryResult, SummaryDetails, result.arena, result.header);
-                FillReplayMetrics(CurrentReplayMetrics, result.header);
+                displayedSummary = (result.arena, result.header);
+                RenderCurrentSummary();
                 CurrentReplayBanner.Visibility = Visibility.Visible;
             }
             catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)

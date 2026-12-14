@@ -64,10 +64,10 @@ namespace WaterQuality.Utils
         {
             var settings = Properties.Settings.Default;
             return DisplayName(ID, ResolveShipLanguage(language, settings.Language),
-                settings.ShortShipNames, settings.TraditionalShipAliases, originalName);
+                settings.ShortShipNames, originalName);
         }
 
-        internal static string DisplayName(string ID, Language language, bool useShortName, bool useAliases,
+        internal static string DisplayName(string ID, Language language, bool useShortName,
             string? originalName = null)
         {
             string fallback = HasRecordedName(originalName) ? originalName! : ID is "" or "-1" ? "—" : $"ID {ID}";
@@ -76,14 +76,25 @@ namespace WaterQuality.Utils
 
             string original = (string?)ship["name_en-us"] ?? fallback;
             string? simplified = (string?)ship["name_zh-cn"];
-            if (!(language == Language.ZH_TW && useAliases) &&
-                Names[language].Value.TryGetValue(ID, out var names))
+            if (language == Language.ZH_TW)
+            {
+                // The game's TW catalog often contains the English spelling, even for Yamato.
+                string? local = (string?)ship["name_zh-tw"] ?? (string?)traditionalNames[ID];
+                if (Names[Language.ZH_CN].Value.TryGetValue(ID, out var chinese))
+                {
+                    if (useShortName && chinese[1] != chinese[0] && chinese[1].Any(c => c is >= '一' and <= '鿿'))
+                        return ToTraditionalChinese(chinese[1]);
+                    if (chinese[0].Any(c => c is >= '一' and <= '鿿') &&
+                        !(local ?? simplified ?? "").Any(c => c is >= '一' and <= '鿿'))
+                        return ToTraditionalChinese(chinese[0]);
+                }
+                return local ?? (simplified != null ? ToTraditionalChinese(simplified) : original);
+            }
+            if (Names[language].Value.TryGetValue(ID, out var names))
                 return names[useShortName ? 1 : 0];
 
             return language switch
             {
-                Language.ZH_TW => (string?)ship["name_zh-tw"] ?? (string?)traditionalNames[ID]
-                    ?? (simplified != null ? ToTraditionalChinese(simplified) : original),
                 Language.ZH_CN => simplified ?? original,
                 _ => original,
             };

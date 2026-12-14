@@ -128,7 +128,9 @@
     <system:String x:Key="LabelShipNameLanguage">Idioma dos nomes dos navios</system:String>
     <system:String x:Key="ShipNameDisplay">Formato dos nomes</system:String>
     <system:String x:Key="ShortShipNamesLabel">Usar os nomes abreviados do jogo</system:String>
-    <system:String x:Key="TraditionalShipAliasesLabel">Usar os nomes adotados pela comunidade em chinês tradicional</system:String>
+    <system:String x:Key="CompareHigh">Taxa de vitórias alta</system:String>
+    <system:String x:Key="CompareLow">Taxa de vitórias baixa</system:String>
+    <system:String x:Key="CompareHidden">Perfis ocultos</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">Máximo de tentativas</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Versão do software</system:String>
     <system:String x:Key="LabelShipListVersion">Versão da lista de navios</system:String>

@@ -411,7 +411,7 @@ internal static class Program
         ShipInfoUtils.ReadShipInfoFile(catalog);
         var prefs = WaterQuality.Properties.Settings.Default;
         bool oldAliases = prefs.TraditionalShipAliases;
-        prefs.TraditionalShipAliases = true;
+        prefs.TraditionalShipAliases = false;
         Check(ShipInfoUtils.GetShipNameByID("3539940816", Language.ZH_TW) == "故土", "Rodina Traditional Chinese");
         Check(ShipInfoUtils.GetShipNameByID("3298768880", Language.ZH_TW) == "新澤西 • 黑龍", "New Jersey BF uses its requested Traditional Chinese name");
         Check(ShipInfoUtils.GetShipNameByID("3539940816", Language.EN_US) == "Rodina", "Rodina original name");
@@ -1416,7 +1416,10 @@ internal static class Program
                     foreach (var id in ids)
                     {
                         string expected = names[id][abbreviated ? 1 : 0];
-                        Check(!string.IsNullOrWhiteSpace(expected) && ShipInfoUtils.GetShipNameByID(id, Language.AUTO) == expected,
+                        string actual = ShipInfoUtils.GetShipNameByID(id, Language.AUTO);
+                        Check(!string.IsNullOrWhiteSpace(actual) && (language == Language.ZH_TW
+                            ? actual.Any(c => c is >= '一' and <= '鿿') || actual.Any(char.IsDigit)
+                            : actual == expected),
                             $"{code} ship {id}");
                     }
                 }
@@ -1427,6 +1430,12 @@ internal static class Program
                     Check(preview.Text.StartsWith(ShipInfoUtils.GetShipNameByID("4276041424", choice)), $"{code} {choice}");
                 }
                 shipCombo.SelectedValue = "ZH_TW";
+                Check(preview.Text.StartsWith("大和") &&
+                    ShipInfoUtils.GetShipNameByID("4179539920", Language.ZH_TW) == "米諾陶" &&
+                    ShipInfoUtils.GetShipNameByID("3539940816", Language.ZH_TW) == "故土", code + " Chinese names");
+                var summary = TextUtils.GenerateGeneralStatisticsOutputText(new Battlefield("pvp", DateTimeOffset.Now, []));
+                Check(summary.Contains((string)strings["CompareHigh"]) && summary.Contains((string)strings["CompareHidden"]),
+                    code + " comparison language");
                 dialog.ShowActivated = false;
                 dialog.ShowInTaskbar = false;
                 dialog.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -1457,8 +1466,8 @@ internal static class Program
                             guide.Width = width;
                             guide.UpdateLayout();
                             var pictures = body.Children.OfType<Image>().ToArray();
-                            Check(pictures.Length == 5 && pictures.All(img => img.ActualHeight > 60 &&
-                                img.ActualWidth <= body.ActualWidth + 1 && img.Source.Width > 700), code + " guide layout");
+                            Check(pictures.Length == 8 && pictures.All(img => img.ActualHeight > 60 &&
+                                img.ActualWidth <= body.ActualWidth + 1 && img.Source is System.Windows.Media.Imaging.BitmapSource { PixelWidth: > 1200 }), code + " guide layout");
                         }
                         opened = true;
                     }

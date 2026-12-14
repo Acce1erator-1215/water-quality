@@ -128,7 +128,9 @@
     <system:String x:Key="LabelShipNameLanguage">艦名の言語</system:String>
     <system:String x:Key="ShipNameDisplay">艦名の表示形式</system:String>
     <system:String x:Key="ShortShipNamesLabel">ゲーム内の略称を使う</system:String>
-    <system:String x:Key="TraditionalShipAliasesLabel">繁体字圏のプレイヤーが使う通称を表示</system:String>
+    <system:String x:Key="CompareHigh">高勝率の艦艇</system:String>
+    <system:String x:Key="CompareLow">低勝率の艦艇</system:String>
+    <system:String x:Key="CompareHidden">戦績非公開</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">再試行の上限</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">ソフトウェアバージョン</system:String>
     <system:String x:Key="LabelShipListVersion">艦艇リストのバージョン</system:String>
