@@ -2,6 +2,8 @@
 
 [English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
 
+[操作画面をもっと見る · GitHub ↗](../gallery/ja-jp.md)
+
 対戦相手の確認から戦闘結果の振り返りまでを、架空のプレイヤーと戦績で紹介します。
 
 ---

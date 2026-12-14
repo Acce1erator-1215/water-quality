@@ -2,7 +2,13 @@
 
 [English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
 
+[更多操作截图 · GitHub ↗](../gallery/zh-cn.md)
+
 从对局名单到赛后战报，跟着示例看一遍。截图中的账号和战绩均为演示数据。
+
+## 国服（360 服）设置
+
+水质检测器支持《战舰世界》国服（360 服）。在「设置 → 通用」中选择包含 WorldOfWarships.exe 的国服游戏目录。如果自动识别失败，请将服务器设为「国服（CN）」，选择 Vortex API 并保存。进入对局后，打开「队伍战绩」即可查看双方的公开战绩。国服和亚服的数据相互独立，亚服云端每日建档不包含国服玩家。
 
 ---
 

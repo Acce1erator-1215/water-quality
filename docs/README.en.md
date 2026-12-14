@@ -2,7 +2,7 @@
 
 [繁體中文](../README.md) · **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Illustrated user guide](manual/en-us.md)**
+**[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Illustrated user guide](manual/en-us.md)**　·　**[More app screenshots](gallery/en-us.md)**
 
 Browse team lineups, open a post-battle scoreboard or check how a player has been doing lately. The app reads your own replays. You don’t need to install a separate replay viewer.
 

@@ -32,6 +32,23 @@ namespace WaterQuality
             using var reader = new StreamReader(Open(locale + ".md"));
             while (reader.ReadLine() is string line)
             {
+                if (line.StartsWith("[") && line.EndsWith($"](../gallery/{locale}.md)", StringComparison.Ordinal))
+                {
+                    var gallery = new Button
+                    {
+                        Content = line[1..line.IndexOf(']')],
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        Padding = new Thickness(12, 6, 12, 6)
+                    };
+                    gallery.Click += (_, _) =>
+                    {
+                        var url = $"https://github.com/Acce1erator-1215/water-quality/blob/dev/docs/gallery/{locale}.md";
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+                        catch (System.ComponentModel.Win32Exception) { MessageBox.Show(this, url, Title); }
+                    };
+                    body.Children.Add(gallery);
+                    continue;
+                }
                 if (line == "---" || string.IsNullOrWhiteSpace(line) || line.StartsWith("[")) continue;
                 if (line.StartsWith("# "))
                 {

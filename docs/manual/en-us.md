@@ -2,6 +2,8 @@
 
 [English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
 
+[More app screenshots · GitHub ↗](../gallery/en-us.md)
+
 Follow one battle from the team list to the final scoreboard. The screenshots use fictional captains and sample results.
 
 ---

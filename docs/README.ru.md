@@ -2,7 +2,7 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **Русский** · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[Скачать для Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Руководство с иллюстрациями](manual/ru-ru.md)**
+**[Скачать для Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Руководство с иллюстрациями](manual/ru-ru.md)**　·　**[Больше снимков экрана](gallery/ru-ru.md)**
 
 Сравните составы команд, разберите бой по реплею или посмотрите, как игрок выступал в последнее время. Сторонние программы для разбора реплеев не нужны.
 

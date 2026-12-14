@@ -2,7 +2,7 @@
 
 **繁體中文** · [English](docs/README.en.md) · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md) · [Русский](docs/README.ru.md) · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [한국어](docs/README.ko.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Español](docs/README.es.md)
 
-**[下載 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[圖文使用手冊](docs/manual/zh-tw.md)**
+**[下載 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[圖文使用手冊](docs/manual/zh-tw.md)**　·　**[更多操作畫面](docs/gallery/zh-tw.md)**
 
 水質檢測器可以比較《戰艦世界》雙方隊伍、查看單場戰報，或查詢玩家近期與生涯戰績。
 

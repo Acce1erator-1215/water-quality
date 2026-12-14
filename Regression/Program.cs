@@ -1465,6 +1465,7 @@ internal static class Program
                         {
                             guide.Width = width;
                             guide.UpdateLayout();
+                            Check(body.Children.OfType<Button>().Count(b => b.Content is string title && title.Contains("GitHub")) == 1, code + " gallery");
                             var pictures = body.Children.OfType<Image>().ToArray();
                             Check(pictures.Length == 8 && pictures.All(img => img.ActualHeight > 60 &&
                                 img.ActualWidth <= body.ActualWidth + 1 && img.Source is System.Windows.Media.Imaging.BitmapSource { PixelWidth: > 1200 }), code + " guide layout");

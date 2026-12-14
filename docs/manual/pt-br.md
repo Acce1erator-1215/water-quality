@@ -2,6 +2,8 @@
 
 [English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
 
+[Mais capturas de tela · GitHub ↗](../gallery/pt-br.md)
+
 Acompanhe uma batalha desde a escalação das equipes até o placar. Os nomes e resultados das imagens são fictícios.
 
 ---

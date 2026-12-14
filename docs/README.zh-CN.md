@@ -2,7 +2,9 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · **简体中文** · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[图文使用指南](manual/zh-cn.md)**
+**[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[图文使用指南](manual/zh-cn.md)**　·　**[更多操作截图](gallery/zh-cn.md)**
+
+> **支持国服（360 服）**　在「设置 → 通用」中选择包含 WorldOfWarships.exe 的国服游戏目录。如果自动识别失败，请将服务器设为「国服（CN）」，选择 Vortex API 并保存。进入对局后，打开「队伍战绩」即可查看双方的公开战绩。国服和亚服的数据相互独立，亚服云端每日建档不包含国服玩家。
 
 查看双方阵容、复盘单场表现，也可以查玩家最近的战绩。程序直接读取游戏回放，无需安装其他回放工具。
 

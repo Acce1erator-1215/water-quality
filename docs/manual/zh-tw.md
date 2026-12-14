@@ -2,6 +2,8 @@
 
 [English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
 
+[更多操作畫面 · GitHub ↗](../gallery/zh-tw.md)
+
 從第一場對局開始。下圖使用示範帳號與模擬戰績，實際數字會依你的重播和可查到的公開紀錄而異。
 
 ---

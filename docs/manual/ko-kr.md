@@ -2,6 +2,8 @@
 
 [English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
 
+[사용 화면 더 보기 · GitHub ↗](../gallery/ko-kr.md)
+
 전투 참가자 확인부터 전투 결과 분석까지 예시로 살펴봅니다. 화면에 나오는 계정과 기록은 설명을 위한 가상 데이터입니다.
 
 ---
