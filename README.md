@@ -45,9 +45,6 @@ ReplayCore/schedule.py 可重建遊戲重播格式使用的固定 Blowfish 查�
 
 程式沿用 ApeRadar 的 MIT 授權。原作者為 zylalx1，原始站點為 <https://lxdev.org/aperadar/>。第三方元件的授權與原作者通知請參閱 `ThirdParty`。
 
-## 在線統計
-
-使用中的程式可透過短期隨機連線代碼回報在線狀態。彙總方式、保留期間和本機測試在[在線統計說明](Usage/README.md)。
 
 ## 自動更新與發行
 
