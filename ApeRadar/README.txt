@@ -25,6 +25,3 @@ dotnet publish .\ApeRadar\ApeRadar.csproj -c Release -r win-x64 --self-contained
 
 繁中介面使用 Noto Sans TC 或 Windows 提供的繁中字型。公版的艦名以原始艦名資料及 Windows 繁體轉換顯示。
 
-## 授權
-
-程式沿用 ApeRadar 的 MIT 授權。原作者為 zylalx1，原始站點為 <https://lxdev.org/aperadar/>。第三方元件的授權與原作者通知請參閱 `ThirdParty`。
