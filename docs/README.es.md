@@ -2,9 +2,15 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · **Español**
 
-**[Descargar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Guía ilustrada](manual/es-es.md)**　·　**[Más capturas de pantalla](gallery/es-es.md)**
-
 Compara los equipos, revisa el marcador de una batalla o consulta el rendimiento reciente de un jugador. La aplicación lee las repeticiones del juego sin programas adicionales.
+
+⬇　**[Descargar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Guía ilustrada](manual/es-es.md)**
+
+![Equipos](manual/images/es-es-teams.png)
+
+[Instalación e idioma](manual/es-es.md#install)　 · 　[Evalúa a tus rivales al empezar la batalla](manual/es-es.md#teams)　 · 　[Buscar una batalla](manual/es-es.md#history)　 · 　[Interpretar los resultados](manual/es-es.md#report)　 · 　[Consultar a un jugador](manual/es-es.md#stats)
+
+---
 
 ## Primeros pasos
 
@@ -15,8 +21,6 @@ Compara los equipos, revisa el marcador de una batalla o consulta el rendimiento
 1. Extrae todo el contenido del ZIP y ejecuta `水質檢測器.exe`.
 2. En **Ajustes → General**, elige la carpeta donde está `WorldOfWarships.exe`, el servidor y el idioma de la interfaz. Puedes elegir por separado el idioma de los nombres de los barcos.
 3. En **Historial**, selecciona una batalla para ver ambos equipos o exportar los datos en CSV. Si solo se conserva la lista de jugadores, la aplicación consulta sus estadísticas en segundo plano. Verás el progreso al pie de la ventana. La próxima vez que abras la aplicación, la consulta continuará donde se quedó.
-
-![Equipos](manual/images/es-es-teams.png)
 
 **Karma**　El número junto al nombre es el karma, que refleja elogios y denuncias. Un guion indica que faltan datos. En el historial, el karma actual aparece en turquesa.
 
@@ -40,7 +44,8 @@ Para consultar a diario las estadísticas públicas en Vortex, el servicio solo 
 
 La aplicación busca actualizaciones al iniciarse y cada hora. Solo avisa una vez por versión en cada sesión. Si activas la instalación automática en **Actualizaciones y ayuda**, la cuenta atrás de 60 segundos se pausa al volver al juego. Se pueden reanudar las descargas. Antes de instalar y reiniciar, la aplicación comprueba el tamaño y el SHA-256.
 
-## Compilación y pruebas
+<details>
+<summary><strong>Compilación y pruebas</strong></summary>
 
 Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
 
@@ -59,3 +64,5 @@ dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ```
+
+</details>

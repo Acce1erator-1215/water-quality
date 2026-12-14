@@ -2,9 +2,15 @@
 
 [繁體中文](../README.md) · **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Illustrated user guide](manual/en-us.md)**　·　**[More app screenshots](gallery/en-us.md)**
-
 Browse team lineups, open a post-battle scoreboard or check how a player has been doing lately. The app reads your own replays. You don’t need to install a separate replay viewer.
+
+⬇　**[Download for Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Illustrated user guide](manual/en-us.md)**
+
+![Teams](manual/images/en-us-teams.png)
+
+[Set up the game and ship names](manual/en-us.md#install)　 · 　[Read the opposition at a glance](manual/en-us.md#teams)　 · 　[Find a battle](manual/en-us.md#history)　 · 　[Read the scoreboard](manual/en-us.md#report)　 · 　[Look up a player](manual/en-us.md#stats)
+
+---
 
 ## Get started
 
@@ -15,8 +21,6 @@ Browse team lineups, open a post-battle scoreboard or check how a player has bee
 1. Extract the entire archive and run `水質檢測器.exe`.
 2. In **Settings → General**, select the folder containing `WorldOfWarships.exe`, your server and the interface language. Ship names have a separate setting.
 3. Open **Match history** and select a battle to see both teams or export a CSV. The progress bar tracks background lookups for roster-only entries. Saved progress survives a restart.
-
-![Teams](manual/images/en-us-teams.png)
 
 **Karma**　The small number beside a player's name is Karma, based on in-game compliments and reports. A dash means unavailable. Zero is a real value. Teal numbers in refreshed history show current Karma.
 
@@ -40,7 +44,8 @@ Only server and account ID are submitted per player on both teams for daily publ
 
 The app checks at launch and every hour, notifying you once per version per session. With automatic installation enabled under **Updates and help**, the 60-second countdown pauses while the game has focus. Downloads can resume and are checked for size and SHA-256 before the app restarts.
 
-## Build and verify
+<details>
+<summary><strong>Build and verify</strong></summary>
 
 Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
 
@@ -59,3 +64,5 @@ dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ```
+
+</details>

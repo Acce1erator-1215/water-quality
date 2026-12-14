@@ -2,9 +2,15 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **Русский** · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[Скачать для Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Руководство с иллюстрациями](manual/ru-ru.md)**　·　**[Больше снимков экрана](gallery/ru-ru.md)**
-
 Сравните составы команд, разберите бой по реплею или посмотрите, как игрок выступал в последнее время. Сторонние программы для разбора реплеев не нужны.
+
+⬇　**[Скачать для Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Руководство с иллюстрациями](manual/ru-ru.md)**
+
+![Команды](manual/images/ru-ru-teams.png)
+
+[Установка и названия кораблей](manual/ru-ru.md#install)　 · 　[Как оценить соперников в начале боя](manual/ru-ru.md#teams)　 · 　[Как найти бой](manual/ru-ru.md#history)　 · 　[Как читать итоги](manual/ru-ru.md#report)　 · 　[Поиск игрока](manual/ru-ru.md#stats)
+
+---
 
 ## Установка
 
@@ -15,8 +21,6 @@
 1. Распакуйте архив целиком и запустите `水質檢測器.exe`.
 2. В разделе **Настройки → Общие** укажите папку с `WorldOfWarships.exe`, сервер и язык интерфейса. Язык названий кораблей можно выбрать отдельно.
 3. Откройте **История боёв** и выберите бой, чтобы посмотреть обе команды или выгрузить данные в CSV. Если сохранился только список участников, программа запросит статистику в фоне. Ход работы виден внизу окна. После перезапуска обработка продолжится.
-
-![Команды](manual/images/ru-ru-teams.png)
 
 **Карма**　Число рядом с ником — карма. На неё влияют благодарности и жалобы. Прочерк означает отсутствие данных. В истории бирюзовым показана текущая карма.
 
@@ -40,7 +44,8 @@
 
 Проверка выполняется при запуске и раз в час. Уведомление о каждой версии появляется один раз за сеанс. Если в разделе **Обновления и помощь** включена автоустановка, отсчёт 60 секунд приостанавливается при переходе в игру. Загрузку можно продолжить с места обрыва. Перед установкой и перезапуском проверяются размер файла и SHA-256.
 
-## Сборка и проверка
+<details>
+<summary><strong>Сборка и проверка</strong></summary>
 
 Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
 
@@ -59,3 +64,5 @@ dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ```
+
+</details>

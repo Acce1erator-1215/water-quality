@@ -2,9 +2,15 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · **Português (Brasil)** · [Español](README.es.md)
 
-**[Baixar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Guia ilustrado](manual/pt-br.md)**　·　**[Mais capturas de tela](gallery/pt-br.md)**
-
 Compare as equipes, reveja o placar de uma batalha e confira o desempenho recente de um jogador. O aplicativo lê os replays do jogo sem precisar de outro programa.
+
+⬇　**[Baixar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Guia ilustrado](manual/pt-br.md)**
+
+![Equipes](manual/images/pt-br-teams.png)
+
+[Instalação e idioma](manual/pt-br.md#install)　 · 　[Avalie os adversários no início da batalha](manual/pt-br.md#teams)　 · 　[Encontrar uma batalha](manual/pt-br.md#history)　 · 　[Entender o placar](manual/pt-br.md#report)　 · 　[Consultar um jogador](manual/pt-br.md#stats)
+
+---
 
 ## Primeiros passos
 
@@ -15,8 +21,6 @@ Compare as equipes, reveja o placar de uma batalha e confira o desempenho recent
 1. Extraia todo o conteúdo do arquivo ZIP e execute `水質檢測器.exe`.
 2. Em **Configurações → Geral**, escolha a pasta que contém `WorldOfWarships.exe`, o servidor e o idioma da interface. Dá para definir o idioma dos nomes dos navios separadamente.
 3. No **Histórico**, selecione uma batalha para ver as duas equipes ou exportar um CSV. Quando só há uma lista de jogadores, a consulta é feita em segundo plano. Acompanhe o progresso na parte de baixo da janela. Ao reabrir o aplicativo, a consulta continua de onde parou.
-
-![Equipes](manual/images/pt-br-teams.png)
 
 **Carma**　O número ao lado do apelido é o carma, que reflete elogios e denúncias. Um traço indica ausência de dados. No histórico, o carma atual aparece em turquesa.
 
@@ -40,7 +44,8 @@ Para consultar as estatísticas públicas diariamente pelo Vortex, o serviço re
 
 A verificação ocorre ao iniciar e a cada hora. Cada versão gera um aviso por sessão. Se a instalação automática estiver ativa em **Atualizações e ajuda**, a contagem de 60 segundos pausa quando você volta ao jogo. O download pode ser retomado. O tamanho e o SHA-256 são verificados antes de instalar e reiniciar.
 
-## Compilação e testes
+<details>
+<summary><strong>Compilação e testes</strong></summary>
 
 Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
 
@@ -59,3 +64,5 @@ dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ```
+
+</details>

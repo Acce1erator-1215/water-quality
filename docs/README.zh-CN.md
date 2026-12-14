@@ -2,9 +2,15 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · **简体中文** · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[图文使用指南](manual/zh-cn.md)**　·　**[更多操作截图](gallery/zh-cn.md)**
-
 > **支持国服（360 服）**　在「设置 → 通用」中选择包含 WorldOfWarships.exe 的国服游戏目录。如果自动识别失败，请将服务器设为「国服（CN）」，选择 Vortex API 并保存。进入对局后，打开「队伍战绩」即可查看双方的公开战绩。国服和亚服的数据相互独立，亚服云端每日建档不包含国服玩家。
+
+⬇　**[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[图文使用指南](manual/zh-cn.md)**
+
+![队伍战绩](manual/images/zh-cn-teams.png)
+
+[安装与语言](manual/zh-cn.md#install)　 · 　[开局快速判断对手水平](manual/zh-cn.md#teams)　 · 　[查找对局](manual/zh-cn.md#history)　 · 　[看懂战报](manual/zh-cn.md#report)　 · 　[查询玩家](manual/zh-cn.md#stats)
+
+---
 
 查看双方阵容、复盘单场表现，也可以查玩家最近的战绩。程序直接读取游戏回放，无需安装其他回放工具。
 
@@ -17,8 +23,6 @@
 1. 完整解压安装包，双击 `水質檢測器.exe`。文件名是繁体中文。
 2. 在**设置 → 通用**中选择包含 `WorldOfWarships.exe` 的游戏目录、服务器和界面语言。舰名语言可以单独设置。
 3. 打开**历史对局**，选中一场即可查看双方战绩或导出 CSV。只有阵容的对局会在后台自动补查，进度显示在窗口底部，下次启动时继续。
-
-![队伍战绩](manual/images/zh-cn-teams.png)
 
 **业力**　玩家名右侧的小数字是业力，反映游戏中的称赞与举报。短横线代表暂无数据，0 代表实际为零。历史对局补查的青色数字是当前业力。
 
@@ -42,7 +46,8 @@
 
 启动时和每小时检查更新，每次运行对同一版本只提醒一次。在**更新与支持**中开启自动安装后，倒计时 60 秒，切到游戏时暂停。下载支持断点续传，安装前校验文件大小和 SHA-256，安装完成后重启。
 
-## 编译与验证
+<details>
+<summary><strong>编译与验证</strong></summary>
 
 Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
 
@@ -61,3 +66,5 @@ dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ```
+
+</details>

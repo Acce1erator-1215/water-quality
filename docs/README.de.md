@@ -2,9 +2,15 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · **Deutsch** · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-**[Für Windows herunterladen](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Anleitung mit Bildern](manual/de-de.md)**　·　**[Weitere Bildschirmfotos](gallery/de-de.md)**
-
 Vergleiche beide Teams, werte Replays aus und sieh dir die letzten Gefechte eines Spielers an. Für die Auswertung brauchst du keinen zusätzlichen Replay-Viewer.
+
+⬇　**[Für Windows herunterladen](https://github.com/Acce1erator-1215/water-quality/releases/latest/download/water-quality-windows-x64.zip)**　·　**[Anleitung mit Bildern](manual/de-de.md)**
+
+![Teams](manual/images/de-de-teams.png)
+
+[Spielordner und Schiffsnamen](manual/de-de.md#install)　 · 　[Gegner beim Gefechtsstart einschätzen](manual/de-de.md#teams)　 · 　[Ein Gefecht finden](manual/de-de.md#history)　 · 　[Das Ergebnis lesen](manual/de-de.md#report)　 · 　[Spielerwerte nachschlagen](manual/de-de.md#stats)
+
+---
 
 ## Erste Schritte
 
@@ -15,8 +21,6 @@ Vergleiche beide Teams, werte Replays aus und sieh dir die letzten Gefechte eine
 1. Entpacke das gesamte Archiv und starte `水質檢測器.exe`.
 2. Wähle unter **Einstellungen → Allgemein** den Ordner mit der Datei `WorldOfWarships.exe`, den Server und die Anzeigesprache. Die Schiffsnamen lassen sich separat einstellen.
 3. Wähle im **Gefechtsverlauf** ein Gefecht aus, um beide Teams anzusehen oder eine CSV-Datei zu exportieren. Liegt nur die Teilnehmerliste vor, fragt die App die Werte im Hintergrund ab. Den Fortschritt siehst du unten im Fenster. Nach einem Neustart geht es an der letzten gespeicherten Stelle weiter.
-
-![Teams](manual/images/de-de-teams.png)
 
 **Karma**　Die Zahl neben dem Namen ist das Karma. Es hängt von Lob und Meldungen ab. Ein Strich steht für fehlende Daten. Türkis zeigt im Verlauf das aktuelle Karma.
 
@@ -40,7 +44,8 @@ Für den täglichen Abruf öffentlicher Statistiken über Vortex werden nur Serv
 
 Die App prüft beim Start und stündlich auf Updates. Pro Sitzung erscheint jeder Versionshinweis nur einmal. Ist die automatische Installation unter **Updates und Hilfe** aktiv, pausiert der 60-Sekunden-Countdown, solange das Spiel im Vordergrund ist. Unterbrochene Downloads lassen sich fortsetzen. Vor Installation und Neustart prüft die App Dateigröße und SHA-256.
 
-## Kompilieren und testen
+<details>
+<summary><strong>Kompilieren und testen</strong></summary>
 
 Windows x64 · .NET 10 SDK · PowerShell 7 · Rust stable (`x86_64-pc-windows-msvc`) · MSVC C++ Build Tools
 
@@ -59,3 +64,5 @@ dotnet run --project Regression -c Release -- --bench-replays C:\Games\World_of_
 dotnet run --project Regression -c Release -- --replay-parity C:\Games\World_of_Warships
 dotnet run --project Regression -c Release -- --verify-saved C:\Games\World_of_Warships 649
 ```
+
+</details>
