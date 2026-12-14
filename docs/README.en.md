@@ -26,7 +26,7 @@ Browse team lineups, open a post-battle scoreboard or check how a player has bee
 
 When a battle loads, open Teams. Allies are on the left and enemies on the right. Match up ships of the same class and tier. Scan the row colors for career PR, then check how much experience each opponent has on this particular ship. Click an image to enlarge it.
 
-[![Teams](screenshots/en-us/teams.png)](screenshots/en-us/teams.png?raw=true)
+[![Teams](screenshots/en-us/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/teams.png)
 
 > Captain_P has a 59.5% account win rate. In Yamato, the same player has won 52.2% over 207 battles. Check the sample size before drawing conclusions. A dash means unavailable data.
 
@@ -44,7 +44,7 @@ The number next to a player’s name is Karma. It reflects compliments and repor
 
 Choose **Hide sidebar** to give both teams more room. Use ☰ at the top left to bring it back.
 
-[![Hide sidebar](screenshots/en-us/wide.png)](screenshots/en-us/wide.png?raw=true)
+[![Hide sidebar](screenshots/en-us/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/wide.png)
 
 <a name="compare"></a>
 
@@ -52,7 +52,7 @@ Choose **Hide sidebar** to give both teams more room. Use ☰ at the top left to
 
 Select **Compare teams** in the sidebar. The top chart ranks players by win rate. The lower chart shows the distribution. Check how many players have public stats before comparing team averages, medians and ship classes.
 
-[![Compare teams](screenshots/en-us/compare.png)](screenshots/en-us/compare.png?raw=true)
+[![Compare teams](screenshots/en-us/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/compare.png)
 
 [↑ Contents](#guide)
 
@@ -66,7 +66,7 @@ Select **Compare teams** in the sidebar. The top chart ranks players by win rate
 2. Run `水質檢測器.exe`. In Settings → General, choose the folder containing `WorldOfWarships.exe` and check the server.
 3. Set Ship name language to English to keep English names in any interface. Turn on short names to see V. Veneto instead of Vittorio Veneto. Check the preview and select Save.
 
-[![Set up the game and ship names](screenshots/en-us/settings.png)](screenshots/en-us/settings.png?raw=true)
+[![Set up the game and ship names](screenshots/en-us/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/settings.png)
 
 [↑ Contents](#guide)
 
@@ -78,13 +78,13 @@ Select **Compare teams** in the sidebar. The top chart ranks players by win rate
 
 Detects the game in the background after you sign in to Windows, even when this window is closed.
 
-[![Start Water Quality when World of Warships opens](screenshots/en-us/start.png)](screenshots/en-us/start.png?raw=true)
+[![Start Water Quality when World of Warships opens](screenshots/en-us/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/start.png)
 
 <a name="appearance"></a>
 
 **Appearance**　Adjust the size of names and stats separately.
 
-[![Appearance](screenshots/en-us/appearance.png)](screenshots/en-us/appearance.png?raw=true)
+[![Appearance](screenshots/en-us/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/appearance.png)
 
 **Background**　Choose an image and set the transparency.
 
@@ -98,11 +98,11 @@ Detects the game in the background after you sign in to Windows, even when this 
 
 In Match history, select your account and search by date, map or ship. Expand a day and select North. Show on main screen loads the teams. Post-battle report opens that battle’s results. Export CSV saves the selected battle, while the filtered export covers all matching battles.
 
-[![Find a battle](screenshots/en-us/history.png)](screenshots/en-us/history.png?raw=true)
+[![Find a battle](screenshots/en-us/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/history.png)
 
 Enter `North` to narrow the list from 12 battles to two. Select × beside the search box to restore the list.
 
-[![Match history · North](screenshots/en-us/filter.png)](screenshots/en-us/filter.png?raw=true)
+[![Match history · North](screenshots/en-us/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/filter.png)
 
 The progress bar tracks background lookups for roster-only entries. Saved progress survives a restart.
 
@@ -116,7 +116,7 @@ The progress bar tracks background lookups for roster-only entries. Saved progre
 
 Open Battle chat and select the replay. At 00:22 Captain_B writes to the team. At 00:26 Captain_A replies only to the division. Times start at the beginning of the replay. Only messages received by the recording player are available.
 
-[![Battle chat](screenshots/en-us/chat.png)](screenshots/en-us/chat.png?raw=true)
+[![Battle chat](screenshots/en-us/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/chat.png)
 
 [↑ Contents](#guide)
 
@@ -126,7 +126,7 @@ Open Battle chat and select the replay. At 00:22 Captain_B writes to the team. A
 
 Captain_A dealt 123,456 damage in Yamato, sank two ships, shot down four aircraft and earned 1,840 base XP (BXP). The battle PR of 2,090 compares this performance with the ship’s benchmarks. MC estimates contribution from the available results.
 
-[![Post-battle report · Detailed Columns](screenshots/en-us/score.png)](screenshots/en-us/score.png?raw=true)
+[![Post-battle report · Detailed Columns](screenshots/en-us/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/score.png)
 
 > A dash means the value is unavailable. Zero is a recorded result. To watch the battle, use Watch Replay from the report. Check that the original .wowsreplay file is still available and your game version can open it.
 
@@ -138,7 +138,7 @@ Captain_A dealt 123,456 damage in Yamato, sank two ships, shot down four aircraf
 
 Player stats opens on Recent. Select your own account or enter another player’s exact name, choose the server and click Look up. Check the name above the report, then change the period or switch to Overall for lifetime stats.
 
-[![Look up a player](screenshots/en-us/recent.png)](screenshots/en-us/recent.png?raw=true)
+[![Look up a player](screenshots/en-us/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/recent.png)
 
 > Here Captain_A won two of three battles in seven days, averaging 103,456 damage. A PR marked 35/43 uses 35 battles out of 43. Private profiles, missing snapshots and incomplete replays can leave gaps.
 
@@ -152,7 +152,7 @@ BXP is base XP. A dash means no verified value. A fresh lookup shows the public 
 
 Compare solo and division win rates alongside the number of battles. The ring shows the ship classes you play most. The bars show battles by tier.
 
-[![Overall](screenshots/en-us/overall.png)](screenshots/en-us/overall.png?raw=true)
+[![Overall](screenshots/en-us/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/overall.png)
 
 [↑ Contents](#guide)
 
@@ -162,7 +162,7 @@ Compare solo and division win rates alongside the number of battles. The ring sh
 
 Player tracker counts allies and opponents once per battle, excluding you. Choose a period, search for a name, select the row and click Track. A star marks tracked players. Select Tracked only to narrow the list. Captain_B appears in seven battles here.
 
-[![Track familiar players](screenshots/en-us/tracker.png)](screenshots/en-us/tracker.png?raw=true)
+[![Track familiar players](screenshots/en-us/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/tracker.png)
 
 [↑ Contents](#guide)
 
@@ -182,7 +182,7 @@ Only server and account ID are submitted per player on both teams for daily publ
 
 **Settings → Updates and help → Check for updates**
 
-[![Updates](screenshots/en-us/updates.png)](screenshots/en-us/updates.png?raw=true)
+[![Updates](screenshots/en-us/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/updates.png)
 
 The app checks at launch and every hour, notifying you once per version per session. With automatic installation enabled under **Updates and help**, the 60-second countdown pauses while the game has focus. Downloads can resume and are checked for size and SHA-256 before the app restarts.
 

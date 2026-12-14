@@ -26,7 +26,7 @@
 
 戦闘が始まったら「チーム」を開きます。左が味方、右が敵です。同じ艦種・Tier の相手を探し、行の色で通算 PR を確認してから、その艦での戦闘数と成績を見ます。画像はクリックで拡大できます。
 
-[![チーム](screenshots/ja-jp/teams.png)](screenshots/ja-jp/teams.png?raw=true)
+[![チーム](screenshots/ja-jp/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/teams.png)
 
 > 敵チームの Captain_P の通算勝率は 59.5%。一方、Yamato での勝率は 207 戦で 52.2% です。戦闘数が少ないと勝率は大きく変動します。「—」はデータ不足です。
 
@@ -44,7 +44,7 @@
 
 サイドバーを隠すと両チームの表示幅が広がります。左上の ☰ で元に戻せます。
 
-[![サイドバーを隠す](screenshots/ja-jp/wide.png)](screenshots/ja-jp/wide.png?raw=true)
+[![サイドバーを隠す](screenshots/ja-jp/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/wide.png)
 
 <a name="compare"></a>
 
@@ -52,7 +52,7 @@
 
 サイドバーで「チーム比較」を選びます。上のグラフは勝率順に並べたプレイヤー、下のグラフは勝率の分布です。右側で戦績を公開している人数を確認してから、平均値や中央値、艦種ごとの差を見比べましょう。
 
-[![チーム比較](screenshots/ja-jp/compare.png)](screenshots/ja-jp/compare.png?raw=true)
+[![チーム比較](screenshots/ja-jp/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/compare.png)
 
 [↑ 目次](#guide)
 
@@ -66,7 +66,7 @@
 2. `水質檢測器.exe` を起動します。設定 → 一般 で `WorldOfWarships.exe` のあるフォルダーとサーバーを選びます。
 3. 表示言語を日本語のまま、艦名の言語だけ English にできます。略称をオンにすると Vittorio Veneto は V. Veneto と表示されます。プレビューを確認して「保存」を押します。
 
-[![ゲームと艦名の設定](screenshots/ja-jp/settings.png)](screenshots/ja-jp/settings.png?raw=true)
+[![ゲームと艦名の設定](screenshots/ja-jp/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/settings.png)
 
 [↑ 目次](#guide)
 
@@ -78,13 +78,13 @@
 
 Windows にサインインした後、このウィンドウが閉じているときでも、バックグラウンドでゲームを検出します。
 
-[![World of Warships の起動時に Water Quality を起動](screenshots/ja-jp/start.png)](screenshots/ja-jp/start.png?raw=true)
+[![World of Warships の起動時に Water Quality を起動](screenshots/ja-jp/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/start.png)
 
 <a name="appearance"></a>
 
 **外観**　名前と戦績の文字サイズを個別に調整できます。
 
-[![外観](screenshots/ja-jp/appearance.png)](screenshots/ja-jp/appearance.png?raw=true)
+[![外観](screenshots/ja-jp/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/appearance.png)
 
 **背景**　背景画像と透明度を変更できます。
 
@@ -98,11 +98,11 @@ Windows にサインインした後、このウィンドウが閉じていると
 
 「戦闘履歴」でアカウントを選び、日付、マップ、艦名で検索します。日付を開き、左側の North を選択。「メイン画面に表示」で編成を、「戦闘結果」でその戦闘のスコアを確認できます。CSV は選択した戦闘と絞り込み結果を別々に出力できます。
 
-[![戦闘を探す](screenshots/ja-jp/history.png)](screenshots/ja-jp/history.png?raw=true)
+[![戦闘を探す](screenshots/ja-jp/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/history.png)
 
 `North` と入力すると、12 戦のうち該当する 2 戦が残ります。検索欄の横の × で絞り込みを解除します。
 
-[![戦闘履歴 · North](screenshots/ja-jp/filter.png)](screenshots/ja-jp/filter.png?raw=true)
+[![戦闘履歴 · North](screenshots/ja-jp/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/filter.png)
 
 参加者名簿しかない戦闘はバックグラウンドで照会します。進捗は画面下部に表示され、次回起動時に続きから再開します。
 
@@ -116,7 +116,7 @@ Windows にサインインした後、このウィンドウが閉じていると
 
 「戦闘チャット」からリプレイを選びます。00:22 の Captain_B はチーム宛て、00:26 の Captain_A は分艦隊宛てです。時刻はリプレイ開始からの経過時間で、録画したプレイヤーが受信した発言だけが表示されます。
 
-[![戦闘チャット](screenshots/ja-jp/chat.png)](screenshots/ja-jp/chat.png?raw=true)
+[![戦闘チャット](screenshots/ja-jp/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/chat.png)
 
 [↑ 目次](#guide)
 
@@ -126,7 +126,7 @@ Windows にサインインした後、このウィンドウが閉じていると
 
 Yamato の Captain_A は与ダメージ 123,456、撃沈 2 隻、撃墜 4 機、基本 EXP（BXP）1,840。戦闘 PR の 2,090 は同じ艦艇の基準値と比べた評価です。MC は戦闘結果から推定した貢献度です。
 
-[![戦闘結果 · 詳細コラム](screenshots/ja-jp/score.png)](screenshots/ja-jp/score.png?raw=true)
+[![戦闘結果 · 詳細コラム](screenshots/ja-jp/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/score.png)
 
 > 「—」はデータ不足で、記録上のゼロは 0 と表示されます。ゲーム内で再生できないときは、元の .wowsreplay ファイルとゲームのバージョンを確認してください。
 
@@ -138,7 +138,7 @@ Yamato の Captain_A は与ダメージ 123,456、撃沈 2 隻、撃墜 4 機、
 
 「戦績検索」を開くと「直近の戦績」が表示されます。自分のアカウントを選ぶか、相手の正確な名前とサーバーを指定して「検索」を押します。名前を確認し、期間を変更するか「通算戦績」に切り替えます。
 
-[![プレイヤーの戦績を調べる](screenshots/ja-jp/recent.png)](screenshots/ja-jp/recent.png?raw=true)
+[![プレイヤーの戦績を調べる](screenshots/ja-jp/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/recent.png)
 
 > 例では過去 7 日間に 3 戦 2 勝、平均ダメージは 103,456 です。PR の横の 35/43 は 43 戦中 35 戦で算出したという意味です。非公開の戦績や、過去の記録・リプレイの不足により空欄が生じます。
 
@@ -152,7 +152,7 @@ BXP は基本 EXP です。「—」は確認できるデータがない項目�
 
 ソロと分艦隊の勝率は戦闘数と合わせて比べましょう。ドーナツグラフは艦種別、棒グラフは Tier 別の戦闘数を示します。
 
-[![通算戦績](screenshots/ja-jp/overall.png)](screenshots/ja-jp/overall.png?raw=true)
+[![通算戦績](screenshots/ja-jp/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/overall.png)
 
 [↑ 目次](#guide)
 
@@ -162,7 +162,7 @@ BXP は基本 EXP です。「—」は確認できるデータがない項目�
 
 「プレイヤー追跡」は自分以外の敵味方を 1 戦につき 1 人 1 回数えます。期間を選び、名前を検索して行を選び「追跡する」を押します。星印の人だけに絞り込めます。例では Captain_B と 7 回同じ戦闘に参加しています。
 
-[![よく会うプレイヤーを追跡する](screenshots/ja-jp/tracker.png)](screenshots/ja-jp/tracker.png?raw=true)
+[![よく会うプレイヤーを追跡する](screenshots/ja-jp/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/tracker.png)
 
 [↑ 目次](#guide)
 
@@ -182,7 +182,7 @@ BXP は基本 EXP です。「—」は確認できるデータがない項目�
 
 **設定 → 更新とサポート → アップデートをチェックする**
 
-[![アップデート](screenshots/ja-jp/updates.png)](screenshots/ja-jp/updates.png?raw=true)
+[![アップデート](screenshots/ja-jp/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/updates.png)
 
 起動時と 1 時間ごとに確認し、同じバージョンの通知は起動中に 1 回だけ表示します。**更新とサポート** で自動インストールを有効にすると、60 秒のカウントダウンが始まります。ゲームを操作中は一時停止します。中断したダウンロードは再開でき、サイズと SHA-256 を確認してから更新、再起動します。
 

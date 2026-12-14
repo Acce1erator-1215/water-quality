@@ -26,7 +26,7 @@ Vergleiche beide Teams, werte Replays aus und sieh dir die letzten Gefechte eine
 
 Öffne beim Laden des Gefechts „Teams“. Links steht dein Team, rechts die Gegenseite. Vergleiche Schiffe derselben Klasse und Stufe. Die Zeilenfarbe zeigt das Konto-PR. Prüfe danach, wie viel Erfahrung der Gegner auf diesem Schiff hat. Zum Vergrößern auf das Bild klicken.
 
-[![Teams](screenshots/de-de/teams.png)](screenshots/de-de/teams.png?raw=true)
+[![Teams](screenshots/de-de/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/teams.png)
 
 > Captain_P hat insgesamt 59,5 % Siege, auf der Yamato aber 52,2 % bei 207 Gefechten. Achte auf die Gefechtszahl. Ein Strich steht für fehlende Daten.
 
@@ -44,7 +44,7 @@ Die Zahl neben dem Namen ist das Karma. Es hängt von Lob und Meldungen ab. Ein 
 
 Blende die Seitenleiste aus, um beiden Teams mehr Platz zu geben. Mit ☰ oben links blendest du sie wieder ein.
 
-[![Seitenleiste ausblenden](screenshots/de-de/wide.png)](screenshots/de-de/wide.png?raw=true)
+[![Seitenleiste ausblenden](screenshots/de-de/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/wide.png)
 
 <a name="compare"></a>
 
@@ -52,7 +52,7 @@ Blende die Seitenleiste aus, um beiden Teams mehr Platz zu geben. Mit ☰ oben l
 
 Wähle **Teams vergleichen**. Oben sind die Spieler nach Siegquote sortiert, unten siehst du die Verteilung. Prüfe rechts, für wie viele Spieler Daten vorliegen, bevor du Mittelwert, Median und Schiffstypen vergleichst.
 
-[![Teams vergleichen](screenshots/de-de/compare.png)](screenshots/de-de/compare.png?raw=true)
+[![Teams vergleichen](screenshots/de-de/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/compare.png)
 
 [↑ Inhalt](#guide)
 
@@ -66,7 +66,7 @@ Wähle **Teams vergleichen**. Oben sind die Spieler nach Siegquote sortiert, unt
 2. Starte `水質檢測器.exe`. Wähle unter Einstellungen → Allgemein den Ordner mit `WorldOfWarships.exe` und prüfe den Server.
 3. Wähle bei den Schiffsnamen English, wenn die Oberfläche auf Deutsch bleiben soll. Mit Kurzformen wird aus Vittorio Veneto der Name V. Veneto. Prüfe die Vorschau und klicke auf Speichern.
 
-[![Spielordner und Schiffsnamen](screenshots/de-de/settings.png)](screenshots/de-de/settings.png?raw=true)
+[![Spielordner und Schiffsnamen](screenshots/de-de/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/settings.png)
 
 [↑ Inhalt](#guide)
 
@@ -78,13 +78,13 @@ Wähle **Teams vergleichen**. Oben sind die Spieler nach Siegquote sortiert, unt
 
 Erkennt das Spiel im Hintergrund, nachdem Sie sich bei Windows angemeldet haben, auch wenn dieses Fenster geschlossen ist.
 
-[![Water Quality mit World of Warships starten](screenshots/de-de/start.png)](screenshots/de-de/start.png?raw=true)
+[![Water Quality mit World of Warships starten](screenshots/de-de/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/start.png)
 
 <a name="appearance"></a>
 
 **Darstellung**　Passe die Schriftgröße für Namen und Werte getrennt an.
 
-[![Darstellung](screenshots/de-de/appearance.png)](screenshots/de-de/appearance.png?raw=true)
+[![Darstellung](screenshots/de-de/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/appearance.png)
 
 **Hintergrund**　Wähle ein Bild und stelle die Transparenz ein.
 
@@ -98,11 +98,11 @@ Erkennt das Spiel im Hintergrund, nachdem Sie sich bei Windows angemeldet haben,
 
 Wähle im Gefechtsverlauf dein Konto. Suche nach Datum, Karte oder Schiff. Klappe den Tag auf und wähle North. Mit „Auf dem Hauptbildschirm anzeigen“ siehst du die Teams, mit „Gefechtsergebnis“ die Einzelwerte. Du kannst das Gefecht oder die gefilterte Liste als CSV exportieren.
 
-[![Ein Gefecht finden](screenshots/de-de/history.png)](screenshots/de-de/history.png?raw=true)
+[![Ein Gefecht finden](screenshots/de-de/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/history.png)
 
 Gib `North` ein. Von den zwölf Gefechten bleiben die beiden auf dieser Karte übrig. Mit × setzt du den Filter zurück.
 
-[![Gefechtsverlauf · North](screenshots/de-de/filter.png)](screenshots/de-de/filter.png?raw=true)
+[![Gefechtsverlauf · North](screenshots/de-de/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/filter.png)
 
 Liegt nur die Teilnehmerliste vor, fragt die App die Werte im Hintergrund ab. Den Fortschritt siehst du unten im Fenster. Nach einem Neustart geht es an der letzten gespeicherten Stelle weiter.
 
@@ -116,7 +116,7 @@ Liegt nur die Teilnehmerliste vor, fragt die App die Werte im Hintergrund ab. De
 
 Öffne „Gefechtschat“ und wähle ein Replay. Bei 00:22 schreibt Captain_B ans Team, bei 00:26 antwortet Captain_A nur der Division. Die Zeit läuft ab Replaybeginn. Sichtbar sind nur Nachrichten, die der aufzeichnende Spieler empfangen hat.
 
-[![Gefechtschat](screenshots/de-de/chat.png)](screenshots/de-de/chat.png?raw=true)
+[![Gefechtschat](screenshots/de-de/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/chat.png)
 
 [↑ Inhalt](#guide)
 
@@ -126,7 +126,7 @@ Liegt nur die Teilnehmerliste vor, fragt die App die Werte im Hintergrund ab. De
 
 Captain_A erzielte mit der Yamato 123.456 Schaden, versenkte zwei Schiffe, schoss vier Flugzeuge ab und erhielt 1.840 Basis-EP (BXP). Das Gefechts-PR von 2.090 beruht auf Vergleichswerten für dieses Schiff. MC schätzt den Beitrag anhand der Gefechtsdaten.
 
-[![Gefechtsergebnis · Detaillierte Spalten](screenshots/de-de/score.png)](screenshots/de-de/score.png?raw=true)
+[![Gefechtsergebnis · Detaillierte Spalten](screenshots/de-de/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/score.png)
 
 > Ein Strich steht für fehlende Daten, eine 0 für einen gemessenen Nullwert. Zum Abspielen im Spiel brauchst du die ursprüngliche .wowsreplay-Datei und eine kompatible Spielversion.
 
@@ -138,7 +138,7 @@ Captain_A erzielte mit der Yamato 123.456 Schaden, versenkte zwei Schiffe, schos
 
 Spielerwerte öffnet den Reiter „Letzte Gefechte“. Wähle dein Konto oder gib den genauen Spielernamen und den Server an und klicke auf Suchen. Prüfe den Namen über der Statistik. Ändere den Zeitraum oder öffne die Gesamtstatistik.
 
-[![Spielerwerte nachschlagen](screenshots/de-de/recent.png)](screenshots/de-de/recent.png?raw=true)
+[![Spielerwerte nachschlagen](screenshots/de-de/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/recent.png)
 
 > Im Beispiel wurden in sieben Tagen zwei von drei Gefechten gewonnen. Der mittlere Schaden liegt bei 103.456. Die Angabe 35/43 beim PR bedeutet, dass 35 von 43 Gefechten eingeflossen sind. Verborgene Profile, fehlende Tagesdaten oder unvollständige Replays können Lücken verursachen.
 
@@ -152,7 +152,7 @@ BXP steht für Basis-EP. Ein Strich kennzeichnet fehlende Daten. Nachträglich a
 
 Vergleiche die Anzahl der Gefechte und die Siegquote im Solospiel und in Divisionen. Das Ringdiagramm zeigt die Verteilung nach Schiffstyp, die Balken die Gefechte je Stufe.
 
-[![Gesamtstatistik](screenshots/de-de/overall.png)](screenshots/de-de/overall.png?raw=true)
+[![Gesamtstatistik](screenshots/de-de/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/overall.png)
 
 [↑ Inhalt](#guide)
 
@@ -162,7 +162,7 @@ Vergleiche die Anzahl der Gefechte und die Siegquote im Solospiel und in Divisio
 
 Die Spielerliste zählt beide Teams ohne dein eigenes Konto. Jeder Spieler zählt einmal pro Gefecht. Wähle einen Zeitraum, suche den Namen, markiere die Zeile und klicke auf Beobachten. Du kannst nach Spielern mit Stern filtern. Captain_B war in sieben Gefechten dabei.
 
-[![Spieler wiedererkennen](screenshots/de-de/tracker.png)](screenshots/de-de/tracker.png?raw=true)
+[![Spieler wiedererkennen](screenshots/de-de/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/tracker.png)
 
 [↑ Inhalt](#guide)
 
@@ -182,7 +182,7 @@ Für den täglichen Abruf öffentlicher Statistiken über Vortex werden nur Serv
 
 **Einstellungen → Updates und Hilfe → Nach Updates suchen**
 
-[![Updates](screenshots/de-de/updates.png)](screenshots/de-de/updates.png?raw=true)
+[![Updates](screenshots/de-de/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/updates.png)
 
 Die App prüft beim Start und stündlich auf Updates. Pro Sitzung erscheint jeder Versionshinweis nur einmal. Ist die automatische Installation unter **Updates und Hilfe** aktiv, pausiert der 60-Sekunden-Countdown, solange das Spiel im Vordergrund ist. Unterbrochene Downloads lassen sich fortsetzen. Vor Installation und Neustart prüft die App Dateigröße und SHA-256.
 

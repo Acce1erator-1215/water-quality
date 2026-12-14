@@ -26,7 +26,7 @@ Compara los equipos, revisa el marcador de una batalla o consulta el rendimiento
 
 Durante la carga, abre «Equipos». A la izquierda están los aliados y a la derecha los enemigos. Compara barcos de la misma clase y nivel. El color de la fila indica el PR global. Comprueba después la experiencia del rival con ese barco. Pulsa la imagen para ampliarla.
 
-[![Equipos](screenshots/es-es/teams.png)](screenshots/es-es/teams.png?raw=true)
+[![Equipos](screenshots/es-es/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/teams.png)
 
 > Captain_P tiene un 59,5 % de victorias en la cuenta y un 52,2 % en 207 batallas con el Yamato. Fíjate en el número de batallas. Un guion indica que falta el dato.
 
@@ -44,7 +44,7 @@ El número junto al nombre es el karma, que refleja elogios y denuncias. Un guio
 
 Oculta la barra lateral para ampliar las tablas de ambos equipos. Pulsa ☰ arriba a la izquierda para volver a mostrarla.
 
-[![Ocultar barra lateral](screenshots/es-es/wide.png)](screenshots/es-es/wide.png?raw=true)
+[![Ocultar barra lateral](screenshots/es-es/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/wide.png)
 
 <a name="compare"></a>
 
@@ -52,7 +52,7 @@ Oculta la barra lateral para ampliar las tablas de ambos equipos. Pulsa ☰ arri
 
 Abre **Comparar equipos**. El gráfico superior ordena a los jugadores por porcentaje de victorias y el inferior muestra la distribución. A la derecha, comprueba cuántos perfiles son públicos antes de comparar la media, la mediana y los tipos de barco.
 
-[![Comparar equipos](screenshots/es-es/compare.png)](screenshots/es-es/compare.png?raw=true)
+[![Comparar equipos](screenshots/es-es/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/compare.png)
 
 [↑ Índice](#guide)
 
@@ -66,7 +66,7 @@ Abre **Comparar equipos**. El gráfico superior ordena a los jugadores por porce
 2. Ejecuta `水質檢測器.exe`. En Ajustes → General, elige la carpeta que contiene `WorldOfWarships.exe` y comprueba el servidor.
 3. Para mantener la interfaz en español y los nombres de los barcos en inglés, elige English en la segunda lista. Activa los nombres abreviados para que Vittorio Veneto aparezca como V. Veneto. Revisa la vista previa y pulsa Guardar.
 
-[![Instalación e idioma](screenshots/es-es/settings.png)](screenshots/es-es/settings.png?raw=true)
+[![Instalación e idioma](screenshots/es-es/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/settings.png)
 
 [↑ Índice](#guide)
 
@@ -78,13 +78,13 @@ Abre **Comparar equipos**. El gráfico superior ordena a los jugadores por porce
 
 Detecta el juego en segundo plano después de iniciar sesión en Windows, incluso cuando esta ventana está cerrada.
 
-[![Iniciar Water Quality al abrir World of Warships](screenshots/es-es/start.png)](screenshots/es-es/start.png?raw=true)
+[![Iniciar Water Quality al abrir World of Warships](screenshots/es-es/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/start.png)
 
 <a name="appearance"></a>
 
 **Apariencia**　Ajusta por separado el tamaño de los nombres y las estadísticas.
 
-[![Apariencia](screenshots/es-es/appearance.png)](screenshots/es-es/appearance.png?raw=true)
+[![Apariencia](screenshots/es-es/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/appearance.png)
 
 **Fondo**　Elige una imagen y ajusta la transparencia.
 
@@ -98,11 +98,11 @@ Detecta el juego en segundo plano después de iniciar sesión en Windows, inclus
 
 En Historial, elige tu cuenta y busca por fecha, mapa o barco. Despliega el día y selecciona North. Pulsa Mostrar en la pantalla principal para comparar los equipos o Resultado de la batalla para ver el marcador. Puedes exportar a CSV esa batalla o toda la lista filtrada.
 
-[![Buscar una batalla](screenshots/es-es/history.png)](screenshots/es-es/history.png?raw=true)
+[![Buscar una batalla](screenshots/es-es/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/history.png)
 
 Escribe `North` para ver las dos batallas en ese mapa de las 12 registradas. Pulsa × para borrar el filtro.
 
-[![Historial · North](screenshots/es-es/filter.png)](screenshots/es-es/filter.png?raw=true)
+[![Historial · North](screenshots/es-es/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/filter.png)
 
 Si solo se conserva la lista de jugadores, la aplicación consulta sus estadísticas en segundo plano. Verás el progreso al pie de la ventana. La próxima vez que abras la aplicación, la consulta continuará donde se quedó.
 
@@ -116,7 +116,7 @@ Si solo se conserva la lista de jugadores, la aplicación consulta sus estadíst
 
 Abre «Chat de batalla» y elige la repetición. En 00:22 Captain_B escribe al equipo y en 00:26 Captain_A responde solo a la división. El tiempo se cuenta desde el inicio de la repetición. Solo se muestran los mensajes recibidos por quien la grabó.
 
-[![Chat de batalla](screenshots/es-es/chat.png)](screenshots/es-es/chat.png?raw=true)
+[![Chat de batalla](screenshots/es-es/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/chat.png)
 
 [↑ Índice](#guide)
 
@@ -126,7 +126,7 @@ Abre «Chat de batalla» y elige la repetición. En 00:22 Captain_B escribe al e
 
 Con el Yamato, Captain_A infligió 123 456 puntos de daño, hundió dos barcos, derribó cuatro aviones y obtuvo 1840 de EXP base (BXP). El PR de 2090 compara esa batalla con los valores de referencia del barco. El MC estima la contribución a partir del resultado disponible.
 
-[![Resultado de la batalla · Columnas detalladas](screenshots/es-es/score.png)](screenshots/es-es/score.png?raw=true)
+[![Resultado de la batalla · Columnas detalladas](screenshots/es-es/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/score.png)
 
 > Un guion indica que falta información. El cero es un valor registrado. Para ver la repetición en el juego, comprueba que aún tienes el archivo .wowsreplay original y que tu versión del juego es compatible.
 
@@ -138,7 +138,7 @@ Con el Yamato, Captain_A infligió 123 456 puntos de daño, hundió dos barcos, 
 
 Estadísticas se abre en Recientes. Selecciona tu cuenta o escribe el nombre exacto del jugador, elige el servidor y pulsa Buscar. Comprueba el nombre del informe. Cambia el periodo o abre Global para ver las estadísticas acumuladas.
 
-[![Consultar a un jugador](screenshots/es-es/recent.png)](screenshots/es-es/recent.png?raw=true)
+[![Consultar a un jugador](screenshots/es-es/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/recent.png)
 
 > En el ejemplo, el jugador ganó dos de tres batallas en siete días, con un daño medio de 103 456. Si junto al PR aparece 35/43, se han usado 35 de 43 batallas. Los perfiles privados, la falta de registros anteriores y las repeticiones incompletas pueden dejar huecos.
 
@@ -152,7 +152,7 @@ BXP es la experiencia base. Un guion indica que el dato no se ha podido verifica
 
 Compara el número de batallas y el porcentaje de victorias en solitario y en división. El gráfico de anillo muestra la distribución por tipo de barco y las barras indican las batallas por nivel.
 
-[![Global](screenshots/es-es/overall.png)](screenshots/es-es/overall.png?raw=true)
+[![Global](screenshots/es-es/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/overall.png)
 
 [↑ Índice](#guide)
 
@@ -162,7 +162,7 @@ Compara el número de batallas y el porcentaje de victorias en solitario y en di
 
 Seguimiento cuenta una vez por batalla a cada aliado y rival, salvo a ti. Elige el periodo, busca el nombre, selecciona la fila y pulsa Seguir. Puedes filtrar la lista para ver solo los jugadores con estrella. En el ejemplo coincidiste siete veces con Captain_B.
 
-[![Seguir a otros jugadores](screenshots/es-es/tracker.png)](screenshots/es-es/tracker.png?raw=true)
+[![Seguir a otros jugadores](screenshots/es-es/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/tracker.png)
 
 [↑ Índice](#guide)
 
@@ -182,7 +182,7 @@ Para consultar a diario las estadísticas públicas en Vortex, el servicio solo 
 
 **Ajustes → Actualizaciones y ayuda → Buscar actualizaciones**
 
-[![Actualizaciones](screenshots/es-es/updates.png)](screenshots/es-es/updates.png?raw=true)
+[![Actualizaciones](screenshots/es-es/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/updates.png)
 
 La aplicación busca actualizaciones al iniciarse y cada hora. Solo avisa una vez por versión en cada sesión. Si activas la instalación automática en **Actualizaciones y ayuda**, la cuenta atrás de 60 segundos se pausa al volver al juego. Se pueden reanudar las descargas. Antes de instalar y reiniciar, la aplicación comprueba el tamaño y el SHA-256.
 

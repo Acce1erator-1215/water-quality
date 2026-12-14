@@ -26,7 +26,7 @@
 
 При загрузке боя откройте раздел «Команды». Слева союзники, справа противники. Найдите корабли того же класса и уровня. Цвет строки показывает общий PR игрока. Затем посмотрите его опыт на конкретном корабле. Нажмите на снимок, чтобы увеличить его.
 
-[![Команды](screenshots/ru-ru/teams.png)](screenshots/ru-ru/teams.png?raw=true)
+[![Команды](screenshots/ru-ru/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/teams.png)
 
 > У Captain_P 59,5 % побед на аккаунте, а на Yamato — 52,2 % за 207 боёв. Учитывайте число боёв. Прочерк означает отсутствие данных.
 
@@ -44,7 +44,7 @@
 
 Скройте боковую панель, чтобы расширить таблицы команд. Нажмите ☰ слева вверху, чтобы вернуть панель.
 
-[![Скрыть боковую панель](screenshots/ru-ru/wide.png)](screenshots/ru-ru/wide.png?raw=true)
+[![Скрыть боковую панель](screenshots/ru-ru/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/wide.png)
 
 <a name="compare"></a>
 
@@ -52,7 +52,7 @@
 
 Выберите «Сравнить команды». Вверху игроки расположены по проценту побед, внизу показано распределение этого показателя. Справа проверьте, у скольких игроков открыта статистика, а затем сравните средние значения, медианы и показатели по классам.
 
-[![Сравнить команды](screenshots/ru-ru/compare.png)](screenshots/ru-ru/compare.png?raw=true)
+[![Сравнить команды](screenshots/ru-ru/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/compare.png)
 
 [↑ Содержание](#guide)
 
@@ -66,7 +66,7 @@
 2. Запустите `水質檢測器.exe`. В разделе «Настройки → Общие» выберите папку с `WorldOfWarships.exe` и проверьте сервер.
 3. Чтобы оставить русский интерфейс, но видеть английские названия кораблей, выберите English во втором списке. Сокращение для Vittorio Veneto выглядит как V. Veneto. Проверьте пример и нажмите «Сохранить».
 
-[![Установка и названия кораблей](screenshots/ru-ru/settings.png)](screenshots/ru-ru/settings.png?raw=true)
+[![Установка и названия кораблей](screenshots/ru-ru/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/settings.png)
 
 [↑ Содержание](#guide)
 
@@ -78,13 +78,13 @@
 
 Обнаруживает игру в фоновом режиме после входа в Windows, даже если это окно закрыто.
 
-[![Запускать Water Quality вместе с World of Warships](screenshots/ru-ru/start.png)](screenshots/ru-ru/start.png?raw=true)
+[![Запускать Water Quality вместе с World of Warships](screenshots/ru-ru/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/start.png)
 
 <a name="appearance"></a>
 
 **Внешний вид**　Настройте размер шрифта для имён и показателей отдельно.
 
-[![Внешний вид](screenshots/ru-ru/appearance.png)](screenshots/ru-ru/appearance.png?raw=true)
+[![Внешний вид](screenshots/ru-ru/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/appearance.png)
 
 **Фон**　Выберите фон и настройте прозрачность.
 
@@ -98,11 +98,11 @@
 
 Откройте «История боёв», выберите аккаунт и найдите бой по дате, карте или кораблю. Раскройте дату и выберите North. Кнопка «Показать на главном экране» откроет составы команд, а «Итоги боя» — результаты. В CSV можно выгрузить один бой или всю отфильтрованную выборку.
 
-[![Как найти бой](screenshots/ru-ru/history.png)](screenshots/ru-ru/history.png?raw=true)
+[![Как найти бой](screenshots/ru-ru/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/history.png)
 
 Введите `North`. Из 12 боёв останутся два на этой карте. Нажмите × рядом со строкой поиска, чтобы сбросить фильтр.
 
-[![История боёв · North](screenshots/ru-ru/filter.png)](screenshots/ru-ru/filter.png?raw=true)
+[![История боёв · North](screenshots/ru-ru/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/filter.png)
 
 Если сохранился только список участников, программа запросит статистику в фоне. Ход работы виден внизу окна. После перезапуска обработка продолжится.
 
@@ -116,7 +116,7 @@
 
 Откройте «Чат боя» и выберите реплей. На 00:22 Captain_B пишет команде, а на 00:26 Captain_A отвечает только отряду. Время отсчитывается от начала записи. Видны лишь сообщения, полученные автором реплея.
 
-[![Чат боя](screenshots/ru-ru/chat.png)](screenshots/ru-ru/chat.png?raw=true)
+[![Чат боя](screenshots/ru-ru/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/chat.png)
 
 [↑ Содержание](#guide)
 
@@ -126,7 +126,7 @@
 
 На Yamato игрок Captain_A нанёс 123 456 урона, потопил два корабля, сбил четыре самолёта и получил 1 840 чистого опыта (BXP). PR за бой равен 2 090 и учитывает ориентиры для этого корабля. MC оценивает вклад по итоговым данным.
 
-[![Итоги боя · Подробные столбцы](screenshots/ru-ru/score.png)](screenshots/ru-ru/score.png?raw=true)
+[![Итоги боя · Подробные столбцы](screenshots/ru-ru/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/score.png)
 
 > Прочерк означает нехватку данных. Нулевой результат отображается цифрой. Для просмотра боя в игре нужен исходный файл .wowsreplay и совместимая версия клиента.
 
@@ -138,7 +138,7 @@
 
 Раздел «Статистика» открывается на вкладке «За период». Выберите свой аккаунт или укажите точный ник и сервер другого игрока и нажмите «Найти». Проверьте имя над таблицей. Измените период или перейдите на вкладку «За всё время».
 
-[![Поиск игрока](screenshots/ru-ru/recent.png)](screenshots/ru-ru/recent.png?raw=true)
+[![Поиск игрока](screenshots/ru-ru/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/recent.png)
 
 > За семь дней игрок выиграл два боя из трёх, средний урон составил 103 456. Пометка 35/43 рядом с PR означает, что учтены 35 боёв из 43. Закрытый профиль, неполная история и отсутствие результатов в реплее ограничивают расчёт.
 
@@ -152,7 +152,7 @@ BXP — чистый опыт. Прочерк означает, что данн�
 
 Сравните число боёв и процент побед в одиночку и в отряде. Кольцевая диаграмма показывает долю боёв по классам кораблей, а столбцы — число боёв по уровням.
 
-[![За всё время](screenshots/ru-ru/overall.png)](screenshots/ru-ru/overall.png?raw=true)
+[![За всё время](screenshots/ru-ru/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/overall.png)
 
 [↑ Содержание](#guide)
 
@@ -162,7 +162,7 @@ BXP — чистый опыт. Прочерк означает, что данн�
 
 Во «Встречах» учитываются обе команды без вашего аккаунта. Каждый игрок засчитывается один раз за бой. Выберите период, найдите ник, выделите строку и нажмите «Отслеживать». Можно оставить только отмеченных звёздочкой. В примере Captain_B встречался семь раз.
 
-[![Встречи с игроками](screenshots/ru-ru/tracker.png)](screenshots/ru-ru/tracker.png?raw=true)
+[![Встречи с игроками](screenshots/ru-ru/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/tracker.png)
 
 [↑ Содержание](#guide)
 
@@ -182,7 +182,7 @@ BXP — чистый опыт. Прочерк означает, что данн�
 
 **Настройки → Обновления и помощь → Проверить обновления**
 
-[![Обновления](screenshots/ru-ru/updates.png)](screenshots/ru-ru/updates.png?raw=true)
+[![Обновления](screenshots/ru-ru/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/updates.png)
 
 Проверка выполняется при запуске и раз в час. Уведомление о каждой версии появляется один раз за сеанс. Если в разделе **Обновления и помощь** включена автоустановка, отсчёт 60 секунд приостанавливается при переходе в игру. Загрузку можно продолжить с места обрыва. Перед установкой и перезапуском проверяются размер файла и SHA-256.
 

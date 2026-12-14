@@ -26,7 +26,7 @@
 
 进入战斗时打开「队伍战绩」。左侧是己方，右侧是敌方。先找同类型、同等级的对手，通过整行底色查看生涯 PR，再看对方使用这艘船的场次和表现。点击图片可放大。
 
-[![队伍战绩](screenshots/zh-cn/teams.png)](screenshots/zh-cn/teams.png?raw=true)
+[![队伍战绩](screenshots/zh-cn/teams.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/teams.png)
 
 > 右侧的 Captain_P 账号胜率为 59.5%，但驾驶大和的 207 场里，单舰胜率为 52.2%。留意样本量，场次少时胜率波动很大。「—」代表数据不足。
 
@@ -44,7 +44,7 @@
 
 点击“隐藏侧栏”让两队数据占满窗口，再点左上角的 ☰ 恢复侧栏。
 
-[![隐藏侧栏](screenshots/zh-cn/wide.png)](screenshots/zh-cn/wide.png?raw=true)
+[![隐藏侧栏](screenshots/zh-cn/wide.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/wide.png)
 
 <a name="compare"></a>
 
@@ -52,7 +52,7 @@
 
 点侧栏的“两队对比”。上图按胜率排列玩家，下图显示胜率分布。先确认右侧有多少人公开战绩，再比较两队的平均值、中位数和各舰种表现。
 
-[![两队对比](screenshots/zh-cn/compare.png)](screenshots/zh-cn/compare.png?raw=true)
+[![两队对比](screenshots/zh-cn/compare.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/compare.png)
 
 [↑ 目录](#guide)
 
@@ -66,7 +66,7 @@
 2. 运行 `水質檢測器.exe`。进入「设置 → 通用」，选择包含 `WorldOfWarships.exe` 的游戏目录，确认服务器。
 3. 「舰名语言」选简体中文即可显示国际服中文舰名。想保留中文界面和英文舰名，把舰名语言改为 English。开启简称后，Vittorio Veneto 会显示为 V. Veneto。确认预览后点「保存」。
 
-[![安装与语言](screenshots/zh-cn/settings.png)](screenshots/zh-cn/settings.png?raw=true)
+[![安装与语言](screenshots/zh-cn/settings.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/settings.png)
 
 <a name="cn"></a>
 
@@ -84,13 +84,13 @@
 
 登录 Windows 后会在后台检测游戏。关闭水质检测器后，下次打开游戏时仍可自动启动。
 
-[![打开《战舰世界》时自动启动水质检测器](screenshots/zh-cn/start.png)](screenshots/zh-cn/start.png?raw=true)
+[![打开《战舰世界》时自动启动水质检测器](screenshots/zh-cn/start.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/start.png)
 
 <a name="appearance"></a>
 
 **外观**　可以分别调整玩家名和数据的字号。
 
-[![外观](screenshots/zh-cn/appearance.png)](screenshots/zh-cn/appearance.png?raw=true)
+[![外观](screenshots/zh-cn/appearance.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/appearance.png)
 
 **背景**　选择背景图片并调整透明度，让表格更清晰。
 
@@ -104,11 +104,11 @@
 
 打开「历史对局」，选择游戏账号，按日期、地图或舰名搜索。展开日期，选中左侧的 North，点「在主界面显示」查看两队，或点「赛后战报」查看本局表现。导出 CSV 保存单局数据，也可以导出全部筛选结果。
 
-[![查找对局](screenshots/zh-cn/history.png)](screenshots/zh-cn/history.png?raw=true)
+[![查找对局](screenshots/zh-cn/history.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/history.png)
 
 搜索 `North`，左侧的 12 场对局中只有 2 场符合条件。点搜索框旁的 × 清除筛选。
 
-[![历史对局 · North](screenshots/zh-cn/filter.png)](screenshots/zh-cn/filter.png?raw=true)
+[![历史对局 · North](screenshots/zh-cn/filter.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/filter.png)
 
 只有阵容的对局会在后台自动补查，进度显示在窗口底部，下次启动时继续。
 
@@ -122,7 +122,7 @@
 
 打开「对局聊天」并选择回放文件。00:22 时 Captain_B 在队伍频道发言，00:26 时 Captain_A 只回复了分舰队。时间从回放开始计算，只能看到录制者收到的消息。
 
-[![对局聊天](screenshots/zh-cn/chat.png)](screenshots/zh-cn/chat.png?raw=true)
+[![对局聊天](screenshots/zh-cn/chat.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/chat.png)
 
 [↑ 目录](#guide)
 
@@ -132,7 +132,7 @@
 
 Captain_A 驾驶大和打出 123,456 伤害，击沉 2 艘、击落 4 架，获得 1,840 基础经验（BXP）。单场 PR 2,090 反映本局表现与同舰基准的对比。MC 根据结算数据估算贡献。
 
-[![赛后战报 · 显示详细栏位](screenshots/zh-cn/score.png)](screenshots/zh-cn/score.png?raw=true)
+[![赛后战报 · 显示详细栏位](screenshots/zh-cn/score.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/score.png)
 
 > 「—」表示没有可靠数据，0 表示实际为零。在战报中选择观看回放可回看本局。打不开时请检查原始 .wowsreplay 文件是否还在，以及客户端版本是否兼容。
 
@@ -144,7 +144,7 @@ Captain_A 驾驶大和打出 123,456 伤害，击沉 2 艘、击落 4 架，获�
 
 从「查水表」进入「近期战绩」。选择自己的账号，或输入其他玩家的完整昵称，选好服务器再点「查询」。核对报表上方的昵称，更改统计周期，或点「账号总战绩」查看生涯数据。
 
-[![查询玩家](screenshots/zh-cn/recent.png)](screenshots/zh-cn/recent.png?raw=true)
+[![查询玩家](screenshots/zh-cn/recent.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/recent.png)
 
 > 示例中近 7 天打了 3 场，获胜 2 场，场均伤害 103,456。PR 旁的 35/43 表示 43 场里有 35 场参与计算。隐藏战绩、快照缺失或回放缺少结算数据都会影响统计。
 
@@ -158,7 +158,7 @@ BXP 指基础经验。短横线表示暂无可核实的数据。补查显示的�
 
 先对比单野和组队的场次与胜率，再从环形图查看常玩的舰种。下方柱状图按等级统计场次。
 
-[![账号总战绩](screenshots/zh-cn/overall.png)](screenshots/zh-cn/overall.png?raw=true)
+[![账号总战绩](screenshots/zh-cn/overall.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/overall.png)
 
 [↑ 目录](#guide)
 
@@ -168,7 +168,7 @@ BXP 指基础经验。短横线表示暂无可核实的数据。补查显示的�
 
 「玩家追踪」统计队友和对手，不含自己。同一玩家每局只计一次。选择时间范围，搜索并选中玩家，点「追踪」加星。只显示已追踪的玩家即可快速找到他们。图中的 Captain_B 共遇到 7 次。
 
-[![追踪常遇到的玩家](screenshots/zh-cn/tracker.png)](screenshots/zh-cn/tracker.png?raw=true)
+[![追踪常遇到的玩家](screenshots/zh-cn/tracker.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/tracker.png)
 
 [↑ 目录](#guide)
 
@@ -188,7 +188,7 @@ BXP 指基础经验。短横线表示暂无可核实的数据。补查显示的�
 
 **设置 → 更新与支持 → 检查更新**
 
-[![自动更新](screenshots/zh-cn/updates.png)](screenshots/zh-cn/updates.png?raw=true)
+[![自动更新](screenshots/zh-cn/updates.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/updates.png)
 
 启动时和每小时检查更新，每次运行对同一版本只提醒一次。在**更新与支持**中开启自动安装后，倒计时 60 秒，切到游戏时暂停。下载支持断点续传，安装前校验文件大小和 SHA-256，安装完成后重启。
 
