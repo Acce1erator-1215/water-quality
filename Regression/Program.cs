@@ -1355,10 +1355,15 @@ internal static class Program
 
     private static void VerifyLanguages()
     {
-        var app = new WaterQuality.App();
-        app.InitializeComponent();
-        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // A modal guide pumps the dispatcher. A normal App would start MainWindow,
+        // migrate settings on a new installation and start background jobs here.
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var dictionaries = app.Resources.MergedDictionaries;
+        dictionaries.Add(LanguageExt.GetResourceDictionaryByLanguage(Language.EN_US));
+        string assembly = typeof(WaterQuality.App).Assembly.GetName().Name!;
+        foreach (string theme in new[] { "Dark", "Controls" })
+            dictionaries.Add(new ResourceDictionary
+                { Source = new Uri($"/{assembly};component/Resources/Themes/{theme}.xaml", UriKind.Relative) });
         var baseline = dictionaries[0];
         var languages = Enum.GetValues<Language>();
         var settings = WaterQuality.Properties.Settings.Default;
@@ -1442,6 +1447,8 @@ internal static class Program
                     var guide = dialog.OwnedWindows.OfType<WaterQuality.UserGuideWindow>().Single();
                     try
                     {
+                        Check(!app.Windows.OfType<WaterQuality.MainWindow>().Any(), code + " isolated UI");
+                        Check(settings.ShipNameLanguage == "EN_US", code + " preserved ship language");
                         var viewer = (ScrollViewer)guide.Content;
                         var body = (StackPanel)viewer.Content;
                         Check(guide.Title.Contains((string)strings["UserGuide"]), code + " guide language");
