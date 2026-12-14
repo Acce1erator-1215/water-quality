@@ -118,10 +118,10 @@ namespace WaterQuality
             var tab = new TabItem { Header = T("PlayerTracker"), Content = body,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
             var toolbar = Toolbar(body);
-            var kind = Choice(toolbar, "EncounterCategory", 138);
+            var kind = Choice(toolbar, "EncounterCategory", 180);
             kind.ItemsSource = new[] { T("EncounterPlayers"), T("EncounterClans"), T("EncounterCurrent") };
             kind.SelectedIndex = 0;
-            var period = Choice(toolbar, "EncounterPeriod", 127);
+            var period = Choice(toolbar, "EncounterPeriod", 164);
             period.ItemsSource = new[] { T("EncounterAllTime"), T("EncounterLast7"), T("EncounterLast30"), T("EncounterLast90") };
             period.SelectedIndex = 0;
             string searchLabel = T("EncounterSearch");
@@ -147,7 +147,7 @@ namespace WaterQuality
             body.Children.Add(detail);
             var content = new Grid();
             body.Children.Add(content);
-            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, RowHeight = 35, ColumnHeaderHeight = 34,
+            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, RowHeight = 35,
                 CanUserAddRows = false, CanUserDeleteRows = false, CanUserSortColumns = true, HeadersVisibility = DataGridHeadersVisibility.Column };
             var status = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(18), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
@@ -169,7 +169,9 @@ namespace WaterQuality
                     tracked.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
                     style.Triggers.Add(tracked);
                 }
+                style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(property)));
                 var column = new DataGridTextColumn { Header = T(resource),
+                    HeaderTemplate = (DataTemplate)FindResource("WrappedColumnCaption"),
                     Binding = new Binding(property) { TargetNullValue = "—", StringFormat = property == nameof(EncounterRow.AverageDamage) ? "{0:N0}" : null },
                     SortMemberPath = sort,
                     MinWidth = minimum, Width = new DataGridLength(width, DataGridLengthUnitType.Star), ElementStyle = style };
@@ -179,10 +181,10 @@ namespace WaterQuality
             var nameColumn = Column("DataGridHeaderPlayer", nameof(EncounterRow.DisplayName), nameof(EncounterRow.Name), 135, 2);
             var clanColumn = Column("EncounterClan", nameof(EncounterRow.Clan), nameof(EncounterRow.Clan), 65, .7);
             var sideColumn = Column("EncounterSide", nameof(EncounterRow.Side), nameof(EncounterRow.Side), 64, .7);
-            var totalColumn = Column("EncounterCount", nameof(EncounterRow.Count), nameof(EncounterRow.Count), 75, .85);
-            var rangeColumn = Column("EncounterRangeCount", nameof(EncounterRow.RangeCount), nameof(EncounterRow.RangeCount), 85, 1, "TrackerInk");
-            Column("EncounterElapsed", nameof(EncounterRow.Elapsed), nameof(EncounterRow.LastSeen), 106, 1.15);
-            var dateColumn = Column("EncounterLastSeen", nameof(EncounterRow.LastSeenText), nameof(EncounterRow.LastSeen), 145, 1.4);
+            var totalColumn = Column("EncounterCount", nameof(EncounterRow.Count), nameof(EncounterRow.Count), 108, .85);
+            var rangeColumn = Column("EncounterRangeCount", nameof(EncounterRow.RangeCount), nameof(EncounterRow.RangeCount), 115, 1, "TrackerInk");
+            Column("EncounterElapsed", nameof(EncounterRow.Elapsed), nameof(EncounterRow.LastSeen), 150, 1.15);
+            var dateColumn = Column("EncounterLastSeen", nameof(EncounterRow.LastSeenText), nameof(EncounterRow.LastSeen), 162, 1.4);
             var shipColumn = Column("ColShip", nameof(EncounterRow.Ship), nameof(EncounterRow.Ship), 105, 1.35);
             var damageColumn = Column("ColDmg", nameof(EncounterRow.AverageDamage), nameof(EncounterRow.AverageDamage), 81, 1);
 

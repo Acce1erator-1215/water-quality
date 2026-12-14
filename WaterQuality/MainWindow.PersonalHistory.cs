@@ -203,7 +203,7 @@ namespace WaterQuality
 
             var recentBar = Toolbar(recentPanel);
             recentBar.Margin = new Thickness(13, 12, 13, 6);
-            var periods = Choice(recentBar, "PersonalPeriod", 126, english: true);
+            var periods = Choice(recentBar, "PersonalPeriod", 190, english: true);
             periods.ItemsSource = Enumerable.Range(1, 30).Select(days =>
                 new ComboBoxItem { Content = string.Format(R("PersonalDays"), days), Tag = days })
                 .Append(new ComboBoxItem { Content = R("PersonalAllRecorded"), Tag = 0 }).ToArray();
@@ -796,7 +796,7 @@ namespace WaterQuality
                 if (tabs.SelectedItem is TabItem { Header: string heading })
                 {
                     if (tabs.SelectedItem == recent || tabs.SelectedItem == overall) heading = T("NavPlayerStats");
-                    window.Title = $"{heading} · 水質檢測器";
+                    window.Title = heading + " · " + T("WindowTitleWaterQuality");
                 }
                 playerBar.Visibility = tabs.SelectedItem == recent || tabs.SelectedItem == overall ? Visibility.Visible : Visibility.Collapsed;
                 if (tabs.SelectedItem == recent || tabs.SelectedItem == overall) tabs.Background = ReportCanvas;
@@ -1228,7 +1228,7 @@ namespace WaterQuality
             const double reportWidth = 774;
             var report = new StackPanel { Width = reportWidth, Margin = new Thickness(13, 0, 13, 16),
                 VerticalAlignment = VerticalAlignment.Top, UseLayoutRounding = true, Background = ReportCanvas };
-            TextBlock.SetFontFamily(report, new FontFamily("Roboto, Segoe UI, Microsoft JhengHei UI"));
+            report.SetResourceReference(TextBlock.FontFamilyProperty, "InterfaceFont");
             TextBlock.SetForeground(report, Brushes.White);
             var scale = new ScaleTransform(1, 1);
             report.LayoutTransform = scale;

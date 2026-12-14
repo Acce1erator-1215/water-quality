@@ -22,6 +22,7 @@ namespace WaterQuality
             void AddIdentity(string header, string template, double weight, double minimum)
             {
                 var column = new DataGridTemplateColumn {
+                    HeaderTemplate = (DataTemplate)FindResource("ReportColumnCaption"),
                     CellTemplate = (DataTemplate)FindResource(template),
                     Width = new DataGridLength(weight, DataGridLengthUnitType.Star), MinWidth = minimum
                 };
@@ -51,7 +52,8 @@ namespace WaterQuality
                 if (Properties.Settings.Default.DarkMode)
                     text.Setters.Add(new Setter(EffectProperty, FindResource("StatShadow")));
                 grid.Columns.Add(new DataGridTextColumn {
-                    Header = FindResource(header), MinWidth = minWidth,
+                    Header = FindResource(header), HeaderTemplate = (DataTemplate)FindResource("ReportColumnCaption"),
+                    MinWidth = minWidth,
                     Width = new DataGridLength(1, DataGridLengthUnitType.Star), ElementStyle = text,
                     Binding = new Binding(path) { Mode = BindingMode.OneWay, StringFormat = format == "P1" ? null : format,
                         Converter = format == "P1" ? palette : (IValueConverter)FindResource("CvtBattleData"),

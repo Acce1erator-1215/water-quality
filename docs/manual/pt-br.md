@@ -1,0 +1,51 @@
+# Water Quality · Guia ilustrado
+
+[English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
+
+Acompanhe uma batalha desde a escalação das equipes até o placar. Os nomes e resultados das imagens são fictícios.
+
+## 1. Instalação e idioma
+
+Extraia todo o arquivo para Windows x64 e execute 水質檢測器.exe. A versão leve exige o .NET 10 Desktop Runtime x64. Em Configurações → Geral, selecione a pasta que contém WorldOfWarships.exe e confira o servidor.
+
+![Instalação e idioma](images/pt-br-settings.png)
+
+Para manter a interface em português e ver os navios em inglês, escolha English na segunda lista. Com as abreviações, Vittorio Veneto aparece como V. Veneto. Em chinês tradicional, também é possível usar os nomes adotados pela comunidade. Confira a prévia e clique em Salvar.
+
+## 2. Encontrar uma batalha
+
+Em Equipes, compare as estatísticas da conta e do navio usado. A cor da linha indica o PR geral. Na barra lateral, você pode comparar os tipos de navio das duas equipes ou consultar o chat.
+
+![Encontrar uma batalha](images/pt-br-history.png)
+
+No Histórico, escolha a conta e pesquise por data, mapa ou navio. Abra o dia e selecione North. Clique em Mostrar na tela principal para comparar as equipes ou em Resultado da batalha para ver o placar. Exporte a batalha selecionada ou toda a lista filtrada em CSV.
+
+## 3. Entender o placar
+
+Com o Yamato, Captain_A causou 123.456 de dano, afundou dois navios, abateu quatro aviões e ganhou 1.840 de XP base (BXP). O PR de 2.090 compara o desempenho nessa batalha com as referências do navio. O MC estima a contribuição com base nos resultados disponíveis.
+
+![Entender o placar](images/pt-br-report.png)
+
+Um traço indica que faltam dados. Zero é um valor registrado. Para assistir à batalha no jogo, verifique se o arquivo .wowsreplay original ainda existe e se a versão do jogo é compatível.
+
+## 4. Consultar um jogador
+
+Estatísticas abre a aba Recentes. Selecione sua conta ou digite o apelido exato do jogador, escolha o servidor e clique em Buscar. Confira o nome no relatório. Altere o período ou abra a aba Geral para ver o histórico acumulado.
+
+![Consultar um jogador](images/pt-br-recent.png)
+
+No exemplo, foram duas vitórias em três batalhas nos últimos sete dias, com dano médio de 103.456. A indicação 35/43 ao lado do PR significa que 35 das 43 batalhas entraram no cálculo. Perfis privados e registros ou replays incompletos podem deixar lacunas.
+
+## 5. Acompanhar jogadores
+
+Monitoramento conta aliados e adversários uma vez por batalha e exclui sua própria conta. Escolha o período, pesquise o nome, selecione a linha e clique em Acompanhar. Use o filtro para ver só os jogadores com estrela. Você encontrou Captain_B em sete batalhas.
+
+![Acompanhar jogadores](images/pt-br-tracker.png)
+
+## 6. Compartilhamento e atualizações
+
+Por padrão, o aplicativo envia o servidor e os IDs das contas das duas equipes para registrar diariamente as estatísticas públicas. Desative o registro automático em Configurações → Geral se preferir fazer consultas manuais. Se faltar uma batalha, limpe os filtros e confira a conta, a pasta do jogo e os replays.
+
+Configurações → Atualizações e ajuda → Verificar atualizações
+
+Configurações → Atualizações e ajuda → Guia ilustrado

@@ -3,7 +3,7 @@
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <FontFamily x:Key="InterfaceFont">Segoe UI, Noto Sans TC, Microsoft JhengHei UI</FontFamily>
     <system:String x:Key="WindowTitleConfig">Settings</system:String>
-    <system:String x:Key="WindowTitleWaterQuality">水質檢測器</system:String>
+    <system:String x:Key="WindowTitleWaterQuality">Water Quality</system:String>
 
     <system:String x:Key="DataGridHeaderPlayer">Player</system:String>
     <system:String x:Key="DataGridHeaderStatisticsAccount">Account</system:String>
@@ -125,7 +125,10 @@
     <system:String x:Key="LabelGamePath">Game Path</system:String>
     <system:String x:Key="LabelInterfaceLanguage">Interface language</system:String>
     <system:String x:Key="ShipNamesFollowInterface">Follow interface language</system:String>
-    <system:String x:Key="LabelShipNameLanguage">Ship Name Language</system:String>
+    <system:String x:Key="LabelShipNameLanguage">Ship name language</system:String>
+    <system:String x:Key="ShipNameDisplay">Ship name format</system:String>
+    <system:String x:Key="ShortShipNamesLabel">Use short names from the game</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">Use community names in Traditional Chinese</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">Maximum Retry<LineBreak/>Attempts on Error</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Software Version</system:String>
     <system:String x:Key="LabelShipListVersion">Ship List Version</system:String>
@@ -663,7 +666,7 @@
     <system:String x:Key="EncounterClans">All clans</system:String>
     <system:String x:Key="EncounterSearch">Search names</system:String>
     <system:String x:Key="EncounterClan">Clan</system:String>
-    <system:String x:Key="EncounterCount">Battles met</system:String>
+    <system:String x:Key="EncounterCount">Encounters</system:String>
     <system:String x:Key="EncounterElapsed">Time since last encounter</system:String>
     <system:String x:Key="EncounterLastSeen">Last encounter</system:String>
     <system:String x:Key="EncounterExplanation">Counts both teams and excludes your own account. Each player or clan counts once per battle. Recorded clan tags take priority. Replays without a tag can use the clan at the time of lookup.</system:String>
@@ -784,4 +787,5 @@
     <system:String x:Key="UpdateAvailable">Version {0} is available.</system:String>
     <system:String x:Key="UpdateSoon">Version {0} is available. Automatic update and restart in {1} seconds.</system:String>
     <system:String x:Key="UpdateSchedule">Checks at startup and hourly. Notifications remain on when automatic installation is off.</system:String>
+    <system:String x:Key="UserGuide">Illustrated user guide</system:String>
 </ResourceDictionary>

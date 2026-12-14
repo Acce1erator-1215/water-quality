@@ -126,9 +126,12 @@
     <system:String x:Key="LabelInterfaceLanguage">화면 언어</system:String>
     <system:String x:Key="ShipNamesFollowInterface">화면 언어와 동일</system:String>
     <system:String x:Key="LabelShipNameLanguage">함선명 언어</system:String>
+    <system:String x:Key="ShipNameDisplay">함선명 표시 방식</system:String>
+    <system:String x:Key="ShortShipNamesLabel">게임 내 약칭 사용</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">중국어 번체 커뮤니티에서 쓰는 함선명 사용</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">최대 재시도 횟수</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">소프트웨어 버전</system:String>
-    <system:String x:Key="LabelShipListVersion">배송 목록 버전</system:String>
+    <system:String x:Key="LabelShipListVersion">함선 목록 버전</system:String>
     <system:String x:Key="LabelWinrateRangeSettings">승률 범위 설정</system:String>
     <system:String x:Key="LabelWinrateType">사용된 승률 유형</system:String>
     <system:String x:Key="LabelColorStyle">색상 스타일</system:String>
@@ -141,9 +144,9 @@
     <system:String x:Key="LabelColumnVisibilityAccount">계정</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">가중</system:String>
     <system:String x:Key="LabelColumnVisibilityShip">함선</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">계정 평균 특급.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgExp">배송 평균 특급.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">배송 평균 피해</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">계정 평균 경험치</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">함선 평균 경험치</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">함선 평균 피해</system:String>
     <system:String x:Key="LabelColumnVisibilityTag">태그</system:String>
     <system:String x:Key="LabelFontSize">글꼴 크기</system:String>
     <system:String x:Key="LabelFontSizePlayerColumn">플레이어 칼럼</system:String>
@@ -177,9 +180,9 @@
     <system:String x:Key="LabelWeightedWinratePieChartShip">함선</system:String>
     <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">2단계: </system:String>
     <system:String x:Key="LabelWeightedWinrateStep2Line1">가중 승률 계산 방법</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line2">가중 계정 승률 및 배송 승률.</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">함선의 최대 중량 Winrate</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">최대 중량에서의 함선 전투</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">계정 승률과 함선 승률의 가중 평균</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">함선 승률 최대 가중치</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">최대 가중치에 필요한 함선 전투 수</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">가중 승률에 대한 각 전투 유형의 기여도</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(함선 전투 ≥ 최대 중량에서의 함선 전투인 경우)</system:String>
     <system:String x:Key="LabelAboutLine1">이 소프트웨어는 MIT 라이센스에 따라 완전 무료이며 오픈 소스입니다.</system:String>
@@ -353,43 +356,43 @@
     <system:String x:Key="ListItemAllyApeList">아군 · 낮은 승률</system:String>
     <system:String x:Key="ListItemAllyUnicumList">아군 · 유니컴</system:String>
     <system:String x:Key="ListItemAllyHiddenList">아군 숨겨진 목록</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchList">동맹국 긍정적 감시 목록</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchList">동맹국 네거티브 감시 목록</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchList">동맹 사기꾼/봇 감시 목록</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">아군 · 긍정 표시</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">아군 · 부정 표시</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">아군 · 부정행위 또는 봇 의심</system:String>
     <system:String x:Key="ListItemAllyApeCount">아군 · 낮은 승률 (#)</system:String>
     <system:String x:Key="ListItemAllyUnicumCount">아군 · 유니컴 (#)</system:String>
     <system:String x:Key="ListItemAllyHiddenCount">아군 숨겨진 수</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchCount">동맹국 긍정적 시청 횟수</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchCount">동맹국의 부정적인 시청 횟수</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchCount">동맹 사기꾼/봇 감시 횟수</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">아군 · 긍정 표시 (인원)</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">아군 · 부정 표시 (인원)</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">아군 · 부정행위 또는 봇 의심 (인원)</system:String>
     <system:String x:Key="ListItemEnemyApeList">적군 · 낮은 승률</system:String>
     <system:String x:Key="ListItemEnemyUnicumList">적군 · 유니컴</system:String>
     <system:String x:Key="ListItemEnemyHiddenList">적의 숨겨진 목록</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchList">적의 긍정적인 감시 목록</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchList">적의 네거티브 감시 목록</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchList">적 사기꾼/봇 감시 목록</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">적군 · 긍정 표시</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">적군 · 부정 표시</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">적군 · 부정행위 또는 봇 의심</system:String>
     <system:String x:Key="ListItemEnemyApeCount">적군 · 낮은 승률 (#)</system:String>
     <system:String x:Key="ListItemEnemyUnicumCount">적군 · 유니컴 (#)</system:String>
     <system:String x:Key="ListItemEnemyHiddenCount">적의 숨겨진 수</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchCount">적 긍정적인 감시 횟수</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchCount">적의 부정적인 감시 횟수</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchCount">적 사기꾼/봇 감시 횟수</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">적군 · 긍정 표시 (인원)</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">적군 · 부정 표시 (인원)</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">적군 · 부정행위 또는 봇 의심 (인원)</system:String>
     <system:String x:Key="ListItemApeWinrateThreshold">낮은 승률 (%)</system:String>
     <system:String x:Key="ListItemUnicumWinrateThreshold">유니컴 (%)</system:String>
 
     <system:String x:Key="ListItemPlayerName">플레이어 이름</system:String>
     <system:String x:Key="ListItemClanTag">클랜 태그</system:String>
-    <system:String x:Key="ListItemShipName">선박 이름</system:String>
+    <system:String x:Key="ListItemShipName">함선명</system:String>
     <system:String x:Key="ListItemAccountBattles">계정 전투</system:String>
-    <system:String x:Key="ListItemShipBattles">선박 전투</system:String>
+    <system:String x:Key="ListItemShipBattles">함선 전투 수</system:String>
     <system:String x:Key="ListItemAccountWinrate">계정 승률</system:String>
     <system:String x:Key="ListItemWeightedWinrate">가중 승률</system:String>
-    <system:String x:Key="ListItemShipWinrate">선박 승률</system:String>
-    <system:String x:Key="ListItemShipAvgDmg">배송 평균 손상</system:String>
+    <system:String x:Key="ListItemShipWinrate">함선 승률</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">함선 평균 피해</system:String>
 
     <system:String x:Key="ChkBoxSecondaryServerEnabled">서버 간 클랜 전투를 위한 적 서버</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">시작 시 업데이트 확인</system:String>
-    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">중복 선박이 존재하는 경우에만 플레이어 이름을 포함합니다.</system:String>
+    <system:String x:Key="ChkBoxIncludePlayerNamesOnlyIfDuplicateShipExists">중복 함선이 존재하는 경우에만 플레이어 이름을 포함합니다.</system:String>
     <system:String x:Key="ChkBoxExcludeYourself">자신을 제외</system:String>
     <system:String x:Key="ChkBoxUnlockOutputTextbox">출력 텍스트 상자 잠금 해제</system:String>
     <system:String x:Key="ChkBoxAutoCopyOutputTextToClipboard">출력 텍스트를 클립보드에 자동 복사</system:String>
@@ -410,9 +413,9 @@
     <system:String xml:space="preserve" x:Key="NotificationMessageScreenshotIsSavedTo">스크린샷은 다음 위치에 저장됩니다. </system:String>
     <system:String x:Key="NotificationMessagePeriod">.</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateDownloading">소프트웨어 업데이트를 다운로드하는 중입니다. 잠시 기다려 주세요...</system:String>
-    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">배송 목록 업데이트를 다운로드하는 중입니다. 잠시 기다려 주세요...</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">함선 목록 업데이트를 다운로드하는 중입니다. 잠시 기다려 주세요...</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateComplete">소프트웨어 업데이트가 완료되어 종료됩니다. 최신 버전을 사용하려면 다시 실행하세요.</system:String>
-    <system:String x:Key="NotificationMessageShiplistUpdateComplete">배송 목록 업데이트가 완료되었습니다.</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateComplete">함선 목록 업데이트가 완료되었습니다.</system:String>
     <system:String x:Key="NotificationMessageUpdateConnectionError">업데이트 서버 연결에 실패했습니다. 네트워크 연결을 확인하거나 나중에 다시 시도하세요.</system:String>
     <system:String x:Key="NotificationMessageUpdateFileHashError">업데이트 서버에서 다운로드한 파일이 손상되었습니다. 네트워크 연결을 확인하거나 나중에 다시 시도하세요.</system:String>
 
@@ -423,13 +426,13 @@
     <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">게임 내 공개 채널에서 월드 오브 워쉽의 EULA 및/또는 게임 및 클랜 규칙을 위반하는 메시지를 보내지 않을 것을 약속합니다.</system:String>
     <system:String x:Key="MsgBoxUpdate">업데이트</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateFound">소프트웨어 업데이트가 발견되었습니다.</system:String>
-    <system:String x:Key="MsgBoxShiplistUpdateFound">배송 목록 업데이트가 발견되었습니다.</system:String>
-    <system:String x:Key="MsgBoxUpdatesNotFound">소프트웨어 및 배송 목록이 최신 상태입니다.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateFound">함선 목록 업데이트가 발견되었습니다.</system:String>
+    <system:String x:Key="MsgBoxUpdatesNotFound">소프트웨어 및 함선 목록이 최신 상태입니다.</system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxCurrentVersion">현재 버전: </system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxLatestVersion">최신 버전: </system:String>
     <system:String x:Key="MsgBoxUpdateComfirm">업데이트하시겠습니까?</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateComplete">소프트웨어 업데이트가 완료되어 종료됩니다. 최신 버전을 사용하려면 다시 실행하세요.</system:String>
-    <system:String x:Key="MsgBoxShiplistUpdateComplete">배송 목록 업데이트가 완료되었습니다.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateComplete">함선 목록 업데이트가 완료되었습니다.</system:String>
 
     <system:String x:Key="ContextMenuCopyPlayerStatistics">플레이어 통계 복사</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">자세한 내용은 WoWS 공식 사이트에서 확인하세요</system:String>
@@ -440,7 +443,7 @@
     <system:String x:Key="ContextMenuRemoveFromWatchList">관심 목록에서 제거</system:String>
 
     <system:String x:Key="StringNone">없음</system:String>
-    <system:String x:Key="StringUnknownShip">알 수 없는 선박</system:String>
+    <system:String x:Key="StringUnknownShip">알 수 없는 함선</system:String>
 
     <system:String x:Key="ComboBoxItemLanguageTraditionalChinese">繁體中文</system:String>
     <system:String x:Key="Roster">양 팀</system:String>
@@ -465,7 +468,7 @@
     <system:String x:Key="History">전투 기록</system:String>
     <system:String x:Key="Export">CSV 내보내기</system:String>
     <system:String x:Key="Layout">팀 배치 전환</system:String>
-    <system:String x:Key="SearchMatches">날짜, 지도 또는 선박 검색</system:String>
+    <system:String x:Key="SearchMatches">날짜, 지도 또는 함선명 검색</system:String>
     <system:String x:Key="NoMatches">일치하는 항목 없음</system:String>
     <system:String x:Key="HistoryModeFilter">모드</system:String>
     <system:String x:Key="HistoryOutcomeFilter">결과</system:String>
@@ -480,17 +483,17 @@
     <system:String x:Key="HistoryBattlePlanes">격추 수</system:String>
     <system:String x:Key="HistoryExportFailed">전투 기록 CSV를 저장할 수 없습니다.</system:String>
     <system:String x:Key="HistoryDailyAllRandom">일일 요약에는 해당 날짜의 모든 무작위 전투가 포함됩니다.</system:String>
-    <system:String x:Key="AnalysisShipComparison">선박 등급 비교</system:String>
+    <system:String x:Key="AnalysisShipComparison">함종별 비교</system:String>
     <system:String x:Key="AnalysisShipClass">함종</system:String>
     <system:String x:Key="AnalysisUnknownShipClass">알 수 없는 클래스</system:String>
     <system:String x:Key="AnalysisClassSummary">{0}척 · {1} WR({2}/{0})</system:String>
     <system:String x:Key="AnalysisTeamDistribution">{0} · 승률 범위 {1}/{2} · 평균. 승률 {3} · 중간 승률 {4} · Avg. 피해 {5}</system:String>
     <system:String x:Key="NoBattleToRefresh">새로고침할 전투가 없습니다.</system:String>
-    <system:String x:Key="LocalBattle">지역 경기</system:String>
+    <system:String x:Key="LocalBattle">로컬 전투</system:String>
     <system:String x:Key="LayoutShort">레이아웃</system:String>
     <system:String x:Key="NoSearchResults">일치하는 전투 없음</system:String>
     <system:String x:Key="ClearSearch">검색 지우기</system:String>
-    <system:String x:Key="MatchCount">{0}개 일치</system:String>
+    <system:String x:Key="MatchCount">전투 {0}회</system:String>
     <system:String x:Key="SidebarResize">드래그하여 탐색 크기 조정</system:String>
     <system:String x:Key="ZoomOutHint">축소</system:String>
     <system:String x:Key="ZoomInHint">확대</system:String>
@@ -510,7 +513,7 @@
     <system:String x:Key="PresetIndigo">더스크인디고</system:String>
     <system:String x:Key="AppearanceTypography">글꼴 및 크기</system:String>
     <system:String x:Key="UseCustomFont">맞춤 글꼴 사용</system:String>
-    <system:String x:Key="FontSample">팀 통계 · 파괴적인 일격 ds(202)</system:String>
+    <system:String x:Key="FontSample">팀 통계 · 결정타 ds(202)</system:String>
     <system:String x:Key="AppearanceBackground">배경 및 투명성</system:String>
     <system:String x:Key="UseBackgroundColor">맞춤 색상</system:String>
     <system:String x:Key="ChooseBackgroundColor">색상을 선택하세요…</system:String>
@@ -521,8 +524,8 @@
     <system:String x:Key="InvalidBackgroundColor">#264052와 같이 6자리 색상을 입력하세요.</system:String>
     <system:String x:Key="InvalidBackgroundImage">읽을 수 있는 PNG, JPEG, BMP, GIF 또는 TIFF 이미지를 선택하세요.</system:String>
     <system:String x:Key="BackgroundImageLabel">배경 이미지</system:String>
-    <system:String x:Key="ShowDevastatingStrikes">‘파괴적인 일격’ 횟수 표시</system:String>
-    <system:String x:Key="DevastatingStrikesTotal">파괴적인 일격의 현재 계정 총액</system:String>
+    <system:String x:Key="ShowDevastatingStrikes">‘결정타’ 횟수 표시</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">계정의 결정타 누적 획득 횟수</system:String>
     <system:String x:Key="KarmaLabel">카르마</system:String>
     <system:String x:Key="HideSidebar">사이드바 숨기기</system:String>
     <system:String x:Key="ShowSidebar">사이드바 표시</system:String>
@@ -535,7 +538,7 @@
     <system:String x:Key="ReplayOnlyHistory">로컬 재생</system:String>
     <system:String x:Key="QueryCurrentKarma">다시 조회</system:String>
     <system:String x:Key="CurrentKarmaLabel">현재 카르마</system:String>
-    <system:String x:Key="HistoricalKarmaMissing">이 경기에서는 Karma가 저장되지 않았습니다.</system:String>
+    <system:String x:Key="HistoricalKarmaMissing">이 전투에서는 Karma가 저장되지 않았습니다.</system:String>
     <system:String x:Key="QueryingKarma">현재 카르마 찾기</system:String>
     <system:String x:Key="CurrentKarmaNote">현재 데이터가 추가됨(청록색 숫자는 현재 카르마임)</system:String>
     <system:String x:Key="KarmaUnavailable">추가 데이터가 없습니다.</system:String>
@@ -570,9 +573,9 @@
     <system:String x:Key="PersonalLoadingOnlineHistory">전투 이력 및 로컬 리플레이 확인 중…</system:String>
     <system:String x:Key="PersonalOnlineCoverage">전투 인텔 야간 기록 · 무작위 전투만 가능합니다. 사용할 수 없는 측정항목은 —로 표시됩니다.</system:String>
     <system:String x:Key="PersonalOnlinePartial">전투 인텔 야간 기록 · 부분 적용. 날짜와 총계는 사용 가능한 무작위 전투 데이터를 반영합니다.</system:String>
-    <system:String x:Key="PersonalOnlineDayCoverage">전투 인텔 야간 기록 · 부분 적용. 세 가지 무작위 전투 부문은 모두 요청한 달력일 {0}/{1}일에 적용됩니다.</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">Battle Intel 일별 기록 · 무작위 전투의 단독, 2인, 3인 전대 기록이 모두 있는 날은 {0}/{1}일입니다.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">이용 가능 날짜: {0}</system:String>
-    <system:String x:Key="PersonalOnlineShipCoverage">선박 세부정보에는 {0}/{1} 전투가 포함됩니다.</system:String>
+    <system:String x:Key="PersonalOnlineShipCoverage">함선 세부정보에는 {0}/{1} 전투가 포함됩니다.</system:String>
     <system:String x:Key="PersonalOnlineMissingFields">분수는 데이터/총 전투로 전투를 보여줍니다. — 소스에 이 기간 동안 검증된 결과가 부족함을 의미합니다.</system:String>
     <system:String x:Key="PersonalLaterBattles">계정 스냅샷으로 확인된 {0}개의 이후 전투를 포함합니다.</system:String>
     <system:String x:Key="PersonalNoVerifiedCounters">이 역사에는 BXP와 항공기 격추가 없습니다. 이 전투에는 일치하는 리플레이 결과나 스냅샷 차이가 없습니다.</system:String>
@@ -583,7 +586,7 @@
     <system:String x:Key="PersonalAverageBxp">평균 BXP {0}</system:String>
     <system:String x:Key="PersonalSnapshotBxp">Vortex · {2} ~ {3} · {1}전 평균 기본 경험치 {0}</system:String>
     <system:String x:Key="PersonalReplayBxp">로컬 리플레이 점수판 · 평균. 기록된 전투 {1}건에서 {0} BXP</system:String>
-    <system:String x:Key="PersonalReplayBxpShips">선박으로 BXP 재생</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">리플레이 기준 함선별 기본 경험치</system:String>
     <system:String x:Key="PersonalTableBxpCoverage">BXP 위로 마우스를 가져가면 확인된 점수가 있는 전투 수를 확인할 수 있습니다.</system:String>
     <system:String x:Key="PersonalOnlineBxpUnavailable">온라인 기록에는 BXP가 포함되지 않습니다. 이 플레이어는 선택한 기간 동안 읽을 수 있는 로컬 리플레이 점수가 없습니다.</system:String>
     <system:String x:Key="PersonalCheckingReplayBxp">로컬 리플레이 점수판 확인 중…</system:String>
@@ -597,7 +600,7 @@
     <system:String x:Key="PersonalUseSnapshot">선택한 항목과 비교</system:String>
     <system:String x:Key="PersonalSnapshotIncompatible">선택한 스냅샷은 최신 카운터와 비교할 수 없습니다. 다른 스냅샷이나 최근 기간을 선택하세요.</system:String>
     <system:String x:Key="PersonalLifetimeBattles">평생 전투</system:String>
-    <system:String x:Key="PersonalSnapshotDivisionCoverage">디비전 세부정보에는 {0}/{1} 전투가 포함됩니다.</system:String>
+    <system:String x:Key="PersonalSnapshotDivisionCoverage">전대 정보가 있는 전투는 {0}/{1}회입니다.</system:String>
     <system:String x:Key="PersonalOnlineRecent">온라인 기록 표시</system:String>
     <system:String x:Key="PersonalShowSnapshots">Vortex 스냅샷 표시</system:String>
     <system:String x:Key="PersonalImportIsac">ISAC 스냅샷 가져오기</system:String>
@@ -611,7 +614,7 @@
     <system:String x:Key="PersonalResults">결과</system:String>
     <system:String x:Key="PersonalServer">서버</system:String>
     <system:String x:Key="PersonalQuery">통계를 찾아보세요</system:String>
-    <system:String x:Key="PersonalOverallSource">평생 무작위 전투 및 디비전에 대한 공개 게임 데이터입니다.</system:String>
+    <system:String x:Key="PersonalOverallSource">무작위 전투 전체 및 전대별 공개 전적입니다.</system:String>
     <system:String x:Key="PersonalMode">전대</system:String>
     <system:String x:Key="PersonalWins">승리</system:String>
     <system:String x:Key="PersonalRandom">전체 무작위 전투</system:String>
@@ -628,12 +631,12 @@
     <system:String x:Key="PersonalRating">PR</system:String>
     <system:String x:Key="PersonalPlanes">평균 격추</system:String>
     <system:String x:Key="PersonalByDivision">전대 구성별</system:String>
-    <system:String x:Key="PersonalDivisionUnknown">구분이 기록되지 않음</system:String>
+    <system:String x:Key="PersonalDivisionUnknown">전대 정보 없음</system:String>
     <system:String x:Key="PersonalByShip">함선별 전적</system:String>
     <system:String x:Key="PersonalByClass">함종별 전적</system:String>
     <system:String x:Key="PersonalByTier">단계별 전투 수</system:String>
     <system:String x:Key="PersonalShipClass">함종</system:String>
-    <system:String x:Key="PersonalNoShipStats">선박 세부정보를 확인할 수 없습니다.</system:String>
+    <system:String x:Key="PersonalNoShipStats">함선 상세 정보가 없습니다.</system:String>
     <system:String x:Key="PersonalDestroyer">구축함</system:String>
     <system:String x:Key="PersonalCruiser">순양함</system:String>
     <system:String x:Key="PersonalBattleship">전함</system:String>
@@ -652,13 +655,13 @@
     <system:String x:Key="ReportHeaderPersonalFrags">격침</system:String>
     <system:String x:Key="ReportHeaderPersonalPlanes">격추</system:String>
     <system:String x:Key="HistoryRandomRate">일일 요약: 무작위 전투</system:String>
-    <system:String x:Key="AnalysisNoBattle">리플레이를 열거나 전투 기록에서 경기를 선택하여 두 팀을 비교하세요.</system:String>
+    <system:String x:Key="AnalysisNoBattle">리플레이를 열거나 전투 기록에서 전투를 선택하여 두 팀을 비교하세요.</system:String>
     <system:String x:Key="AnalysisNoRates">이 전투에는 플레이어 승률이 없습니다.</system:String>
     <system:String x:Key="AnalysisLiveRoster">현재 명단</system:String>
     <system:String x:Key="AnalysisDistribution">플레이어 승률 분포</system:String>
     <system:String x:Key="AnalysisTeamSummary">{0} · 노출 범위 {1}/{2} · 평균 승률 {3} · 평균. 피해 {4}</system:String>
     <system:String x:Key="HistoryEncounters">만난 기록</system:String>
-    <system:String x:Key="EncounterCategory">쇼</system:String>
+    <system:String x:Key="EncounterCategory">표시 대상</system:String>
     <system:String x:Key="EncounterPlayers">모든 플레이어</system:String>
     <system:String x:Key="EncounterClans">모든 클랜</system:String>
     <system:String x:Key="EncounterSearch">이름 검색</system:String>
@@ -666,7 +669,7 @@
     <system:String x:Key="EncounterCount">만난 횟수</system:String>
     <system:String x:Key="EncounterElapsed">마지막 만남 이후의 시간</system:String>
     <system:String x:Key="EncounterLastSeen">마지막 만남</system:String>
-    <system:String x:Key="EncounterExplanation">두 팀을 모두 계산하고 자신의 계정을 제외합니다. 각 플레이어 또는 클랜은 전투당 한 번씩 계산됩니다. 기록된 클랜 태그가 우선적으로 적용됩니다. 태그가 없는 리플레이는 조회 시 클랜을 사용할 수 있습니다.</system:String>
+    <system:String x:Key="EncounterExplanation">본인을 제외한 아군과 적군을 모두 집계합니다. 같은 플레이어나 클랜은 전투당 한 번만 셉니다. 리플레이에 클랜 태그가 없으면 조회 시점의 클랜을 사용합니다.</system:String>
     <system:String x:Key="EncounterSelectAccount">먼저 게임 계정을 선택하세요.</system:String>
     <system:String x:Key="EncounterLoading">지역 전투 기록을 세는 중…</system:String>
     <system:String x:Key="EncounterEmpty">표시할 만남이 없습니다.</system:String>
@@ -696,12 +699,12 @@
     <system:String x:Key="HistoryRestoreReplay">재생 결과 복구</system:String>
     <system:String x:Key="HistoryResultNeedsReplay">로컬 재생이 없습니다. 결과를 복구하려면 이 전투의 백업 리플레이를 선택하세요.</system:String>
     <system:String x:Key="HistoryResultNotRecorded">사용 가능한 데이터에는 결과가 포함되어 있지 않습니다. 이 전투의 전체 리플레이를 선택하세요.</system:String>
-    <system:String x:Key="HistoryRestoreWrongMatch">선택한 리플레이의 날짜, 플레이어 또는 선박이 다릅니다.</system:String>
+    <system:String x:Key="HistoryRestoreWrongMatch">선택한 리플레이의 날짜, 플레이어 또는 함선이 다릅니다.</system:String>
     <system:String x:Key="HistoryRestoreFailed">이 리플레이의 전투 보고서를 저장할 수 없습니다.</system:String>
     <system:String x:Key="PlayerTracker">플레이어 추적</system:String>
-    <system:String x:Key="EncounterCurrent">현재 경기</system:String>
+    <system:String x:Key="EncounterCurrent">현재 전투</system:String>
     <system:String x:Key="EncounterPeriod">기간</system:String>
-    <system:String x:Key="EncounterAllTime">모든 시간</system:String>
+    <system:String x:Key="EncounterAllTime">전체 기간</system:String>
     <system:String x:Key="EncounterLast7">지난 7일</system:String>
     <system:String x:Key="EncounterLast30">지난 30일</system:String>
     <system:String x:Key="EncounterLast90">지난 90일</system:String>
@@ -711,8 +714,8 @@
     <system:String x:Key="EncounterUntrack">추적 해제</system:String>
     <system:String x:Key="EncounterTrackedOnly">추적 중인 플레이어만</system:String>
     <system:String x:Key="EncounterDates">만남 날짜</system:String>
-    <system:String x:Key="EncounterCurrentHelp">메인 화면에 열린 경기를 표시합니다. 평균 피해량은 계정 통계에 따라 결정됩니다. 만남 횟수는 선택한 계정의 로컬 전투 기록에서 가져옵니다.</system:String>
-    <system:String x:Key="EncounterNoCurrent">메인 화면에는 열려 있는 경기가 없습니다.</system:String>
+    <system:String x:Key="EncounterCurrentHelp">메인 화면에 열린 전투를 표시합니다. 평균 피해량은 계정 통계에 따라 결정됩니다. 만남 횟수는 선택한 계정의 로컬 전투 기록에서 가져옵니다.</system:String>
+    <system:String x:Key="EncounterNoCurrent">메인 화면에는 열려 있는 전투가 없습니다.</system:String>
     <system:String x:Key="BattleReport">전투 결과</system:String>
     <system:String x:Key="BattleReportLoading">전투 결과를 읽는 중…</system:String>
     <system:String x:Key="BattleReportNoScoreboard">이 리플레이에는 읽을 수 있는 전투 종료 점수판이 없습니다.</system:String>
@@ -727,14 +730,14 @@
     <system:String x:Key="BattleReportPotential">잠재 피해</system:String>
     <system:String x:Key="EncounterTrackFailed">추적된 플레이어 목록을 저장할 수 없습니다.</system:String>
     <system:String x:Key="PersonalReplayAdditional">로컬 리플레이를 통해 온라인 범위 밖의 무작위 전투가 {0}개 추가로 확인되었습니다. 승률, 손상 및 자세한 온라인 표는 온라인 샘플을 사용합니다.</system:String>
-    <system:String x:Key="PersonalReplayBxpDivisions">디비전별 BXP 리플레이</system:String>
+    <system:String x:Key="PersonalReplayBxpDivisions">리플레이 기준 전대별 기본 경험치</system:String>
     <system:String x:Key="OpenCurrentReplay">리플레이 재생</system:String>
     <system:String x:Key="ImportOtherReplay">다른 리플레이 가져오기</system:String>
     <system:String x:Key="BattleReportPlay">게임에서 재생</system:String>
     <system:String x:Key="BattleReportLocate">리플레이 파일 표시</system:String>
     <system:String x:Key="BattleReportMoreStats">세부 열</system:String>
     <system:String x:Key="BattleReportTeamCompact">{0}은 PR을 의미함 · {1}은 기본 XP를 의미함 · 총 피해량 {2}</system:String>
-    <system:String x:Key="BattleReportNoLinkedReplay">현재 경기에 대한 다시보기를 찾을 수 없습니다. 전투 기록에서 경기를 선택하거나 다른 리플레이 가져오기를 사용하여 별도의 파일을 엽니다.</system:String>
+    <system:String x:Key="BattleReportNoLinkedReplay">현재 전투에 대한 다시보기를 찾을 수 없습니다. 전투 기록에서 전투를 선택하거나 다른 리플레이 가져오기를 사용하여 별도의 파일을 엽니다.</system:String>
     <system:String x:Key="BattleReportPlayFailed">게임 내 재생을 시작할 수 없습니다. 게임 폴더와 리플레이 버전을 확인하세요. 보고서와 재생 파일은 계속 사용할 수 있습니다.</system:String>
     <system:String x:Key="PersonalFindSharedReplay">커뮤니티 리플레이 찾기</system:String>
     <system:String x:Key="PersonalImportSharedReplay">BXP용 리플레이 가져오기</system:String>
@@ -778,10 +781,11 @@
     <system:String x:Key="ReportActions">작업</system:String>
     <system:String x:Key="ReportChat">채팅</system:String>
     <system:String x:Key="ReportPartial">최종 점수판이 없습니다. 사용 가능한 게임 로그 또는 보관된 결과만 표시됩니다.</system:String>
-    <system:String x:Key="HistoryInferenceHelp">연속 선박 통계로 추정됩니다. 승률에서 제외됩니다. 승리하지 못하면 무승부 또는 패배가 될 수 있습니다.</system:String>
+    <system:String x:Key="HistoryInferenceHelp">연속 함선 통계로 추정됩니다. 승률에서 제외됩니다. 승리하지 못하면 무승부 또는 패배가 될 수 있습니다.</system:String>
     <system:String x:Key="UpdateNow">지금 업데이트</system:String>
     <system:String x:Key="UpdateLater">나중에</system:String>
     <system:String x:Key="UpdateAvailable">버전 {0}을(를) 사용할 수 있습니다.</system:String>
     <system:String x:Key="UpdateSoon">버전 {0}을(를) 사용할 수 있습니다. {1}초 후에 자동 업데이트 및 다시 시작됩니다.</system:String>
     <system:String x:Key="UpdateSchedule">시작 시 및 매시간 확인합니다. 자동 설치가 꺼져 있어도 알림은 계속 켜져 있습니다.</system:String>
+    <system:String x:Key="UserGuide">그림으로 보는 사용법</system:String>
 </ResourceDictionary>

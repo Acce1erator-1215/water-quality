@@ -219,6 +219,22 @@ namespace WaterQuality.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool ShortShipNames {
+            get { return (bool)this["ShortShipNames"]; }
+            set { this["ShortShipNames"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool TraditionalShipAliases {
+            get { return (bool)this["TraditionalShipAliases"]; }
+            set { this["TraditionalShipAliases"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("AUTO")]
         public string ShipNameLanguage {
             get {

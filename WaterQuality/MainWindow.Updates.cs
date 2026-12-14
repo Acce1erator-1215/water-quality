@@ -166,10 +166,10 @@ namespace WaterQuality
             using var icon = new System.Windows.Forms.NotifyIcon
             {
                 Icon = System.Drawing.SystemIcons.Information,
-                Text = "水質檢測器",
+                Text = T("WindowTitleWaterQuality"),
                 Visible = true
             };
-            icon.ShowBalloonTip(6000, "水質檢測器", version != null ? string.Format(message, version) : message,
+            icon.ShowBalloonTip(6000, T("WindowTitleWaterQuality"), version != null ? string.Format(message, version) : message,
                 System.Windows.Forms.ToolTipIcon.Info);
             await Task.Delay(TimeSpan.FromSeconds(7));
         }

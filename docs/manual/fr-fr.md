@@ -1,0 +1,51 @@
+# Water Quality · Guide illustré
+
+[English](en-us.md) · [繁體中文](zh-tw.md) · [简体中文](zh-cn.md) · [日本語](ja-jp.md) · [한국어](ko-kr.md) · [Русский](ru-ru.md) · [Deutsch](de-de.md) · [Français](fr-fr.md) · [Português](pt-br.md) · [Español](es-es.md)
+
+Suivez une bataille depuis la composition des équipes jusqu’au tableau des résultats. Les comptes et les chiffres des captures sont fictifs.
+
+## 1. Installer et choisir la langue
+
+Décompressez toute l’archive Windows x64 et lancez 水質檢測器.exe. La version allégée nécessite .NET 10 Desktop Runtime x64. Dans Paramètres → Général, choisissez le dossier contenant WorldOfWarships.exe et vérifiez le serveur.
+
+![Installer et choisir la langue](images/fr-fr-settings.png)
+
+Pour garder l’interface en français et les noms de navires en anglais, choisissez English dans la seconde liste. Avec les noms abrégés, Vittorio Veneto devient V. Veneto. Le chinois traditionnel propose aussi les noms employés par la communauté. Vérifiez l’aperçu et cliquez sur Enregistrer.
+
+## 2. Retrouver une bataille
+
+Dans Équipes, comparez les statistiques du compte et celles du navire joué. La couleur de chaque ligne correspond au PR global. La barre latérale donne accès à la comparaison par type de navire et au chat.
+
+![Retrouver une bataille](images/fr-fr-history.png)
+
+Dans Historique, sélectionnez votre compte et cherchez une date, une carte ou un navire. Dépliez la journée et sélectionnez North. « Afficher sur l’écran principal » ouvre les équipes. « Résultats » affiche le bilan de la bataille. Vous pouvez exporter cette bataille ou la liste filtrée au format CSV.
+
+## 3. Lire le tableau
+
+À bord du Yamato, Captain_A a infligé 123 456 dégâts, coulé deux navires et abattu quatre avions pour 1 840 points d’EXP de base (BXP). Le PR de 2 090 compare cette bataille aux valeurs de référence du navire. Le MC estime la contribution à partir des résultats disponibles.
+
+![Lire le tableau](images/fr-fr-report.png)
+
+Un tiret signale une donnée manquante. Un zéro est une valeur connue. Pour revoir la bataille dans le jeu, vérifiez que le fichier .wowsreplay d’origine est disponible et compatible avec votre client.
+
+## 4. Consulter un profil
+
+Stats du joueur s’ouvre sur Période récente. Sélectionnez votre compte ou saisissez le pseudo exact du joueur, choisissez son serveur et cliquez sur Rechercher. Vérifiez le pseudo affiché, changez la période ou passez à Statistiques globales.
+
+![Consulter un profil](images/fr-fr-recent.png)
+
+Ici, le joueur a gagné deux batailles sur trois en sept jours, avec 103 456 dégâts en moyenne. La mention 35/43 indique que le PR prend en compte 35 batailles sur 43. Les profils privés, les relevés manquants et les replays incomplets limitent les calculs.
+
+## 5. Retrouver un joueur croisé en bataille
+
+Joueurs suivis compte les alliés et adversaires une seule fois par bataille, en vous excluant. Choisissez la période, cherchez le pseudo, sélectionnez la ligne et cliquez sur Suivre. Un filtre permet de ne garder que les joueurs étoilés. Ici, Captain_B a été croisé sept fois.
+
+![Retrouver un joueur croisé en bataille](images/fr-fr-tracker.png)
+
+## 6. Partage des données et mises à jour
+
+Par défaut, le serveur et les identifiants de compte des deux équipes sont transmis pour relever les statistiques publiques chaque jour. Désactivez cette option dans Paramètres → Général si vous préférez les recherches manuelles. Si une bataille manque, effacez les filtres et vérifiez le compte, le dossier du jeu et les replays.
+
+Paramètres → Mises à jour et aide → Vérifier les mises à jour
+
+Paramètres → Mises à jour et aide → Guide illustré

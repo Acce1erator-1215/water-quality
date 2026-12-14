@@ -531,16 +531,16 @@ namespace WaterQuality
 
         private DataGrid CreateHistoryGrid()
         {
-            var grid = new DataGrid { RowStyle = (Style)FindResource("CareerRatingRowStyle"), RowHeight = 30, ColumnHeaderHeight = 30 };
+            var grid = new DataGrid { RowStyle = (Style)FindResource("CareerRatingRowStyle"), RowHeight = 34 };
             grid.PreviewMouseLeftButtonDown += Roster_DoubleClick;
             grid.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             grid.Columns.Add(new DataGridTemplateColumn {
-                Header = T(Headers[0]), CellTemplate = (DataTemplate)FindResource("HistoryPlayerName"),
+                Header = T(Headers[0]), HeaderTemplate = (DataTemplate)FindResource("WrappedColumnCaption"), CellTemplate = (DataTemplate)FindResource("HistoryPlayerName"),
                 Width = new DataGridLength(2, DataGridLengthUnitType.Star), MinWidth = 134
             });
             grid.Columns.Add(new DataGridTemplateColumn {
-                Header = T(Headers[1]), CellTemplate = (DataTemplate)FindResource("RosterShip"),
-                Width = new DataGridLength(2, DataGridLengthUnitType.Star), MinWidth = 110
+                Header = T(Headers[1]), HeaderTemplate = (DataTemplate)FindResource("WrappedColumnCaption"), CellTemplate = (DataTemplate)FindResource("RosterShip"),
+                Width = new DataGridLength(2, DataGridLengthUnitType.Star), MinWidth = 164
             });
             for (int i = 2; i < Fields.Length; i++)
             {
@@ -560,9 +560,9 @@ namespace WaterQuality
                 }
 
                 grid.Columns.Add(new DataGridTextColumn {
-                    Header = T(Headers[i]), Binding = new Binding(i == 8 ? nameof(HistoryPlayer.DisplayedKarma) : $"Cells[{i}]") { Mode = BindingMode.OneWay },
+                    Header = T(Headers[i]), HeaderTemplate = (DataTemplate)FindResource("WrappedColumnCaption"), Binding = new Binding(i == 8 ? nameof(HistoryPlayer.DisplayedKarma) : $"Cells[{i}]") { Mode = BindingMode.OneWay },
                     Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                    MinWidth = i is 2 or 3 or 8 ? 48 : 62,
+                    MinWidth = i is 2 or 3 or 8 ? 65 : 82,
                     ElementStyle = style
                 });
             }
@@ -892,7 +892,7 @@ namespace WaterQuality
             };
             var win = new Window
             {
-                Title = T(titleKey) + " · 水質檢測器",
+                Title = T(titleKey) + " · " + T("WindowTitleWaterQuality"),
                 Owner = this,
                 Width = Math.Min(1360, ActualWidth),
                 Height = Math.Min(800, ActualHeight),
@@ -940,23 +940,26 @@ namespace WaterQuality
                 HistoryPage.Recent => recentTab,
                 _ => matchesTab
             };
-            var toolbar=new DockPanel {Margin=new Thickness(0,0,0,8)};DockPanel.SetDock(toolbar,Dock.Top);body.Children.Add(toolbar);
-            var export=new Button {Content=T("Export"), IsEnabled=false};DockPanel.SetDock(export,Dock.Right);toolbar.Children.Add(export);
+            var toolbar = Toolbar(body);
+            toolbar.Margin = new Thickness(0, 0, 0, 8);
+            toolbar.Children.Add(new Label { Content = T("SearchMatches"), VerticalAlignment = VerticalAlignment.Center });
+            var search = new TextBox { Width = 220, VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(search, T("SearchMatches"));
+            toolbar.Children.Add(search);
+            var export=new Button {Content=T("Export"), IsEnabled=false};
             var open = new Button { Content = T("OpenHistoryMatch"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
-            DockPanel.SetDock(open, Dock.Right);
-            toolbar.Children.Add(open);
             var battleReport = new Button { Content = T("BattleReport"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
-            DockPanel.SetDock(battleReport, Dock.Right);
-            toolbar.Children.Add(battleReport);
             var clear = new Button { Content="×", Width=30, Padding=new Thickness(0), ToolTip=T("ClearSearch"), Margin=new Thickness(4,0,10,0) };
             System.Windows.Automation.AutomationProperties.SetName(clear,T("ClearSearch"));
-            DockPanel.SetDock(clear,Dock.Right);toolbar.Children.Add(clear);
-            toolbar.Children.Add(new Label {Content=T("SearchMatches")});var search=new TextBox();toolbar.Children.Add(search);
+            toolbar.Children.Add(clear);
+            toolbar.Children.Add(battleReport);
+            toolbar.Children.Add(open);
+            toolbar.Children.Add(export);
             var filters = Toolbar(body);
             filters.Margin = new Thickness(0, 0, 0, 8);
             ComboBox HistoryChoice(string label, params (string? Value, string Caption)[] options)
             {
-                var choice = Choice(filters, label, 150);
+                var choice = Choice(filters, label, 185);
                 choice.ItemsSource = options.Select(option => new ComboBoxItem
                     { Content = T(option.Caption), Tag = option.Value }).ToArray();
                 choice.SelectedIndex = 0;
@@ -1187,11 +1190,13 @@ namespace WaterQuality
                 var key = (entry.File, entry.Id);
                 if (!searchIndex.TryGetValue(key, out var fields))
                 {
+                    string shipId = WoWsNumbers.AccountId(entry.ShipId) ??
+                        ShipInfoUtils.FindArchivedShipId(entry.RecordedShip) ?? entry.ShipId;
                     fields = [
                         entry.DisplayStamp, entry.Stamp, entry.Map, entry.Map.Replace('_', ' '), entry.RecordedShip,
                         ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId),
-                        ShipInfoUtils.GetShipNameByID(WoWsNumbers.AccountId(entry.ShipId) ??
-                            ShipInfoUtils.FindArchivedShipId(entry.RecordedShip) ?? entry.ShipId, Models.Language.EN_US, entry.RecordedShip),
+                        ShipInfoUtils.DisplayName(shipId, Models.Language.EN_US, false, false, entry.RecordedShip),
+                        ShipInfoUtils.DisplayName(shipId, Models.Language.EN_US, true, false, entry.RecordedShip),
                         entry.Day?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? ""
                     ];
                     searchIndex.Add(key, fields);

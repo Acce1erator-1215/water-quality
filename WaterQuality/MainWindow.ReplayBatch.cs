@@ -107,7 +107,7 @@ namespace WaterQuality
                 if (snapshot == null) { unreadableSnapshots.Add(path); continue; }
                 var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
                 if (language == Models.Language.AUTO) language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
-                ArchivedShips.Restore(snapshot.Rows, LanguageExt.Resolve(language));
+                ArchivedShips.Restore(snapshot.Rows, language);
                 RememberSnapshot(path, snapshot);
             }
         }

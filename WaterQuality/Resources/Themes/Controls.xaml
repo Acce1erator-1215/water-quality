@@ -72,6 +72,9 @@
         <Setter Property="SelectionMode" Value="Single"/>
         <Setter Property="CanUserSortColumns" Value="False"/>
     </Style>
+    <DataTemplate x:Key="WrappedColumnCaption">
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" Margin="4,6" MinHeight="20"/>
+    </DataTemplate>
     <DataTemplate x:Key="ReportColumnCaption">
         <Viewbox Stretch="Uniform" StretchDirection="DownOnly" ToolTip="{Binding}">
             <TextBlock Text="{Binding}"/>

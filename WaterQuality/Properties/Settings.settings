@@ -45,6 +45,12 @@
     <Setting Name="Language" Type="System.String" Scope="User">
       <Value Profile="(Default)">ZH_TW</Value>
     </Setting>
+    <Setting Name="ShortShipNames" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="TraditionalShipAliases" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
     <Setting Name="ShipNameLanguage" Type="System.String" Scope="User">
       <Value Profile="(Default)">AUTO</Value>
     </Setting>

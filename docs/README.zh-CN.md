@@ -2,7 +2,7 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · **简体中文** · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest)
+[下载 Windows 版](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [图文使用指南](manual/zh-cn.md)
 
 查看双方阵容、复盘单场表现，也可以查玩家最近的战绩。程序直接读取游戏回放，无需安装其他回放工具。
 

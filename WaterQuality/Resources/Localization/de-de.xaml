@@ -30,9 +30,9 @@
     <system:String x:Key="WoWsNumbersServerUnavailable">Für diesen Server bietet WoWS Numbers keine Profile an.</system:String>
     <system:String x:Key="WoWsNumbersPlayerNotFound">Das öffentliche Konto für diesen Spieler konnte nicht gefunden werden.</system:String>
     <system:String x:Key="WoWsNumbersOpenFailed">WoWS Numbers ist gerade nicht erreichbar. Versuche es später erneut.</system:String>
-    <system:String x:Key="AutomaticUpdates">Laden Sie Updates automatisch herunter und installieren Sie sie</system:String>
-    <system:String x:Key="CheckForUpdates">Suchen Sie nach Updates</system:String>
-    <system:String x:Key="ReportIssue">Melden Sie ein Problem</system:String>
+    <system:String x:Key="AutomaticUpdates">Updates automatisch herunterladen und installieren</system:String>
+    <system:String x:Key="CheckForUpdates">Nach Updates suchen</system:String>
+    <system:String x:Key="ReportIssue">Problem melden</system:String>
     <system:String x:Key="OpenIssueLog">Logdatei anzeigen</system:String>
     <system:String x:Key="ReportIssueHint">Melden Sie sich bei GitHub an und ziehen Sie Ihren Screenshot und Log.txt in denselben Bericht. Berichte und Anhänge sind öffentlich. Überprüfen Sie sie daher zunächst auf persönliche Informationen.</system:String>
     <system:String x:Key="ReportIssueTemplate">### Fehlerbeschreibung&#xA;&#xA;&#xA;### Schritte zum Reproduzieren&#xA;&#xA;&#xA;### Screenshot + Log.txt&#xA;&#xA;Water Quality v{0}</system:String>
@@ -126,6 +126,9 @@
     <system:String x:Key="LabelInterfaceLanguage">Anzeigesprache</system:String>
     <system:String x:Key="ShipNamesFollowInterface">Wie Anzeigesprache</system:String>
     <system:String x:Key="LabelShipNameLanguage">Sprache der Schiffsnamen</system:String>
+    <system:String x:Key="ShipNameDisplay">Anzeige der Schiffsnamen</system:String>
+    <system:String x:Key="ShortShipNamesLabel">Kurzformen aus dem Spiel verwenden</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">Gebräuchliche Namen der Community auf Traditionell-Chinesisch verwenden</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">Max. Wiederholungen</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Softwareversion</system:String>
     <system:String x:Key="LabelShipListVersion">Version der Schiffsliste</system:String>
@@ -141,9 +144,9 @@
     <system:String x:Key="LabelColumnVisibilityAccount">Konto</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">Gewichtet</system:String>
     <system:String x:Key="LabelColumnVisibilityShip">Schiff</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Kontodurchschn. Exp.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Schiffsdurchschn. Exp.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Schiffsdurchschn. Schaden.</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Ø EP des Kontos</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Ø EP mit dem Schiff</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Ø Schaden mit dem Schiff</system:String>
     <system:String x:Key="LabelColumnVisibilityTag">Etikett</system:String>
     <system:String x:Key="LabelFontSize">Schriftgröße</system:String>
     <system:String x:Key="LabelFontSizePlayerColumn">Spielerspalte</system:String>
@@ -177,9 +180,9 @@
     <system:String x:Key="LabelWeightedWinratePieChartShip">Schiff</system:String>
     <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">Schritt 2: </system:String>
     <system:String x:Key="LabelWeightedWinrateStep2Line1">Berechnen Sie die gewichtete Winrate nach</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line2">Gewichtete Account-Gewinnrate und Schiffs-Gewinnrate.</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Maximales Schiffsgewicht. Winrate</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Schiffsschlachten mit maximalem Gewicht</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">Gewichteter Mittelwert aus Konto- und Schiffssiegrate</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Maximale Gewichtung der Schiffssiegrate</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Gefechte mit dem Schiff für maximale Gewichtung</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Beitrag jedes Gefechtstyps zur gewichteten Gewinnrate</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(Wenn Schiffsschlachten ≥ Schiffsschlachten mit maximalem Gewicht)</system:String>
     <system:String x:Key="LabelAboutLine1">Diese Software ist völlig kostenlos und Open Source unter der MIT-Lizenz.</system:String>
@@ -353,27 +356,27 @@
     <system:String x:Key="ListItemAllyApeList">Verbündete · Niedrige Siegrate</system:String>
     <system:String x:Key="ListItemAllyUnicumList">Verbündete · Unicum</system:String>
     <system:String x:Key="ListItemAllyHiddenList">Versteckte Liste der Verbündeten</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchList">Positive Beobachtungsliste für Verbündete</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchList">Ally Negtive-Beobachtungsliste</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchList">Ally Cheater / Bot-Beobachtungsliste</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">Verbündete · positiv markiert</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">Verbündete · negativ markiert</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">Verbündete · Cheat- oder Botverdacht</system:String>
     <system:String x:Key="ListItemAllyApeCount">Verbündete · Niedrige Siegrate (#)</system:String>
     <system:String x:Key="ListItemAllyUnicumCount">Verbündete · Unicum (#)</system:String>
     <system:String x:Key="ListItemAllyHiddenCount">Verbündeter versteckter Graf</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchCount">Ally Positive Watch Count</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchCount">Ally Negtive Watch Count</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchCount">Anzahl der Verbündeten-Betrüger/Bot-Überwachungen</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">Verbündete · positiv markiert (Anzahl)</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">Verbündete · negativ markiert (Anzahl)</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">Verbündete · Cheat- oder Botverdacht (Anzahl)</system:String>
     <system:String x:Key="ListItemEnemyApeList">Gegner · Niedrige Siegrate</system:String>
     <system:String x:Key="ListItemEnemyUnicumList">Gegner · Unicum</system:String>
     <system:String x:Key="ListItemEnemyHiddenList">Verborgene Liste der Feinde</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchList">Enemy Positive Watch List</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchList">Feindliche Negativ-Beobachtungsliste</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchList">Feindliche Cheater/Bot-Beobachtungsliste</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">Gegner · positiv markiert</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">Gegner · negativ markiert</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">Gegner · Cheat- oder Botverdacht</system:String>
     <system:String x:Key="ListItemEnemyApeCount">Gegner · Niedrige Siegrate (#)</system:String>
     <system:String x:Key="ListItemEnemyUnicumCount">Gegner · Unicum (#)</system:String>
     <system:String x:Key="ListItemEnemyHiddenCount">Feindlicher versteckter Graf</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchCount">Anzahl der feindlichen positiven Beobachtungen</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Anzahl der feindlichen negativen Beobachtungen</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchCount">Anzahl der feindlichen Betrüger/Bot-Überwachungen</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">Gegner · positiv markiert (Anzahl)</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Gegner · negativ markiert (Anzahl)</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">Gegner · Cheat- oder Botverdacht (Anzahl)</system:String>
     <system:String x:Key="ListItemApeWinrateThreshold">Niedrige Siegrate (%)</system:String>
     <system:String x:Key="ListItemUnicumWinrateThreshold">Unicum (%)</system:String>
 
@@ -381,11 +384,11 @@
     <system:String x:Key="ListItemClanTag">Clan-Tag</system:String>
     <system:String x:Key="ListItemShipName">Schiffsname</system:String>
     <system:String x:Key="ListItemAccountBattles">Kontokämpfe</system:String>
-    <system:String x:Key="ListItemShipBattles">Schiffsschlachten</system:String>
+    <system:String x:Key="ListItemShipBattles">Gefechte mit dem Schiff</system:String>
     <system:String x:Key="ListItemAccountWinrate">Kontogewinnrate</system:String>
     <system:String x:Key="ListItemWeightedWinrate">Gewichtete Gewinnrate</system:String>
-    <system:String x:Key="ListItemShipWinrate">Schiffsgewinnrate</system:String>
-    <system:String x:Key="ListItemShipAvgDmg">Schiffsdurchschn. Schaden</system:String>
+    <system:String x:Key="ListItemShipWinrate">Siegrate mit dem Schiff</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">Ø Schaden mit dem Schiff</system:String>
 
     <system:String x:Key="ChkBoxSecondaryServerEnabled">Feindserver für serverübergreifende Clankämpfe</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">Suchen Sie beim Start nach Updates</system:String>
@@ -453,7 +456,7 @@
     <system:String x:Key="ColDmg">Ø Schaden</system:String>
     <system:String x:Key="ColSB">Gefechte (Schiff)</system:String>
     <system:String x:Key="ColSW">Siegrate (Schiff)</system:String>
-    <system:String x:Key="ColSD">Ø Schiffsschaden</system:String>
+    <system:String x:Key="ColSD">Ø Schaden (Schiff)</system:String>
     <system:String x:Key="WaitBattle">Warten auf den Kampf</system:String>
     <system:String x:Key="WaitHint">Nehmen Sie an einem Kampf teil oder öffnen Sie eine Wiederholung, um beide Teams zu laden.</system:String>
     <system:String x:Key="Summary">Zusammenfassung der Schlacht</system:String>
@@ -465,7 +468,7 @@
     <system:String x:Key="History">Gefechtsverlauf</system:String>
     <system:String x:Key="Export">CSV-Export</system:String>
     <system:String x:Key="Layout">Teamanordnung wechseln</system:String>
-    <system:String x:Key="SearchMatches">Suchen Sie nach Datum, Karte oder Schiff</system:String>
+    <system:String x:Key="SearchMatches">Datum, Karte oder Schiff</system:String>
     <system:String x:Key="NoMatches">Keine Übereinstimmungen</system:String>
     <system:String x:Key="HistoryModeFilter">Modus</system:String>
     <system:String x:Key="HistoryOutcomeFilter">Ergebnis</system:String>
@@ -480,7 +483,7 @@
     <system:String x:Key="HistoryBattlePlanes">Abschüsse</system:String>
     <system:String x:Key="HistoryExportFailed">Der Spielverlauf im CSV-Format konnte nicht gespeichert werden.</system:String>
     <system:String x:Key="HistoryDailyAllRandom">Die täglichen Zusammenfassungen umfassen alle Zufallsgefechte an diesem Tag</system:String>
-    <system:String x:Key="AnalysisShipComparison">Vergleich der Schiffsklassen</system:String>
+    <system:String x:Key="AnalysisShipComparison">Vergleich nach Schiffstyp</system:String>
     <system:String x:Key="AnalysisShipClass">Schiffstyp</system:String>
     <system:String x:Key="AnalysisUnknownShipClass">Unbekannte Klasse</system:String>
     <system:String x:Key="AnalysisClassSummary">{0} Schiffe · {1} WR ({2}/{0})</system:String>
@@ -490,7 +493,7 @@
     <system:String x:Key="LayoutShort">Layout</system:String>
     <system:String x:Key="NoSearchResults">Keine passenden Schlachten</system:String>
     <system:String x:Key="ClearSearch">Suche löschen</system:String>
-    <system:String x:Key="MatchCount">{0} Übereinstimmungen</system:String>
+    <system:String x:Key="MatchCount">{0} Gefechte</system:String>
     <system:String x:Key="SidebarResize">Ziehen Sie, um die Navigationsgröße zu ändern</system:String>
     <system:String x:Key="ZoomOutHint">Herauszoomen</system:String>
     <system:String x:Key="ZoomInHint">Vergrößern</system:String>
@@ -510,7 +513,7 @@
     <system:String x:Key="PresetIndigo">Dämmerungsindigo</system:String>
     <system:String x:Key="AppearanceTypography">Schriftarten und -größe</system:String>
     <system:String x:Key="UseCustomFont">Benutzerdefinierte Schriftart verwenden</system:String>
-    <system:String x:Key="FontSample">Teamstatistiken · Devastating Strike ds(202)</system:String>
+    <system:String x:Key="FontSample">Teamstatistiken · Vernichtender Schlag ds(202)</system:String>
     <system:String x:Key="AppearanceBackground">Hintergrund und Transparenz</system:String>
     <system:String x:Key="UseBackgroundColor">Benutzerdefinierte Farbe</system:String>
     <system:String x:Key="ChooseBackgroundColor">Farbe wählen…</system:String>
@@ -522,7 +525,7 @@
     <system:String x:Key="InvalidBackgroundImage">Wählen Sie ein lesbares PNG-, JPEG-, BMP-, GIF- oder TIFF-Bild.</system:String>
     <system:String x:Key="BackgroundImageLabel">Hintergrundbild</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Anzahl „Vernichtender Schlag“ anzeigen</system:String>
-    <system:String x:Key="DevastatingStrikesTotal">Aktueller Kontostand für Devastating Strike</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">„Vernichtender Schlag“ insgesamt auf diesem Konto</system:String>
     <system:String x:Key="KarmaLabel">Karma</system:String>
     <system:String x:Key="HideSidebar">Seitenleiste ausblenden</system:String>
     <system:String x:Key="ShowSidebar">Seitenleiste anzeigen</system:String>
@@ -570,7 +573,7 @@
     <system:String x:Key="PersonalLoadingOnlineHistory">Überprüfen Sie den Kampfverlauf und lokale Wiederholungen …</system:String>
     <system:String x:Key="PersonalOnlineCoverage">Battle Intel Night History · Nur Zufallsgefechte. Nicht verfügbare Metriken werden als – angezeigt.</system:String>
     <system:String x:Key="PersonalOnlinePartial">Nachtgeschichte von Battle Intel · Teilweise Berichterstattung. Daten und Gesamtzahlen spiegeln die verfügbaren Zufallsgefechtsdaten wider.</system:String>
-    <system:String x:Key="PersonalOnlineDayCoverage">Nachtgeschichte von Battle Intel · Teilweise Berichterstattung. Alle drei Zufallsgefechtsdivisionen werden an {0}/{1} gewünschten Kalendertagen abgedeckt.</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">Battle Intel · Für {0} von {1} Tagen liegen Daten zu Zufallsgefechten solo sowie in 2er- und 3er-Divisionen vor.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">Verfügbare Termine: {0}</system:String>
     <system:String x:Key="PersonalOnlineShipCoverage">Die Schiffsdetails umfassen {0}/{1} Gefechte.</system:String>
     <system:String x:Key="PersonalOnlineMissingFields">Brüche zeigen Schlachten mit Daten/Gesamtzahl der Schlachten. – bedeutet, dass der Quelle verifizierte Ergebnisse für diesen Zeitraum fehlen.</system:String>
@@ -583,7 +586,7 @@
     <system:String x:Key="PersonalAverageBxp">Durchschnittlicher BXP {0}</system:String>
     <system:String x:Key="PersonalSnapshotBxp">Vortex · {2} – {3} · Ø {0} Basis-EP in {1} Gefechten</system:String>
     <system:String x:Key="PersonalReplayBxp">Lokale Wiederholungsanzeigetafeln · Durchschn. {0} BXP über {1} aufgezeichnete Gefechte</system:String>
-    <system:String x:Key="PersonalReplayBxpShips">Replay BXP per Schiff</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">Basis-EP nach Schiff aus Replays</system:String>
     <system:String x:Key="PersonalTableBxpCoverage">Bewegen Sie den Mauszeiger über BXP, um zu sehen, für wie viele Gefechte verifizierte Ergebnisse erzielt wurden.</system:String>
     <system:String x:Key="PersonalOnlineBxpUnavailable">Der Online-Verlauf beinhaltet kein BXP. Dieser Spieler hat für den ausgewählten Zeitraum keine lesbaren lokalen Wiederholungsergebnisse.</system:String>
     <system:String x:Key="PersonalCheckingReplayBxp">Lokale Anzeigetafeln für Wiederholungen werden überprüft …</system:String>
@@ -597,7 +600,7 @@
     <system:String x:Key="PersonalUseSnapshot">Ausgewählte vergleichen</system:String>
     <system:String x:Key="PersonalSnapshotIncompatible">Der ausgewählte Snapshot kann nicht mit den neuesten Zählern verglichen werden. Wählen Sie einen anderen Schnappschuss oder einen aktuellen Zeitraum aus.</system:String>
     <system:String x:Key="PersonalLifetimeBattles">Lebenslange Schlachten</system:String>
-    <system:String x:Key="PersonalSnapshotDivisionCoverage">Die Divisionsdetails umfassen {0}/{1} Gefechte.</system:String>
+    <system:String x:Key="PersonalSnapshotDivisionCoverage">Divisionsdaten für {0} von {1} Gefechten.</system:String>
     <system:String x:Key="PersonalOnlineRecent">Online-Verlauf anzeigen</system:String>
     <system:String x:Key="PersonalShowSnapshots">Vortex-Schnappschüsse anzeigen</system:String>
     <system:String x:Key="PersonalImportIsac">ISAC-Snapshot importieren</system:String>
@@ -610,8 +613,8 @@
     <system:String x:Key="PersonalNoRecent">In diesem Zeitraum gab es keine lokalen Schlachten.</system:String>
     <system:String x:Key="PersonalResults">Ergebnisse</system:String>
     <system:String x:Key="PersonalServer">Server</system:String>
-    <system:String x:Key="PersonalQuery">Schauen Sie sich Statistiken an</system:String>
-    <system:String x:Key="PersonalOverallSource">Öffentliche Spieldaten für lebenslange Zufallsgefechte und Divisionen.</system:String>
+    <system:String x:Key="PersonalQuery">Statistik abrufen</system:String>
+    <system:String x:Key="PersonalOverallSource">Öffentliche Gesamtstatistik für Zufallsgefechte, auch nach Divisionsgröße.</system:String>
     <system:String x:Key="PersonalMode">Division</system:String>
     <system:String x:Key="PersonalWins">Siege</system:String>
     <system:String x:Key="PersonalRandom">Alle Zufallsgefechte</system:String>
@@ -628,12 +631,12 @@
     <system:String x:Key="PersonalRating">PR</system:String>
     <system:String x:Key="PersonalPlanes">Ø Abschüsse</system:String>
     <system:String x:Key="PersonalByDivision">Solo und in Divisionen</system:String>
-    <system:String x:Key="PersonalDivisionUnknown">Division nicht erfasst</system:String>
+    <system:String x:Key="PersonalDivisionUnknown">Keine Divisionsdaten</system:String>
     <system:String x:Key="PersonalByShip">Nach Schiff</system:String>
     <system:String x:Key="PersonalByClass">Nach Schiffstyp</system:String>
     <system:String x:Key="PersonalByTier">Gefechte nach Stufe</system:String>
     <system:String x:Key="PersonalShipClass">Schiffstyp</system:String>
-    <system:String x:Key="PersonalNoShipStats">Schiffsdetails sind nicht verfügbar.</system:String>
+    <system:String x:Key="PersonalNoShipStats">Keine Schiffsdaten verfügbar.</system:String>
     <system:String x:Key="PersonalDestroyer">Zerstörer</system:String>
     <system:String x:Key="PersonalCruiser">Kreuzer</system:String>
     <system:String x:Key="PersonalBattleship">Schlachtschiff</system:String>
@@ -658,15 +661,15 @@
     <system:String x:Key="AnalysisDistribution">Gewinnratenverteilung der Spieler</system:String>
     <system:String x:Key="AnalysisTeamSummary">{0} · Abdeckung {1}/{2} · Durchschn. Gewinnrate {3} · Durchschn. Schaden {4}</system:String>
     <system:String x:Key="HistoryEncounters">Begegnungen</system:String>
-    <system:String x:Key="EncounterCategory">Zeigen</system:String>
+    <system:String x:Key="EncounterCategory">Anzeigen</system:String>
     <system:String x:Key="EncounterPlayers">Alle Spieler</system:String>
     <system:String x:Key="EncounterClans">Alle Clans</system:String>
     <system:String x:Key="EncounterSearch">Namen suchen</system:String>
     <system:String x:Key="EncounterClan">Clan</system:String>
     <system:String x:Key="EncounterCount">Begegnungen</system:String>
-    <system:String x:Key="EncounterElapsed">Zeit seit der letzten Begegnung</system:String>
+    <system:String x:Key="EncounterElapsed">Zeit seit letzter Begegnung</system:String>
     <system:String x:Key="EncounterLastSeen">Letzte Begegnung</system:String>
-    <system:String x:Key="EncounterExplanation">Zählt beide Teams und schließt Ihr eigenes Konto aus. Jeder Spieler oder Clan zählt einmal pro Kampf. Aufgezeichnete Clan-Tags haben Vorrang. Wiederholungen ohne Tag können den Clan zum Zeitpunkt der Suche verwenden.</system:String>
+    <system:String x:Key="EncounterExplanation">Beide Teams zählen mit, dein eigenes Konto ist ausgenommen. Spieler und Clans zählen einmal pro Gefecht. Fehlt im Replay das Clan-Kürzel, kann der aktuelle Clan angezeigt werden.</system:String>
     <system:String x:Key="EncounterSelectAccount">Wählen Sie zunächst ein Spielkonto aus.</system:String>
     <system:String x:Key="EncounterLoading">Zählen lokaler Kampfrekorde…</system:String>
     <system:String x:Key="EncounterEmpty">Es sind keine Begegnungen zum Anzeigen vorhanden.</system:String>
@@ -699,13 +702,13 @@
     <system:String x:Key="HistoryRestoreWrongMatch">Die ausgewählte Wiederholung hat ein anderes Datum, einen anderen Spieler oder ein anderes Schiff.</system:String>
     <system:String x:Key="HistoryRestoreFailed">Der Kampfbericht dieser Wiederholung kann nicht gespeichert werden.</system:String>
     <system:String x:Key="PlayerTracker">Spielerliste</system:String>
-    <system:String x:Key="EncounterCurrent">Aktuelles Spiel</system:String>
+    <system:String x:Key="EncounterCurrent">Aktuelles Gefecht</system:String>
     <system:String x:Key="EncounterPeriod">Zeitraum</system:String>
-    <system:String x:Key="EncounterAllTime">Alle Zeiten</system:String>
+    <system:String x:Key="EncounterAllTime">Gesamter Zeitraum</system:String>
     <system:String x:Key="EncounterLast7">Letzte 7 Tage</system:String>
     <system:String x:Key="EncounterLast30">Letzte 30 Tage</system:String>
     <system:String x:Key="EncounterLast90">Letzte 90 Tage</system:String>
-    <system:String x:Key="EncounterRangeCount">In der Periode</system:String>
+    <system:String x:Key="EncounterRangeCount">Im Zeitraum</system:String>
     <system:String x:Key="EncounterSide">Seite</system:String>
     <system:String x:Key="EncounterTrack">Beobachten</system:String>
     <system:String x:Key="EncounterUntrack">Nicht mehr beobachten</system:String>
@@ -727,7 +730,7 @@
     <system:String x:Key="BattleReportPotential">Pot. Schaden</system:String>
     <system:String x:Key="EncounterTrackFailed">Die Liste der verfolgten Spieler konnte nicht gespeichert werden.</system:String>
     <system:String x:Key="PersonalReplayAdditional">Lokale Wiederholungen bestätigen {0} zusätzliche Zufallsgefechte außerhalb der Online-Berichterstattung. Siegrate, Schaden und die detaillierten Online-Tabellen nutzen Sie im Online-Beispiel.</system:String>
-    <system:String x:Key="PersonalReplayBxpDivisions">Wiederholen Sie BXP nach Division</system:String>
+    <system:String x:Key="PersonalReplayBxpDivisions">Basis-EP nach Division aus Replays</system:String>
     <system:String x:Key="OpenCurrentReplay">Replay ansehen</system:String>
     <system:String x:Key="ImportOtherReplay">Importieren Sie eine weitere Wiederholung</system:String>
     <system:String x:Key="BattleReportPlay">Im Spiel ansehen</system:String>
@@ -784,4 +787,5 @@
     <system:String x:Key="UpdateAvailable">Version {0} ist verfügbar.</system:String>
     <system:String x:Key="UpdateSoon">Version {0} ist verfügbar. Automatische Aktualisierung und Neustart in {1} Sekunden.</system:String>
     <system:String x:Key="UpdateSchedule">Kontrollen beim Start und stündlich. Benachrichtigungen bleiben aktiviert, wenn die automatische Installation deaktiviert ist.</system:String>
+    <system:String x:Key="UserGuide">Anleitung mit Bildern</system:String>
 </ResourceDictionary>

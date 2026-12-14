@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using System.Globalization;
 using System.IO;
 
@@ -45,7 +47,28 @@ namespace WaterQuality.Utils
             return count > 0 ? new string(result, 0, count) : name;
         }
 
+        // Each language is embedded separately so normal lookups load only the selected catalog.
+        private static readonly Dictionary<Language, Lazy<Dictionary<string, string[]>>> Names =
+            Enum.GetValues<Language>().Where(l => l != Language.AUTO).ToDictionary(l => l,
+                l => new Lazy<Dictionary<string, string[]>>(() =>
+                {
+                    using var stream = typeof(ShipInfoUtils).Assembly.GetManifestResourceStream($"shipnames.{l}.json")
+                        ?? throw new InvalidDataException($"Missing ship names for {l}");
+                    return JsonSerializer.Deserialize<Dictionary<string, string[]>>(stream)!;
+                }));
+
+        internal static Language ResolveShipLanguage(Language language, string interfaceLanguage) =>
+            LanguageExt.Resolve(language == Language.AUTO ? LanguageExt.GetLanguageByName(interfaceLanguage) : language);
+
         public static string GetShipNameByID(string ID, Language language, string? originalName = null)
+        {
+            var settings = Properties.Settings.Default;
+            return DisplayName(ID, ResolveShipLanguage(language, settings.Language),
+                settings.ShortShipNames, settings.TraditionalShipAliases, originalName);
+        }
+
+        internal static string DisplayName(string ID, Language language, bool useShortName, bool useAliases,
+            string? originalName = null)
         {
             string fallback = HasRecordedName(originalName) ? originalName! : ID is "" or "-1" ? "—" : $"ID {ID}";
             if (ShipInfo?["ships"]?[ID] is not JObject ship)
@@ -53,8 +76,11 @@ namespace WaterQuality.Utils
 
             string original = (string?)ship["name_en-us"] ?? fallback;
             string? simplified = (string?)ship["name_zh-cn"];
-            if (language == Language.AUTO) language = LanguageExt.GetLanguageByName(Properties.Settings.Default.Language);
-            return LanguageExt.Resolve(language) switch
+            if (!(language == Language.ZH_TW && useAliases) &&
+                Names[language].Value.TryGetValue(ID, out var names))
+                return names[useShortName ? 1 : 0];
+
+            return language switch
             {
                 Language.ZH_TW => (string?)ship["name_zh-tw"] ?? (string?)traditionalNames[ID]
                     ?? (simplified != null ? ToTraditionalChinese(simplified) : original),
@@ -123,14 +149,32 @@ namespace WaterQuality.Utils
             return key.ToString().TrimEnd();
         }
 
+        // Older archives may only contain a name. Keep the original lookup first and
+        // never infer an ID from ambiguous localized abbreviations.
+        private static readonly Lazy<Dictionary<string, string?>> LocalizedAliases = new(() =>
+        {
+            var aliases = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var catalog in Names.Values)
+            foreach (var (id, pair) in catalog.Value)
+            foreach (string name in pair)
+            {
+                string key = AliasKey(name);
+                if (!aliases.TryAdd(key, id) && aliases[key] != id) aliases[key] = null;
+            }
+            return aliases;
+        });
+
+        private static string? ArchivedId(string key) =>
+            ShipIdsByName.Value.TryGetValue(key, out var id) ? id : LocalizedAliases.Value.GetValueOrDefault(key);
+
         public static string? FindArchivedShipId(string name)
         {
             var normalized = AliasKey(name);
-            var id = ShipIdsByName.Value.GetValueOrDefault(normalized);
+            var id = ArchivedId(normalized);
             if (id != null) return id;
             int parenthesis = normalized.IndexOfAny(['(', '（']);
             return parenthesis > 0 && normalized[^1] is ')' or '）'
-                ? ShipIdsByName.Value.GetValueOrDefault(normalized[..parenthesis].TrimEnd())
+                ? ArchivedId(normalized[..parenthesis].TrimEnd())
                 : null;
         }
 

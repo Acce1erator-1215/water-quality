@@ -125,7 +125,10 @@
     <system:String x:Key="LabelGamePath">遊戲路徑</system:String>
     <system:String x:Key="LabelInterfaceLanguage">介面語言</system:String>
     <system:String x:Key="ShipNamesFollowInterface">跟隨介面語言</system:String>
-    <system:String x:Key="LabelShipNameLanguage">船名顯示語言</system:String>
+    <system:String x:Key="LabelShipNameLanguage">艦名語言</system:String>
+    <system:String x:Key="ShipNameDisplay">艦名顯示方式</system:String>
+    <system:String x:Key="ShortShipNamesLabel">使用官方簡稱</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">使用繁中社群慣用譯名</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">出錯時的<LineBreak/>最大重試次數</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">軟體版本</system:String>
     <system:String x:Key="LabelShipListVersion">船名列表版本</system:String>
@@ -447,13 +450,13 @@
     <system:String x:Key="Analysis">對戰分析</system:String>
     <system:String x:Key="DarkMode">深色模式</system:String>
     <system:String x:Key="Compact">戰績總覽</system:String>
-    <system:String x:Key="ColShip">戰艦</system:String>
+    <system:String x:Key="ColShip">艦艇</system:String>
     <system:String x:Key="ColBattles">場數</system:String>
     <system:String x:Key="ColWR">勝率</system:String>
     <system:String x:Key="ColDmg">平均傷害</system:String>
-    <system:String x:Key="ColSB">戰艦場數</system:String>
-    <system:String x:Key="ColSW">戰艦勝率</system:String>
-    <system:String x:Key="ColSD">戰艦傷害</system:String>
+    <system:String x:Key="ColSB">單艦場數</system:String>
+    <system:String x:Key="ColSW">單艦勝率</system:String>
+    <system:String x:Key="ColSD">單艦均傷</system:String>
     <system:String x:Key="WaitBattle">等待對戰</system:String>
     <system:String x:Key="WaitHint">進入對戰後會自動載入，也可以開啟重播檔。</system:String>
     <system:String x:Key="Summary">對戰摘要</system:String>
@@ -784,4 +787,5 @@
     <system:String x:Key="PersonalImportSharedReplay">匯入重播補齊基礎經驗</system:String>
     <system:String x:Key="PersonalSharedReplayImported">已接受 {0} 份隨機戰鬥重播，只計入所選帳號與期間的分數。</system:String>
     <system:String x:Key="PersonalSharedReplayFailed">無法開啟或匯入重播壓縮檔。</system:String>
+    <system:String x:Key="UserGuide">圖文使用手冊</system:String>
 </ResourceDictionary>

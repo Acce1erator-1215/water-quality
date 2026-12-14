@@ -30,8 +30,8 @@
     <system:String x:Key="WoWsNumbersServerUnavailable">На WoWS Numbers нет профилей этого сервера.</system:String>
     <system:String x:Key="WoWsNumbersPlayerNotFound">Публичный аккаунт этого игрока не найден.</system:String>
     <system:String x:Key="WoWsNumbersOpenFailed">Не удалось открыть WoWS Numbers. Повторите попытку позже.</system:String>
-    <system:String x:Key="AutomaticUpdates">Загружайте и устанавливайте обновления автоматически</system:String>
-    <system:String x:Key="CheckForUpdates">Проверьте наличие обновлений</system:String>
+    <system:String x:Key="AutomaticUpdates">Загружать и устанавливать обновления автоматически</system:String>
+    <system:String x:Key="CheckForUpdates">Проверить обновления</system:String>
     <system:String x:Key="ReportIssue">Сообщить о проблеме</system:String>
     <system:String x:Key="OpenIssueLog">Показать файл журнала</system:String>
     <system:String x:Key="ReportIssueHint">Войдите в GitHub и перетащите свой снимок экрана и файл Log.txt в тот же отчет. Отчеты и вложения являются общедоступными, поэтому сначала проверьте их на наличие личной информации.</system:String>
@@ -126,9 +126,12 @@
     <system:String x:Key="LabelInterfaceLanguage">Язык интерфейса</system:String>
     <system:String x:Key="ShipNamesFollowInterface">Как в интерфейсе</system:String>
     <system:String x:Key="LabelShipNameLanguage">Язык названий кораблей</system:String>
+    <system:String x:Key="ShipNameDisplay">Формат названий</system:String>
+    <system:String x:Key="ShortShipNamesLabel">Показывать сокращённые названия из игры</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">Использовать названия, принятые в сообществе игроков на традиционном китайском</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">Максимум повторов</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Версия программного обеспечения</system:String>
-    <system:String x:Key="LabelShipListVersion">Версия списка отгрузки</system:String>
+    <system:String x:Key="LabelShipListVersion">Версия списка кораблей</system:String>
     <system:String x:Key="LabelWinrateRangeSettings">Настройки диапазона винрейта</system:String>
     <system:String x:Key="LabelWinrateType">Используемый тип винрейта</system:String>
     <system:String x:Key="LabelColorStyle">Цвет Стиль</system:String>
@@ -141,9 +144,9 @@
     <system:String x:Key="LabelColumnVisibilityAccount">Аккаунт</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">Взвешенный</system:String>
     <system:String x:Key="LabelColumnVisibilityShip">Корабль</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Средн. по аккаунту Эксп.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Корабль в среднем. Эксп.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Корабль в среднем. Урон.</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Средний опыт аккаунта</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Средний опыт на корабле</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Средний урон на корабле</system:String>
     <system:String x:Key="LabelColumnVisibilityTag">Тег</system:String>
     <system:String x:Key="LabelFontSize">Размер шрифта</system:String>
     <system:String x:Key="LabelFontSizePlayerColumn">Столбец игрока</system:String>
@@ -177,9 +180,9 @@
     <system:String x:Key="LabelWeightedWinratePieChartShip">Корабль</system:String>
     <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">Шаг 2: </system:String>
     <system:String x:Key="LabelWeightedWinrateStep2Line1">Рассчитать взвешенный винрейт по</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line2">Взвешенный винрейт аккаунта и винрейт кораблей.</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Максимальный вес корабля, процент побед</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Корабельные бои максимального веса</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">Средневзвешенный процент побед аккаунта и корабля</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Максимальный вес процента побед на корабле</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Боёв на корабле для максимального веса</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Вклад каждого типа боя в взвешенный процент побед</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(Когда «Корабельные сражения» ≥ «Корабельные сражения при максимальном весе»)</system:String>
     <system:String x:Key="LabelAboutLine1">Это программное обеспечение полностью бесплатное и имеет открытый исходный код по лицензии MIT.</system:String>
@@ -353,27 +356,27 @@
     <system:String x:Key="ListItemAllyApeList">Союзники · Низкий % побед</system:String>
     <system:String x:Key="ListItemAllyUnicumList">Союзники · Уникум</system:String>
     <system:String x:Key="ListItemAllyHiddenList">Скрытый список союзников</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchList">Список наблюдения за союзниками</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchList">Список наблюдения за негативными союзниками</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchList">Список мошенников/ботов-союзников</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">Союзники · положительные отметки</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">Союзники · отрицательные отметки</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">Союзники · подозрения на читы или ботов</system:String>
     <system:String x:Key="ListItemAllyApeCount">Союзники · Низкий % побед (#)</system:String>
     <system:String x:Key="ListItemAllyUnicumCount">Союзники · Уникум (#)</system:String>
     <system:String x:Key="ListItemAllyHiddenCount">Союзник, скрытый граф</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchCount">Положительное количество просмотров союзников</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchCount">Отрицательное количество просмотров союзников</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchCount">Мошенник союзников / Количество просмотров ботов</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">Союзники · положительные отметки (Количество)</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">Союзники · отрицательные отметки (Количество)</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">Союзники · подозрения на читы или ботов (Количество)</system:String>
     <system:String x:Key="ListItemEnemyApeList">Противники · Низкий % побед</system:String>
     <system:String x:Key="ListItemEnemyUnicumList">Противники · Уникум</system:String>
     <system:String x:Key="ListItemEnemyHiddenList">Скрытый список врагов</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchList">Список наблюдения за врагами</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchList">Список наблюдения за врагами</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchList">Список наблюдения за врагами-мошенниками/ботами</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">Противники · положительные отметки</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">Противники · отрицательные отметки</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">Противники · подозрения на читы или ботов</system:String>
     <system:String x:Key="ListItemEnemyApeCount">Противники · Низкий % побед (#)</system:String>
     <system:String x:Key="ListItemEnemyUnicumCount">Противники · Уникум (#)</system:String>
     <system:String x:Key="ListItemEnemyHiddenCount">Скрытый счетчик врагов</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchCount">Положительное количество просмотров противника</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Отрицательное количество просмотров противника</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchCount">Число просмотров вражеских мошенников/ботов</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">Противники · положительные отметки (Количество)</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Противники · отрицательные отметки (Количество)</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">Противники · подозрения на читы или ботов (Количество)</system:String>
     <system:String x:Key="ListItemApeWinrateThreshold">Низкий % побед (%)</system:String>
     <system:String x:Key="ListItemUnicumWinrateThreshold">Уникум (%)</system:String>
 
@@ -381,11 +384,11 @@
     <system:String x:Key="ListItemClanTag">Клановый тег</system:String>
     <system:String x:Key="ListItemShipName">Название корабля</system:String>
     <system:String x:Key="ListItemAccountBattles">Битвы за аккаунты</system:String>
-    <system:String x:Key="ListItemShipBattles">Корабельные сражения</system:String>
+    <system:String x:Key="ListItemShipBattles">Боёв на корабле</system:String>
     <system:String x:Key="ListItemAccountWinrate">Винрейт аккаунта</system:String>
     <system:String x:Key="ListItemWeightedWinrate">Взвешенный винрейт</system:String>
-    <system:String x:Key="ListItemShipWinrate">Винрейт корабля</system:String>
-    <system:String x:Key="ListItemShipAvgDmg">Корабль в среднем. Урон</system:String>
+    <system:String x:Key="ListItemShipWinrate">Процент побед на корабле</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">Средний урон на корабле</system:String>
 
     <system:String x:Key="ChkBoxSecondaryServerEnabled">Вражеский сервер для межсерверных клановых боёв</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">Проверка обновлений при запуске</system:String>
@@ -410,9 +413,9 @@
     <system:String xml:space="preserve" x:Key="NotificationMessageScreenshotIsSavedTo">Скриншот сохраняется в </system:String>
     <system:String x:Key="NotificationMessagePeriod">.</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateDownloading">Идет загрузка обновления программного обеспечения, пожалуйста, подождите...</system:String>
-    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">Загружается обновление списка поставок, подождите...</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">Загружается обновление списка кораблей, подождите...</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateComplete">Обновление программного обеспечения завершено и будет закрыто. Запустите еще раз, чтобы использовать последнюю версию.</system:String>
-    <system:String x:Key="NotificationMessageShiplistUpdateComplete">Обновление списка поставок завершено.</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateComplete">Обновление списка кораблей завершено.</system:String>
     <system:String x:Key="NotificationMessageUpdateConnectionError">Не удалось подключиться к серверу обновлений. Пожалуйста, проверьте сетевое соединение или повторите попытку позже.</system:String>
     <system:String x:Key="NotificationMessageUpdateFileHashError">Файл, загруженный с сервера обновлений, поврежден. Пожалуйста, проверьте сетевое соединение или повторите попытку позже.</system:String>
 
@@ -423,13 +426,13 @@
     <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">Я обещаю, что НЕ буду отправлять сообщения, нарушающие Лицензионное соглашение и/или Правила игры и клана World of Warships, по общедоступным внутриигровым каналам.</system:String>
     <system:String x:Key="MsgBoxUpdate">Обновить</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateFound">Обнаружено обновление программного обеспечения.</system:String>
-    <system:String x:Key="MsgBoxShiplistUpdateFound">Обнаружено обновление списка поставок.</system:String>
-    <system:String x:Key="MsgBoxUpdatesNotFound">Программное обеспечение и список поставок обновлены.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateFound">Обнаружено обновление списка кораблей.</system:String>
+    <system:String x:Key="MsgBoxUpdatesNotFound">Программное обеспечение и список кораблей обновлены.</system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxCurrentVersion">Текущая версия: </system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxLatestVersion">Последняя версия: </system:String>
     <system:String x:Key="MsgBoxUpdateComfirm">Обновить?</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateComplete">Обновление программного обеспечения завершено и будет закрыто. Запустите еще раз, чтобы использовать последнюю версию.</system:String>
-    <system:String x:Key="MsgBoxShiplistUpdateComplete">Обновление списка поставок завершено.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateComplete">Обновление списка кораблей завершено.</system:String>
 
     <system:String x:Key="ContextMenuCopyPlayerStatistics">Копировать статистику игрока</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Подробности на официальном сайте WoWS.</system:String>
@@ -465,7 +468,7 @@
     <system:String x:Key="History">История боёв</system:String>
     <system:String x:Key="Export">Экспорт CSV</system:String>
     <system:String x:Key="Layout">Сменить состав команды</system:String>
-    <system:String x:Key="SearchMatches">Дата поиска, карта или корабль</system:String>
+    <system:String x:Key="SearchMatches">Дата, карта или корабль</system:String>
     <system:String x:Key="NoMatches">Нет совпадений</system:String>
     <system:String x:Key="HistoryModeFilter">Режим</system:String>
     <system:String x:Key="HistoryOutcomeFilter">Результат</system:String>
@@ -480,7 +483,7 @@
     <system:String x:Key="HistoryBattlePlanes">Сбито самолётов</system:String>
     <system:String x:Key="HistoryExportFailed">Не удалось сохранить историю матчей в формате CSV.</system:String>
     <system:String x:Key="HistoryDailyAllRandom">Ежедневные сводки включают все случайные бои в этот день.</system:String>
-    <system:String x:Key="AnalysisShipComparison">Сравнение классов кораблей</system:String>
+    <system:String x:Key="AnalysisShipComparison">Сравнение по классам кораблей</system:String>
     <system:String x:Key="AnalysisShipClass">Класс корабля</system:String>
     <system:String x:Key="AnalysisUnknownShipClass">Неизвестный класс</system:String>
     <system:String x:Key="AnalysisClassSummary">Корабли: {0} · {1} WR ({2}/{0})</system:String>
@@ -490,7 +493,7 @@
     <system:String x:Key="LayoutShort">Макет</system:String>
     <system:String x:Key="NoSearchResults">Нет подходящих боев</system:String>
     <system:String x:Key="ClearSearch">Очистить поиск</system:String>
-    <system:String x:Key="MatchCount">{0} совпадений</system:String>
+    <system:String x:Key="MatchCount">Боёв — {0}</system:String>
     <system:String x:Key="SidebarResize">Перетащите, чтобы изменить размер навигации</system:String>
     <system:String x:Key="ZoomOutHint">Уменьшить масштаб</system:String>
     <system:String x:Key="ZoomInHint">Увеличить масштаб</system:String>
@@ -510,7 +513,7 @@
     <system:String x:Key="PresetIndigo">Сумеречный индиго</system:String>
     <system:String x:Key="AppearanceTypography">Шрифты и размер</system:String>
     <system:String x:Key="UseCustomFont">Использовать собственный шрифт</system:String>
-    <system:String x:Key="FontSample">Статистика команды · Разрушительный удар ds(202)</system:String>
+    <system:String x:Key="FontSample">Статистика команды · Сокрушительный удар ds(202)</system:String>
     <system:String x:Key="AppearanceBackground">Фон и прозрачность</system:String>
     <system:String x:Key="UseBackgroundColor">Пользовательский цвет</system:String>
     <system:String x:Key="ChooseBackgroundColor">Выберите цвет…</system:String>
@@ -522,7 +525,7 @@
     <system:String x:Key="InvalidBackgroundImage">Выберите читаемое изображение PNG, JPEG, BMP, GIF или TIFF.</system:String>
     <system:String x:Key="BackgroundImageLabel">Фоновое изображение</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Показывать число достижений «Сокрушительный удар»</system:String>
-    <system:String x:Key="DevastatingStrikesTotal">Общая сумма текущего счета для Devasting Strike</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">Всего достижений «Сокрушительный удар» на аккаунте</system:String>
     <system:String x:Key="KarmaLabel">Карма</system:String>
     <system:String x:Key="HideSidebar">Скрыть боковую панель</system:String>
     <system:String x:Key="ShowSidebar">Показать боковую панель</system:String>
@@ -570,7 +573,7 @@
     <system:String x:Key="PersonalLoadingOnlineHistory">Проверяем историю боев и локальные повторы…</system:String>
     <system:String x:Key="PersonalOnlineCoverage">Ночная история Battle Intel · Только случайные бои. Недоступные метрики обозначаются знаком —.</system:String>
     <system:String x:Key="PersonalOnlinePartial">Ночная история Battle Intel · Частичное освещение. Даты и итоги отражают доступные данные о случайных боях.</system:String>
-    <system:String x:Key="PersonalOnlineDayCoverage">Ночная история Battle Intel · Частичное освещение. Все три дивизии случайных боев задействованы в течение {0}/{1} запрошенных календарных дней.</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">Battle Intel · Дни с данными о случайных боях в одиночку, вдвоём и втроём — {0} из {1}.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">Доступные даты: {0}</system:String>
     <system:String x:Key="PersonalOnlineShipCoverage">Подробности о кораблях охватывают сражения {0}/{1}.</system:String>
     <system:String x:Key="PersonalOnlineMissingFields">Фракции показывают бои с данными/общее количество боёв. — означает, что в источнике отсутствуют проверенные результаты за этот период.</system:String>
@@ -583,7 +586,7 @@
     <system:String x:Key="PersonalAverageBxp">Средний BXP {0}</system:String>
     <system:String x:Key="PersonalSnapshotBxp">Vortex · {2} – {3} · Средний чистый опыт за {1} боёв — {0}</system:String>
     <system:String x:Key="PersonalReplayBxp">Табло локальных повторов · ср. {0} BXP в {1} записанных боях</system:String>
-    <system:String x:Key="PersonalReplayBxpShips">Воспроизведение BXP на корабле</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">Чистый опыт по кораблям из реплеев</system:String>
     <system:String x:Key="PersonalTableBxpCoverage">Наведите указатель мыши на BXP, чтобы увидеть, в скольких боях подтверждены результаты.</system:String>
     <system:String x:Key="PersonalOnlineBxpUnavailable">Онлайн-история не включает BXP. У этого игрока нет доступных для чтения результатов локальных повторов за выбранный период.</system:String>
     <system:String x:Key="PersonalCheckingReplayBxp">Проверяю табло местных повторов…</system:String>
@@ -597,7 +600,7 @@
     <system:String x:Key="PersonalUseSnapshot">Сравнить с выбранным</system:String>
     <system:String x:Key="PersonalSnapshotIncompatible">Выбранный снимок невозможно сравнить с последними счетчиками. Выберите другой снимок или недавний период.</system:String>
     <system:String x:Key="PersonalLifetimeBattles">Битвы на всю жизнь</system:String>
-    <system:String x:Key="PersonalSnapshotDivisionCoverage">Подробности о дивизии охватывают сражения {0}/{1}.</system:String>
+    <system:String x:Key="PersonalSnapshotDivisionCoverage">Есть данные об отрядах для {0} из {1} боёв.</system:String>
     <system:String x:Key="PersonalOnlineRecent">Показать онлайн-историю</system:String>
     <system:String x:Key="PersonalShowSnapshots">Показать снимки Vortex</system:String>
     <system:String x:Key="PersonalImportIsac">Импортировать снимок ISAC</system:String>
@@ -611,7 +614,7 @@
     <system:String x:Key="PersonalResults">Результаты</system:String>
     <system:String x:Key="PersonalServer">Сервер</system:String>
     <system:String x:Key="PersonalQuery">Посмотреть статистику</system:String>
-    <system:String x:Key="PersonalOverallSource">Публичные игровые данные на всю жизнь. Случайные бои и дивизии.</system:String>
+    <system:String x:Key="PersonalOverallSource">Открытая статистика случайных боёв за всё время, включая бои в отрядах.</system:String>
     <system:String x:Key="PersonalMode">Отряд</system:String>
     <system:String x:Key="PersonalWins">Победы</system:String>
     <system:String x:Key="PersonalRandom">Все случайные бои</system:String>
@@ -628,12 +631,12 @@
     <system:String x:Key="PersonalRating">PR</system:String>
     <system:String x:Key="PersonalPlanes">Сбито за бой</system:String>
     <system:String x:Key="PersonalByDivision">Соло и в отряде</system:String>
-    <system:String x:Key="PersonalDivisionUnknown">Дивизия не записана</system:String>
+    <system:String x:Key="PersonalDivisionUnknown">Нет данных об отряде</system:String>
     <system:String x:Key="PersonalByShip">По кораблям</system:String>
     <system:String x:Key="PersonalByClass">По классам кораблей</system:String>
     <system:String x:Key="PersonalByTier">Бои по уровням</system:String>
     <system:String x:Key="PersonalShipClass">Класс корабля</system:String>
-    <system:String x:Key="PersonalNoShipStats">Подробности о корабле недоступны.</system:String>
+    <system:String x:Key="PersonalNoShipStats">Нет данных о корабле.</system:String>
     <system:String x:Key="PersonalDestroyer">Эсминец</system:String>
     <system:String x:Key="PersonalCruiser">Крейсер</system:String>
     <system:String x:Key="PersonalBattleship">Линкор</system:String>
@@ -664,7 +667,7 @@
     <system:String x:Key="EncounterSearch">Поиск имен</system:String>
     <system:String x:Key="EncounterClan">Клан</system:String>
     <system:String x:Key="EncounterCount">Встреч</system:String>
-    <system:String x:Key="EncounterElapsed">Время с момента последней встречи</system:String>
+    <system:String x:Key="EncounterElapsed">С последней встречи</system:String>
     <system:String x:Key="EncounterLastSeen">Последняя встреча</system:String>
     <system:String x:Key="EncounterExplanation">Учитываются обе команды и исключается ваш собственный аккаунт. Каждый игрок или клан засчитывается один раз за бой. Записанные теги клана имеют приоритет. Реплеи без тега могут использовать клан на момент поиска.</system:String>
     <system:String x:Key="EncounterSelectAccount">Сначала выберите игровой аккаунт.</system:String>
@@ -673,8 +676,8 @@
     <system:String x:Key="EncounterNoResults">Нет подходящих имен.</system:String>
     <system:String x:Key="EncounterFailed">Невозможно прочитать историю столкновений.</system:String>
     <system:String x:Key="EncounterDaysAgo">{0} д. {1} ч. назад</system:String>
-    <system:String x:Key="EncounterHoursAgo">{0}ч {1}м назад</system:String>
-    <system:String x:Key="EncounterMinutesAgo">{0} м назад</system:String>
+    <system:String x:Key="EncounterHoursAgo">{0} ч {1} мин назад</system:String>
+    <system:String x:Key="EncounterMinutesAgo">{0} мин назад</system:String>
     <system:String x:Key="EncounterJustNow">Менее 1 минуты назад</system:String>
     <system:String x:Key="BattleChat">Чат боя</system:String>
     <system:String x:Key="BattleChatLoading">Чтение повтора чата…</system:String>
@@ -699,9 +702,9 @@
     <system:String x:Key="HistoryRestoreWrongMatch">Выбранный повтор имеет другую дату, игрока или корабль.</system:String>
     <system:String x:Key="HistoryRestoreFailed">Не удалось сохранить отчет о бое этого повтора.</system:String>
     <system:String x:Key="PlayerTracker">Встречи</system:String>
-    <system:String x:Key="EncounterCurrent">Текущий матч</system:String>
+    <system:String x:Key="EncounterCurrent">Текущий бой</system:String>
     <system:String x:Key="EncounterPeriod">Период</system:String>
-    <system:String x:Key="EncounterAllTime">Все время</system:String>
+    <system:String x:Key="EncounterAllTime">За всё время</system:String>
     <system:String x:Key="EncounterLast7">Последние 7 дней</system:String>
     <system:String x:Key="EncounterLast30">Последние 30 дней</system:String>
     <system:String x:Key="EncounterLast90">Последние 90 дней</system:String>
@@ -727,7 +730,7 @@
     <system:String x:Key="BattleReportPotential">Потенциальный урон</system:String>
     <system:String x:Key="EncounterTrackFailed">Не удалось сохранить список отслеживаемых игроков.</system:String>
     <system:String x:Key="PersonalReplayAdditional">Локальные повторы подтверждают дополнительные случайные бои ({0}) за пределами онлайн-трансляции. Процент побед, урон и подробные онлайн-таблицы основаны на онлайн-образце.</system:String>
-    <system:String x:Key="PersonalReplayBxpDivisions">Воспроизвести BXP по делению</system:String>
+    <system:String x:Key="PersonalReplayBxpDivisions">Чистый опыт по отрядам из реплеев</system:String>
     <system:String x:Key="OpenCurrentReplay">Смотреть реплей</system:String>
     <system:String x:Key="ImportOtherReplay">Импортировать другой повтор</system:String>
     <system:String x:Key="BattleReportPlay">Смотреть в игре</system:String>
@@ -784,4 +787,5 @@
     <system:String x:Key="UpdateAvailable">Доступна версия {0}.</system:String>
     <system:String x:Key="UpdateSoon">Доступна версия {0}. Автоматическое обновление и перезапуск через {1} секунд.</system:String>
     <system:String x:Key="UpdateSchedule">Проверки при запуске и ежечасно. Уведомления остаются включенными, если автоматическая установка отключена.</system:String>
+    <system:String x:Key="UserGuide">Руководство с иллюстрациями</system:String>
 </ResourceDictionary>

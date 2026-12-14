@@ -497,7 +497,7 @@
                 <Path Style="{StaticResource ShipClassGlyph}" Width="19" Height="10" HorizontalAlignment="Left"
                       Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource ShipMark}"/>
                 <TextBlock Grid.Column="1" TextAlignment="Center" VerticalAlignment="Center" Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/>
-                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ShipName}" FontWeight="Normal" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ShipName}" FontWeight="Normal" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
             </Grid>
         </DataTemplate>
     </Window.Resources>

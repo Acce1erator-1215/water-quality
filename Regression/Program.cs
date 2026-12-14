@@ -409,6 +409,9 @@ internal static class Program
 
         string catalog = Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json");
         ShipInfoUtils.ReadShipInfoFile(catalog);
+        var prefs = WaterQuality.Properties.Settings.Default;
+        bool oldAliases = prefs.TraditionalShipAliases;
+        prefs.TraditionalShipAliases = true;
         Check(ShipInfoUtils.GetShipNameByID("3539940816", Language.ZH_TW) == "故土", "Rodina Traditional Chinese");
         Check(ShipInfoUtils.GetShipNameByID("3298768880", Language.ZH_TW) == "新澤西 • 黑龍", "New Jersey BF uses its requested Traditional Chinese name");
         Check(ShipInfoUtils.GetShipNameByID("3539940816", Language.EN_US) == "Rodina", "Rodina original name");
@@ -435,6 +438,7 @@ internal static class Program
         Check(HistoryRow.FromCells(recoveredRows[0][1]) is { ShipId: "3529455600", Tier: "10", ShipType: "Battleship" },
             "A matching replay provides the authoritative ship ID");
         Check(recoveredRows[1][0][1] == "Original custom ship", "Preserve the recorded name for unknown ships");
+        prefs.TraditionalShipAliases = oldAliases;
         Check(RosterOrdering.GroupShips(new[] { ("a", "Ship1"), ("b", "Ship2"), ("c", "Ship1") }, row => row.Item2)
             .Select(row => row.Item1).SequenceEqual(new[] { "a", "c", "b" }), "Identical ships stay adjacent");
         var a = new Player("Alpha", Server.ASIA, "0", "3539940816") { AccountWinrate = 0.5, DevastatingStrikeCount = 202, Karma = -1, CurrentKarma = 44 };
@@ -1353,11 +1357,19 @@ internal static class Program
     {
         var app = new WaterQuality.App();
         app.InitializeComponent();
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var dictionaries = app.Resources.MergedDictionaries;
         var baseline = dictionaries[0];
         var languages = Enum.GetValues<Language>();
         var settings = WaterQuality.Properties.Settings.Default;
         var previous = settings.Language;
+        var previousShip = settings.ShipNameLanguage;
+        var shortNames = settings.ShortShipNames;
+        var aliases = settings.TraditionalShipAliases;
+        var ids = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json")))["ships"]!.Children<JProperty>().Select(p => p.Name).ToArray();
+        settings.TraditionalShipAliases = false;
+        settings.ShortShipNames = false;
+        settings.ShipNameLanguage = "EN_US";
         try
         {
             foreach (var language in languages)
@@ -1383,14 +1395,70 @@ internal static class Program
                 var dialog = new WaterQuality.ConfigWindow();
                 var combo = (ComboBox)dialog.FindName("ComboBoxInterfaceLanguage");
                 Check(combo.Items.Count == languages.Length && (string)combo.SelectedValue == code, code + " selector");
+                var shipCombo = (ComboBox)dialog.FindName("ComboBoxShipNameLanguage");
+                var preview = (TextBlock)dialog.FindName("ShipNamePreview");
+                Check(shipCombo.Items.Count == languages.Length && (string)shipCombo.SelectedValue == "EN_US"
+                    && preview.Text.StartsWith("Yamato") && preview.Text.Contains("Vittorio Veneto"), code + " English override");
+                shipCombo.SelectedValue = "AUTO";
+                Check(preview.Text.StartsWith(ShipInfoUtils.GetShipNameByID("4276041424", Language.AUTO)), code + " follows UI");
+                Check((string)combo.SelectedValue == code, code + " independent selection");
+                using var stream = typeof(ShipInfoUtils).Assembly.GetManifestResourceStream($"shipnames.{code}.json")!;
+                var names = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string[]>>(stream)!;
+                Check(names.Count == ids.Length, code + " catalog size");
+                foreach (bool abbreviated in new[] { false, true })
+                {
+                    settings.ShortShipNames = abbreviated;
+                    foreach (var id in ids)
+                    {
+                        string expected = names[id][abbreviated ? 1 : 0];
+                        Check(!string.IsNullOrWhiteSpace(expected) && ShipInfoUtils.GetShipNameByID(id, Language.AUTO) == expected,
+                            $"{code} ship {id}");
+                    }
+                }
+                settings.ShortShipNames = false;
+                foreach (var choice in languages)
+                {
+                    shipCombo.SelectedValue = choice.ToString();
+                    Check(preview.Text.StartsWith(ShipInfoUtils.GetShipNameByID("4276041424", choice)), $"{code} {choice}");
+                }
+                shipCombo.SelectedValue = "ZH_TW";
+                dialog.ShowActivated = false;
+                dialog.ShowInTaskbar = false;
+                dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+                dialog.Left = dialog.Top = -20000;
+                dialog.Width = 800;
+                dialog.Height = 500;
+                dialog.Show();
                 var tabs = (TabControl)dialog.FindName("SettingsTabs");
                 for (int i = 0; i < tabs.Items.Count; i++)
                 {
                     tabs.SelectedIndex = i;
-                    dialog.ApplyTemplate();
-                    dialog.Measure(new Size(940, 706));
-                    dialog.Arrange(new Rect(0, 0, 940, 706));
+                    dialog.UpdateLayout();
+                    Check(((FrameworkElement)dialog.Content).ActualWidth > 0, code + " settings layout");
                 }
+                bool opened = false;
+                dialog.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+                {
+                    var guide = dialog.OwnedWindows.OfType<WaterQuality.UserGuideWindow>().Single();
+                    try
+                    {
+                        var viewer = (ScrollViewer)guide.Content;
+                        var body = (StackPanel)viewer.Content;
+                        Check(guide.Title.Contains((string)strings["UserGuide"]), code + " guide language");
+                        foreach (var width in new[] { 740, 1100 })
+                        {
+                            guide.Width = width;
+                            guide.UpdateLayout();
+                            var pictures = body.Children.OfType<Image>().ToArray();
+                            Check(pictures.Length == 5 && pictures.All(img => img.ActualHeight > 60 &&
+                                img.ActualWidth <= body.ActualWidth + 1 && img.Source.Width > 700), code + " guide layout");
+                        }
+                        opened = true;
+                    }
+                    finally { guide.Close(); }
+                }));
+                ((Button)dialog.FindName("UserGuideButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(opened, code + " guide button");
                 Console.WriteLine($"{code}: {strings.Count} resources, {combo.Text}, {strings["PersonalRecent"]}");
                 dialog.Close();
             }
@@ -1398,6 +1466,9 @@ internal static class Program
         finally
         {
             settings.Language = previous;
+            settings.ShipNameLanguage = previousShip;
+            settings.ShortShipNames = shortNames;
+            settings.TraditionalShipAliases = aliases;
             app.Shutdown();
         }
     }

@@ -2,7 +2,7 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · **Español**
 
-[Descargar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest)
+[Descargar para Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [Guía ilustrada](manual/es-es.md)
 
 Compara los equipos, revisa el marcador de una batalla o consulta el rendimiento reciente de un jugador. La aplicación lee las repeticiones del juego sin programas adicionales.
 

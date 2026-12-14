@@ -2,7 +2,7 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · [Français](README.fr.md) · **Deutsch** · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[Für Windows herunterladen](https://github.com/Acce1erator-1215/water-quality/releases/latest)
+[Für Windows herunterladen](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [Anleitung mit Bildern](manual/de-de.md)
 
 Vergleiche beide Teams, werte Replays aus und sieh dir die letzten Gefechte eines Spielers an. Für die Auswertung brauchst du keinen zusätzlichen Replay-Viewer.
 

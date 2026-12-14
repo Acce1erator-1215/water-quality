@@ -2,7 +2,7 @@
 
 [繁體中文](../README.md) · [English](README.en.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Русский](README.ru.md) · **Français** · [Deutsch](README.de.md) · [한국어](README.ko.md) · [Português (Brasil)](README.pt-BR.md) · [Español](README.es.md)
 
-[Télécharger pour Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest)
+[Télécharger pour Windows](https://github.com/Acce1erator-1215/water-quality/releases/latest) · [Guide illustré](manual/fr-fr.md)
 
 Comparez les deux équipes, revenez sur une bataille à partir de son replay ou consultez les résultats récents d’un joueur. Aucun autre logiciel d’analyse de replays n’est nécessaire.
 

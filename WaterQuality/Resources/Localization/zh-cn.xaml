@@ -3,7 +3,7 @@
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <FontFamily x:Key="InterfaceFont">Microsoft YaHei UI, Segoe UI</FontFamily>
     <system:String x:Key="WindowTitleConfig">设置</system:String>
-    <system:String x:Key="WindowTitleWaterQuality">水質檢測器</system:String>
+    <system:String x:Key="WindowTitleWaterQuality">水质检测器</system:String>
 
     <system:String x:Key="DataGridHeaderPlayer">玩家</system:String>
     <system:String x:Key="DataGridHeaderStatisticsAccount">账号</system:String>
@@ -125,7 +125,10 @@
     <system:String x:Key="LabelGamePath">游戏路径</system:String>
     <system:String x:Key="LabelInterfaceLanguage">界面语言</system:String>
     <system:String x:Key="ShipNamesFollowInterface">跟随界面语言</system:String>
-    <system:String x:Key="LabelShipNameLanguage">船名显示语言</system:String>
+    <system:String x:Key="LabelShipNameLanguage">舰名语言</system:String>
+    <system:String x:Key="ShipNameDisplay">舰名显示方式</system:String>
+    <system:String x:Key="ShortShipNamesLabel">使用官方简称</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">使用繁体中文社区常用译名</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right">出错时的<LineBreak/>最大重试次数</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">软件版本</system:String>
     <system:String x:Key="LabelShipListVersion">船名列表版本</system:String>
@@ -784,4 +787,5 @@
     <system:String x:Key="PersonalImportSharedReplay">导入回放补齐基础经验</system:String>
     <system:String x:Key="PersonalSharedReplayImported">已接受 {0} 份随机战回放，只计入所选账号与期间的分数。</system:String>
     <system:String x:Key="PersonalSharedReplayFailed">无法开启或导入回放压缩包。</system:String>
+    <system:String x:Key="UserGuide">图文使用指南</system:String>
 </ResourceDictionary>

@@ -31,7 +31,7 @@
     <system:String x:Key="WoWsNumbersPlayerNotFound">A conta pública deste jogador não foi encontrada.</system:String>
     <system:String x:Key="WoWsNumbersOpenFailed">Não foi possível abrir o WoWS Numbers. Tente novamente mais tarde.</system:String>
     <system:String x:Key="AutomaticUpdates">Baixe e instale atualizações automaticamente</system:String>
-    <system:String x:Key="CheckForUpdates">Verifique se há atualizações</system:String>
+    <system:String x:Key="CheckForUpdates">Verificar atualizações</system:String>
     <system:String x:Key="ReportIssue">Informar um problema</system:String>
     <system:String x:Key="OpenIssueLog">Mostrar arquivo de log</system:String>
     <system:String x:Key="ReportIssueHint">Faça login no GitHub e arraste sua captura de tela e Log.txt para o mesmo relatório. Os relatórios e anexos são públicos, portanto, verifique primeiro as informações pessoais deles.</system:String>
@@ -126,6 +126,9 @@
     <system:String x:Key="LabelInterfaceLanguage">Idioma da interface</system:String>
     <system:String x:Key="ShipNamesFollowInterface">Igual ao da interface</system:String>
     <system:String x:Key="LabelShipNameLanguage">Idioma dos nomes dos navios</system:String>
+    <system:String x:Key="ShipNameDisplay">Formato dos nomes</system:String>
+    <system:String x:Key="ShortShipNamesLabel">Usar os nomes abreviados do jogo</system:String>
+    <system:String x:Key="TraditionalShipAliasesLabel">Usar os nomes adotados pela comunidade em chinês tradicional</system:String>
     <TextBlock x:Key="LabelMaximumRetryAttemptsOnError" TextAlignment="Right" TextWrapping="Wrap">Máximo de tentativas</TextBlock>
     <system:String x:Key="LabelSoftwareVersion">Versão do software</system:String>
     <system:String x:Key="LabelShipListVersion">Versão da lista de navios</system:String>
@@ -141,9 +144,9 @@
     <system:String x:Key="LabelColumnVisibilityAccount">Conta</system:String>
     <system:String x:Key="LabelColumnVisibilityWeighted">Ponderado</system:String>
     <system:String x:Key="LabelColumnVisibilityShip">Navio</system:String>
-    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">Média da conta Exp.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgExp">Média do navio Exp.</system:String>
-    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Média do navio Dmg.</system:String>
+    <system:String x:Key="LabelColumnVisibilityAccountAvgExp">XP média da conta</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgExp">XP média com o navio</system:String>
+    <system:String x:Key="LabelColumnVisibilityShipAvgDmg">Dano médio com o navio</system:String>
     <system:String x:Key="LabelColumnVisibilityTag">Etiqueta</system:String>
     <system:String x:Key="LabelFontSize">Tamanho da fonte</system:String>
     <system:String x:Key="LabelFontSizePlayerColumn">Coluna do Jogador</system:String>
@@ -177,9 +180,9 @@
     <system:String x:Key="LabelWeightedWinratePieChartShip">Navio</system:String>
     <system:String xml:space="preserve" x:Key="LabelWeightedWinrateStep2">Etapa 2: </system:String>
     <system:String x:Key="LabelWeightedWinrateStep2Line1">Calcular Winrate ponderado por</system:String>
-    <system:String x:Key="LabelWeightedWinrateStep2Line2">Winrate de conta ponderado e Winrate de navio.</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Peso máximo da Winrate do navio</system:String>
-    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Batalhas de navios com peso máximo</system:String>
+    <system:String x:Key="LabelWeightedWinrateStep2Line2">Média ponderada das taxas de vitória da conta e do navio</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipMaxWeight">Peso máximo da taxa de vitórias do navio</system:String>
+    <system:String x:Key="LabelWeightedWinrateShipBattlesAtMaxWeight">Batalhas com o navio para atingir o peso máximo</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine1">Contribuição de cada tipo de batalha para a taxa de vitórias ponderada</system:String>
     <system:String x:Key="LabelWeightedWinratePieChartDescriptionLine2">(Quando Batalhas Navais ≥ Batalhas Navais com Peso Máximo)</system:String>
     <system:String x:Key="LabelAboutLine1">Este software é totalmente gratuito e de código aberto sob a licença do MIT.</system:String>
@@ -353,27 +356,27 @@
     <system:String x:Key="ListItemAllyApeList">Aliados · Baixo índice de vitórias</system:String>
     <system:String x:Key="ListItemAllyUnicumList">Aliados · Unicum</system:String>
     <system:String x:Key="ListItemAllyHiddenList">Lista Oculta de Aliados</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchList">Lista de observação positiva do aliado</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchList">Lista de observação negativa do aliado</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchList">Lista de observação de bots/trapaceiros de aliados</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchList">Aliados · marcações positivas</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchList">Aliados · marcações negativas</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchList">Aliados · suspeita de trapaça ou bot</system:String>
     <system:String x:Key="ListItemAllyApeCount">Aliados · Baixo índice de vitórias (#)</system:String>
     <system:String x:Key="ListItemAllyUnicumCount">Aliados · Unicum (#)</system:String>
     <system:String x:Key="ListItemAllyHiddenCount">Contagem oculta de aliados</system:String>
-    <system:String x:Key="ListItemAllyPositiveWatchCount">Contagem de observação positiva do aliado</system:String>
-    <system:String x:Key="ListItemAllyNegtiveWatchCount">Contagem de observação negativa de aliados</system:String>
-    <system:String x:Key="ListItemAllyCheaterWatchCount">Contagem de relógios de aliados/bots</system:String>
+    <system:String x:Key="ListItemAllyPositiveWatchCount">Aliados · marcações positivas (Total)</system:String>
+    <system:String x:Key="ListItemAllyNegtiveWatchCount">Aliados · marcações negativas (Total)</system:String>
+    <system:String x:Key="ListItemAllyCheaterWatchCount">Aliados · suspeita de trapaça ou bot (Total)</system:String>
     <system:String x:Key="ListItemEnemyApeList">Inimigos · Baixo índice de vitórias</system:String>
     <system:String x:Key="ListItemEnemyUnicumList">Inimigos · Unicum</system:String>
     <system:String x:Key="ListItemEnemyHiddenList">Lista Oculta de Inimigos</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchList">Lista de observação positiva do inimigo</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchList">Lista de observação negativa do inimigo</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchList">Lista de observação de bots/trapaceiros inimigos</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchList">Adversários · marcações positivas</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchList">Adversários · marcações negativas</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchList">Adversários · suspeita de trapaça ou bot</system:String>
     <system:String x:Key="ListItemEnemyApeCount">Inimigos · Baixo índice de vitórias (#)</system:String>
     <system:String x:Key="ListItemEnemyUnicumCount">Inimigos · Unicum (#)</system:String>
     <system:String x:Key="ListItemEnemyHiddenCount">Contagem oculta do inimigo</system:String>
-    <system:String x:Key="ListItemEnemyPositiveWatchCount">Contagem de observação positiva do inimigo</system:String>
-    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Contagem de observação negativa do inimigo</system:String>
-    <system:String x:Key="ListItemEnemyCheaterWatchCount">Contagem de relógios de trapaceiros/bots inimigos</system:String>
+    <system:String x:Key="ListItemEnemyPositiveWatchCount">Adversários · marcações positivas (Total)</system:String>
+    <system:String x:Key="ListItemEnemyNegtiveWatchCount">Adversários · marcações negativas (Total)</system:String>
+    <system:String x:Key="ListItemEnemyCheaterWatchCount">Adversários · suspeita de trapaça ou bot (Total)</system:String>
     <system:String x:Key="ListItemApeWinrateThreshold">Baixo índice de vitórias (%)</system:String>
     <system:String x:Key="ListItemUnicumWinrateThreshold">Unicum (%)</system:String>
 
@@ -381,11 +384,11 @@
     <system:String x:Key="ListItemClanTag">Etiqueta do clã</system:String>
     <system:String x:Key="ListItemShipName">Nome do navio</system:String>
     <system:String x:Key="ListItemAccountBattles">Batalhas de conta</system:String>
-    <system:String x:Key="ListItemShipBattles">Batalhas de Navios</system:String>
+    <system:String x:Key="ListItemShipBattles">Batalhas com o navio</system:String>
     <system:String x:Key="ListItemAccountWinrate">Taxa de vitória da conta</system:String>
     <system:String x:Key="ListItemWeightedWinrate">Taxa de vitória ponderada</system:String>
-    <system:String x:Key="ListItemShipWinrate">Taxa de vitória do navio</system:String>
-    <system:String x:Key="ListItemShipAvgDmg">Média do navio Dano</system:String>
+    <system:String x:Key="ListItemShipWinrate">Taxa de vitórias com o navio</system:String>
+    <system:String x:Key="ListItemShipAvgDmg">Dano médio com o navio</system:String>
 
     <system:String x:Key="ChkBoxSecondaryServerEnabled">Servidor inimigo para batalhas de clãs entre servidores</system:String>
     <system:String x:Key="ChkBoxCheckForUpdatesOnStartup">Verifique se há atualizações na inicialização</system:String>
@@ -410,9 +413,9 @@
     <system:String xml:space="preserve" x:Key="NotificationMessageScreenshotIsSavedTo">A captura de tela é salva em </system:String>
     <system:String x:Key="NotificationMessagePeriod">.</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateDownloading">Baixando a atualização do software, aguarde...</system:String>
-    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">Baixando a atualização da lista de envio, aguarde...</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateDownloading">Baixando a atualização da lista de navios, aguarde...</system:String>
     <system:String x:Key="NotificationMessageSoftwareUpdateComplete">A atualização do software foi concluída e será encerrada. Execute novamente para usar a versão mais recente.</system:String>
-    <system:String x:Key="NotificationMessageShiplistUpdateComplete">Atualização da lista de envio concluída.</system:String>
+    <system:String x:Key="NotificationMessageShiplistUpdateComplete">Atualização da lista de navios concluída.</system:String>
     <system:String x:Key="NotificationMessageUpdateConnectionError">A conexão com o servidor de atualização falhou. Verifique sua conexão de rede ou tente novamente mais tarde.</system:String>
     <system:String x:Key="NotificationMessageUpdateFileHashError">O arquivo baixado do servidor de atualização está corrompido. Verifique sua conexão de rede ou tente novamente mais tarde.</system:String>
 
@@ -423,13 +426,13 @@
     <system:String x:Key="MsgBoxOutputTextboxUnlockConfirmation">Prometo que NÃO enviarei nenhuma mensagem que viole o EULA e/ou as Regras de Jogo e Clã do World of Warships nos canais públicos do jogo.</system:String>
     <system:String x:Key="MsgBoxUpdate">Atualizar</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateFound">Atualização de software encontrada.</system:String>
-    <system:String x:Key="MsgBoxShiplistUpdateFound">Atualização da lista de envio encontrada.</system:String>
-    <system:String x:Key="MsgBoxUpdatesNotFound">O software e a lista de envio estão atualizados.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateFound">Atualização da lista de navios encontrada.</system:String>
+    <system:String x:Key="MsgBoxUpdatesNotFound">O software e a lista de navios estão atualizados.</system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxCurrentVersion">Versão atual: </system:String>
     <system:String xml:space="preserve" x:Key="MsgBoxLatestVersion">Versão mais recente: </system:String>
     <system:String x:Key="MsgBoxUpdateComfirm">Atualizar?</system:String>
     <system:String x:Key="MsgBoxSoftwareUpdateComplete">A atualização do software foi concluída e será encerrada. Execute novamente para usar a versão mais recente.</system:String>
-    <system:String x:Key="MsgBoxShiplistUpdateComplete">Atualização da lista de envio concluída.</system:String>
+    <system:String x:Key="MsgBoxShiplistUpdateComplete">Atualização da lista de navios concluída.</system:String>
 
     <system:String x:Key="ContextMenuCopyPlayerStatistics">Copiar estatísticas do jogador</system:String>
     <system:String x:Key="ContextMenuCheckOnWoWSOfficialSite">Verifique os detalhes no site oficial do WoWS</system:String>
@@ -465,7 +468,7 @@
     <system:String x:Key="History">Histórico</system:String>
     <system:String x:Key="Export">Exportar CSV</system:String>
     <system:String x:Key="Layout">Trocar arranjo de equipe</system:String>
-    <system:String x:Key="SearchMatches">Data de pesquisa, mapa ou navio</system:String>
+    <system:String x:Key="SearchMatches">Data, mapa ou navio</system:String>
     <system:String x:Key="NoMatches">Nenhuma correspondência</system:String>
     <system:String x:Key="HistoryModeFilter">Modo</system:String>
     <system:String x:Key="HistoryOutcomeFilter">Resultado</system:String>
@@ -480,7 +483,7 @@
     <system:String x:Key="HistoryBattlePlanes">Aviões abatidos</system:String>
     <system:String x:Key="HistoryExportFailed">Não foi possível salvar o CSV do histórico de partidas.</system:String>
     <system:String x:Key="HistoryDailyAllRandom">Os resumos diários incluem todas as Batalhas Aleatórias daquele dia</system:String>
-    <system:String x:Key="AnalysisShipComparison">Comparação de classe de navio</system:String>
+    <system:String x:Key="AnalysisShipComparison">Comparação por tipo de navio</system:String>
     <system:String x:Key="AnalysisShipClass">Tipo de navio</system:String>
     <system:String x:Key="AnalysisUnknownShipClass">Classe desconhecida</system:String>
     <system:String x:Key="AnalysisClassSummary">{0} navios · {1} WR ({2}/{0})</system:String>
@@ -490,7 +493,7 @@
     <system:String x:Key="LayoutShort">Disposição</system:String>
     <system:String x:Key="NoSearchResults">Sem batalhas correspondentes</system:String>
     <system:String x:Key="ClearSearch">Limpar pesquisa</system:String>
-    <system:String x:Key="MatchCount">{0} correspondências</system:String>
+    <system:String x:Key="MatchCount">{0} batalhas</system:String>
     <system:String x:Key="SidebarResize">Arraste para redimensionar a navegação</system:String>
     <system:String x:Key="ZoomOutHint">Diminuir zoom</system:String>
     <system:String x:Key="ZoomInHint">Ampliar</system:String>
@@ -510,7 +513,7 @@
     <system:String x:Key="PresetIndigo">Crepúsculo índigo</system:String>
     <system:String x:Key="AppearanceTypography">Fontes e tamanho</system:String>
     <system:String x:Key="UseCustomFont">Use fonte personalizada</system:String>
-    <system:String x:Key="FontSample">Estatísticas da equipe · Golpe Devastador ds(202)</system:String>
+    <system:String x:Key="FontSample">Estatísticas da equipe · Ataque Devastador ds(202)</system:String>
     <system:String x:Key="AppearanceBackground">Antecedentes e transparência</system:String>
     <system:String x:Key="UseBackgroundColor">Cor personalizada</system:String>
     <system:String x:Key="ChooseBackgroundColor">Escolha a cor…</system:String>
@@ -521,8 +524,8 @@
     <system:String x:Key="InvalidBackgroundColor">Insira uma cor de seis dígitos, como #264052.</system:String>
     <system:String x:Key="InvalidBackgroundImage">Escolha uma imagem PNG, JPEG, BMP, GIF ou TIFF legível.</system:String>
     <system:String x:Key="BackgroundImageLabel">Imagem de fundo</system:String>
-    <system:String x:Key="ShowDevastatingStrikes">Mostrar total de Golpes Devastadores</system:String>
-    <system:String x:Key="DevastatingStrikesTotal">Total da conta corrente para Devastating Strike</system:String>
+    <system:String x:Key="ShowDevastatingStrikes">Mostrar total de Ataques Devastadores</system:String>
+    <system:String x:Key="DevastatingStrikesTotal">Total de conquistas Ataque Devastador na conta</system:String>
     <system:String x:Key="KarmaLabel">Carma</system:String>
     <system:String x:Key="HideSidebar">Ocultar barra lateral</system:String>
     <system:String x:Key="ShowSidebar">Mostrar barra lateral</system:String>
@@ -570,7 +573,7 @@
     <system:String x:Key="PersonalLoadingOnlineHistory">Verificando o histórico de batalha e replays locais…</system:String>
     <system:String x:Key="PersonalOnlineCoverage">História noturna da Battle Intel · Apenas batalhas aleatórias. As métricas indisponíveis são mostradas como —.</system:String>
     <system:String x:Key="PersonalOnlinePartial">História noturna da Battle Intel · Cobertura parcial. As datas e os totais refletem os dados disponíveis das Batalhas Aleatórias.</system:String>
-    <system:String x:Key="PersonalOnlineDayCoverage">História noturna da Battle Intel · Cobertura parcial. Todas as três divisões da Batalha Aleatória são cobertas em {0}/{1} dias corridos solicitados.</system:String>
+    <system:String x:Key="PersonalOnlineDayCoverage">Battle Intel · Há dados das Batalhas Aleatórias solo, em dupla e em trio em {0} de {1} dias.</system:String>
     <system:String x:Key="PersonalOnlineAvailable">Datas disponíveis: {0}</system:String>
     <system:String x:Key="PersonalOnlineShipCoverage">Os detalhes do navio abrangem {0}/{1} batalhas.</system:String>
     <system:String x:Key="PersonalOnlineMissingFields">As frações mostram batalhas com dados/total de batalhas. — significa que a fonte não possui resultados verificados para este período.</system:String>
@@ -583,7 +586,7 @@
     <system:String x:Key="PersonalAverageBxp">BXP médio {0}</system:String>
     <system:String x:Key="PersonalSnapshotBxp">Vortex · {2} a {3} · Média de {0} XP base em {1} batalhas</system:String>
     <system:String x:Key="PersonalReplayBxp">Placares de replay locais · média. {0} BXP em {1} batalhas gravadas</system:String>
-    <system:String x:Key="PersonalReplayBxpShips">Repetir BXP por navio</system:String>
+    <system:String x:Key="PersonalReplayBxpShips">XP base por navio nos replays</system:String>
     <system:String x:Key="PersonalTableBxpCoverage">Passe o mouse sobre BXP para ver quantas batalhas têm pontuações verificadas.</system:String>
     <system:String x:Key="PersonalOnlineBxpUnavailable">O histórico online não inclui BXP. Este jogador não possui pontuações de replay locais legíveis para o período selecionado.</system:String>
     <system:String x:Key="PersonalCheckingReplayBxp">Verificando placares de replay locais…</system:String>
@@ -597,7 +600,7 @@
     <system:String x:Key="PersonalUseSnapshot">Comparar com os selecionados</system:String>
     <system:String x:Key="PersonalSnapshotIncompatible">O instantâneo selecionado não pode ser comparado com os contadores mais recentes. Selecione outro instantâneo ou um período recente.</system:String>
     <system:String x:Key="PersonalLifetimeBattles">Batalhas para toda a vida</system:String>
-    <system:String x:Key="PersonalSnapshotDivisionCoverage">Os detalhes da divisão abrangem {0}/{1} batalhas.</system:String>
+    <system:String x:Key="PersonalSnapshotDivisionCoverage">Há dados de divisão para {0} de {1} batalhas.</system:String>
     <system:String x:Key="PersonalOnlineRecent">Mostrar histórico on-line</system:String>
     <system:String x:Key="PersonalShowSnapshots">Mostrar instantâneos do Vortex</system:String>
     <system:String x:Key="PersonalImportIsac">Importar instantâneo ISAC</system:String>
@@ -611,11 +614,11 @@
     <system:String x:Key="PersonalResults">Resultados</system:String>
     <system:String x:Key="PersonalServer">Servidor</system:String>
     <system:String x:Key="PersonalQuery">Consultar estatísticas</system:String>
-    <system:String x:Key="PersonalOverallSource">Dados públicos do jogo para batalhas aleatórias e divisões vitalícias.</system:String>
+    <system:String x:Key="PersonalOverallSource">Estatísticas públicas de todas as Batalhas Aleatórias, solo e em divisão.</system:String>
     <system:String x:Key="PersonalMode">Divisão</system:String>
     <system:String x:Key="PersonalWins">Vitórias</system:String>
     <system:String x:Key="PersonalRandom">Todas as Batalhas Aleatórias</system:String>
-    <system:String x:Key="PersonalFrags">Destruições por batalha</system:String>
+    <system:String x:Key="PersonalFrags">Navios afundados por batalha</system:String>
     <system:String x:Key="PersonalSurvival">Sobrevivência</system:String>
     <system:String x:Key="PersonalSelectServer">Selecione o servidor deste jogador.</system:String>
     <system:String x:Key="PersonalQueryHint">Procure as estatísticas vitalícias deste jogador.</system:String>
@@ -626,14 +629,14 @@
     <system:String x:Key="PersonalTier">Nível</system:String>
     <system:String x:Key="PersonalBaseXp">XP base</system:String>
     <system:String x:Key="PersonalRating">PR</system:String>
-    <system:String x:Key="PersonalPlanes">Abates por batalha</system:String>
+    <system:String x:Key="PersonalPlanes">Aviões abatidos por batalha</system:String>
     <system:String x:Key="PersonalByDivision">Solo e em divisão</system:String>
-    <system:String x:Key="PersonalDivisionUnknown">Divisão não registrada</system:String>
+    <system:String x:Key="PersonalDivisionUnknown">Sem dados de divisão</system:String>
     <system:String x:Key="PersonalByShip">Por navio</system:String>
     <system:String x:Key="PersonalByClass">Por tipo de navio</system:String>
     <system:String x:Key="PersonalByTier">Batalhas por nível</system:String>
     <system:String x:Key="PersonalShipClass">Tipo de navio</system:String>
-    <system:String x:Key="PersonalNoShipStats">Os detalhes do navio não estão disponíveis.</system:String>
+    <system:String x:Key="PersonalNoShipStats">Detalhes do navio indisponíveis.</system:String>
     <system:String x:Key="PersonalDestroyer">Contratorpedeiro</system:String>
     <system:String x:Key="PersonalCruiser">Cruzador</system:String>
     <system:String x:Key="PersonalBattleship">Encouraçado</system:String>
@@ -699,9 +702,9 @@
     <system:String x:Key="HistoryRestoreWrongMatch">O replay escolhido tem data, jogador ou navio diferente.</system:String>
     <system:String x:Key="HistoryRestoreFailed">Não foi possível salvar o relatório de batalha deste replay.</system:String>
     <system:String x:Key="PlayerTracker">Monitoramento</system:String>
-    <system:String x:Key="EncounterCurrent">Partida atual</system:String>
+    <system:String x:Key="EncounterCurrent">Batalha atual</system:String>
     <system:String x:Key="EncounterPeriod">Período</system:String>
-    <system:String x:Key="EncounterAllTime">Todo o tempo</system:String>
+    <system:String x:Key="EncounterAllTime">Todo o período</system:String>
     <system:String x:Key="EncounterLast7">Últimos 7 dias</system:String>
     <system:String x:Key="EncounterLast30">Últimos 30 dias</system:String>
     <system:String x:Key="EncounterLast90">Últimos 90 dias</system:String>
@@ -727,7 +730,7 @@
     <system:String x:Key="BattleReportPotential">Dano potencial</system:String>
     <system:String x:Key="EncounterTrackFailed">A lista de jogadores rastreados não pôde ser salva.</system:String>
     <system:String x:Key="PersonalReplayAdditional">Replays locais confirmam {0} Batalhas Aleatórias adicionais fora da cobertura online. A taxa de vitórias, os danos e as tabelas online detalhadas usam a amostra online.</system:String>
-    <system:String x:Key="PersonalReplayBxpDivisions">Repetir BXP por divisão</system:String>
+    <system:String x:Key="PersonalReplayBxpDivisions">XP base por divisão nos replays</system:String>
     <system:String x:Key="OpenCurrentReplay">Ver replay</system:String>
     <system:String x:Key="ImportOtherReplay">Importar outro replay</system:String>
     <system:String x:Key="BattleReportPlay">Assistir no jogo</system:String>
@@ -784,4 +787,5 @@
     <system:String x:Key="UpdateAvailable">A versão {0} está disponível.</system:String>
     <system:String x:Key="UpdateSoon">A versão {0} está disponível. Atualização automática e reinicialização em {1} segundos.</system:String>
     <system:String x:Key="UpdateSchedule">Verificações na inicialização e de hora em hora. As notificações permanecem ativadas quando a instalação automática está desativada.</system:String>
+    <system:String x:Key="UserGuide">Guia ilustrado</system:String>
 </ResourceDictionary>

@@ -20,9 +20,9 @@ namespace WaterQuality.Models
     }
     public static class LanguageExt
     {
-        internal static ListItem[] InterfaceOptions() =>
+        internal static ListItem[] InterfaceOptions(bool shipNames = false) =>
         [
-            new() { Value = nameof(Language.AUTO), Content = Application.Current.FindResource("ComboBoxItemLanguageAuto") },
+            new() { Value = nameof(Language.AUTO), Content = Application.Current.FindResource(shipNames ? "ShipNamesFollowInterface" : "ComboBoxItemLanguageAuto") },
             new() { Value = nameof(Language.ZH_TW), Content = "繁體中文" },
             new() { Value = nameof(Language.ZH_CN), Content = "简体中文" },
             new() { Value = nameof(Language.EN_US), Content = "English" },

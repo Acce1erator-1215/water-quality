@@ -120,12 +120,14 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <Border Background="{DynamicResource Rail}" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource Edge}">
             <DockPanel LastChildFill="False">
-                <StackPanel Orientation="Horizontal" Margin="22,26,12,29" DockPanel.Dock="Top">
+                <DockPanel Margin="18,26,10,29" DockPanel.Dock="Top">
                     <Image Source="Resources/Image/water-quality.ico" Width="29" Height="29"/>
-                    <TextBlock Text="{DynamicResource WindowTitleConfig}" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                </StackPanel>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="10,0,0,0">
+                        <TextBlock Text="{DynamicResource WindowTitleConfig}" FontSize="21" FontWeight="SemiBold"/>
+                    </Viewbox>
+                </DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="24,12,16,21">
-                    <TextBlock Text="水質檢測器" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+                    <TextBlock Text="{DynamicResource WindowTitleWaterQuality}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
                     <TextBlock x:Name="AppVersion" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
                 </StackPanel>
             </DockPanel>
@@ -135,7 +137,9 @@
                 <ControlTemplate TargetType="TabControl">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <StackPanel IsItemsHost="True" Margin="0,84,0,0" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,84,0,66">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </ScrollViewer>
                         <DockPanel Grid.Column="1" Margin="30,22,18,74">
                             <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}"
                                        FontSize="23" FontWeight="SemiBold" Margin="0,0,0,20"/>
@@ -215,12 +219,16 @@
                                 </DockPanel>
                                 <DockPanel Margin="0,0,0,12">
                                     <Label Width="190" Content="{DynamicResource LabelShipNameLanguage}" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="ComboBoxShipNameLanguage" AutomationProperties.Name="{DynamicResource LabelShipNameLanguage}" DisplayMemberPath="Content" SelectedValuePath="Value" Width="310" Height="34" HorizontalAlignment="Left" >
-                                        <model:ListItem Content="{DynamicResource ShipNamesFollowInterface}" Value="AUTO"/>
-                                        <model:ListItem Content="English" Value="EN_US"/>
-                                        <model:ListItem Content="繁體中文" Value="ZH_TW"/>
-                                        <model:ListItem Content="简体中文" Value="ZH_CN"/>
-                                    </ComboBox>
+                                    <ComboBox x:Name="ComboBoxShipNameLanguage" AutomationProperties.Name="{DynamicResource LabelShipNameLanguage}"
+                                              DisplayMemberPath="Content" SelectedValuePath="Value" Width="310" Height="34" HorizontalAlignment="Left"/>
+                                </DockPanel>
+                                <DockPanel>
+                                    <Label Width="190" Content="{DynamicResource ShipNameDisplay}"/>
+                                    <StackPanel>
+                                        <CheckBox x:Name="TraditionalShipAliases" Content="{DynamicResource TraditionalShipAliasesLabel}" Margin="0,0,0,6"/>
+                                        <CheckBox x:Name="ShortShipNames" Content="{DynamicResource ShortShipNamesLabel}"/>
+                                        <TextBlock x:Name="ShipNamePreview" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                    </StackPanel>
                                 </DockPanel>
                             </StackPanel>
                         </Border>
@@ -251,7 +259,7 @@
                                         <TextBlock Text="{DynamicResource SettingsPreview}" FontSize="12" Foreground="{DynamicResource Muted}"/>
                                         <TextBlock Grid.Column="1" Text="{DynamicResource ColWR}" FontSize="12" TextAlignment="Right" Foreground="{DynamicResource Muted}"/>
                                         <TextBlock Grid.Column="2" Text="{DynamicResource ColDmg}" FontSize="12" TextAlignment="Right" Foreground="{DynamicResource Muted}"/>
-                                        <TextBlock x:Name="FontPreview" Grid.Row="1" Text="水質檢測器" Margin="0,6,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                        <TextBlock x:Name="FontPreview" Grid.Row="1" Text="{DynamicResource WindowTitleWaterQuality}" Margin="0,6,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                    FontSize="{Binding Value, ElementName=SliderPlayerColumnFontSize}"/>
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="56.4%" Margin="0,6,0,0" VerticalAlignment="Center" TextAlignment="Right"
                                                    FontSize="{Binding Value, ElementName=SliderStatisticsColumnFontSize}" Foreground="{DynamicResource Accent}"/>
@@ -408,8 +416,11 @@
                                     </StackPanel>
                                     <CheckBox x:Name="AutomaticUpdates" Content="{DynamicResource AutomaticUpdates}" Margin="0,4,0,8"/>
                                     <TextBlock Text="{DynamicResource UpdateSchedule}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
-                                    <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
-                                            HorizontalAlignment="Left" Padding="12,5"/>
+                                    <WrapPanel>
+                                        <Button x:Name="UserGuideButton" Content="{DynamicResource UserGuide}" Click="UserGuide_Click" Padding="12,5" Margin="0,0,8,4"/>
+                                        <Button x:Name="CheckForUpdates" Content="{DynamicResource CheckForUpdates}" Click="CheckForUpdates_Click"
+                                                HorizontalAlignment="Left" Padding="12,5" Margin="0,0,0,4"/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
