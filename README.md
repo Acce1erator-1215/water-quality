@@ -19,7 +19,7 @@
 
 ```powershell
 cargo build --manifest-path .\ReplayCore\Cargo.toml --release --locked
-dotnet run --project .\Regression\ApeRadar.Regression.csproj -c Release
+dotnet run --project .\Regression\WaterQuality.Regression.csproj -c Release
 .\Publish.ps1 -OutputDirectory .\publish
 ```
 

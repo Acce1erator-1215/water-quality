@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Linq;
-using ApeRadar.Utils;
+using WaterQuality.Utils;
 using Newtonsoft.Json.Linq;
-using static ApeRadar.Utils.ReplayPostBattle;
+using static WaterQuality.Utils.ReplayPostBattle;
 
 internal static class ReplayParity
 {

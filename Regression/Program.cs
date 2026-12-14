@@ -12,8 +12,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using ApeRadar.Models;
-using ApeRadar.Utils;
+using WaterQuality.Models;
+using WaterQuality.Utils;
 using Newtonsoft.Json.Linq;
 
 internal static class Program
@@ -21,6 +21,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        VerifySettingsMigration();
         if (args is ["--bench-replays", string benchRoot])
         {
             ReplayParity.Benchmark(benchRoot);
@@ -68,7 +69,7 @@ internal static class Program
             }
             _ = new Application();
             var language = LanguageExt.GetResourceDictionaryByLanguage(Language.ZH_TW);
-            var grid = ApeRadar.MainWindow.BattleReportGrid(report.Allies, Language.ZH_TW, key => (string)language[key]);
+            var grid = WaterQuality.MainWindow.BattleReportGrid(report.Allies, Language.ZH_TW, key => (string)language[key]);
             var panel = new StackPanel();
             panel.Children.Add(grid);
             panel.Measure(new Size(1120, double.PositiveInfinity));
@@ -119,7 +120,7 @@ internal static class Program
                 Console.WriteLine($"Local replays outside online coverage: {uncovered}");
                 ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
                 var panel = new StackPanel();
-                ApeRadar.MainWindow.RenderOnlineRecent(panel, report, PersonalRating.LocalExpected(), range, scores);
+                WaterQuality.MainWindow.RenderOnlineRecent(panel, report, PersonalRating.LocalExpected(), range, scores);
                 panel.Measure(new Size(970, double.PositiveInfinity));
                 panel.Arrange(new Rect(0, 0, 970, panel.DesiredSize.Height));
                 panel.UpdateLayout();
@@ -636,7 +637,7 @@ internal static class Program
             "Select the latest verified package for the installed edition");
         Check(ApplicationUpdate.Select(release, new Version(2, 2, 1), lite: true) == null, "Do not reinstall the same version");
         VerifyReleaseManifest(release);
-        var issueUrl = ApeRadar.ConfigWindow.IssueReportUrl("問題描述\n\n程式版本 {0}", new Version(2, 4, 7));
+        var issueUrl = WaterQuality.ConfigWindow.IssueReportUrl("問題描述\n\n程式版本 {0}", new Version(2, 4, 7));
         Check(issueUrl.Host == "github.com" && issueUrl.AbsolutePath == $"/{ApplicationUpdate.Repository}/issues/new" &&
             Uri.UnescapeDataString(issueUrl.Query) == "?body=問題描述\n\n程式版本 2.4.7",
             "The issue draft opens the project form with an encoded localized body and application version");
@@ -761,18 +762,18 @@ internal static class Program
 
     private static void VerifyCareerPrRoster(string accountId, string nickname)
     {
-        var app = new ApeRadar.App();
+        var app = new WaterQuality.App();
         app.InitializeComponent();
         var player = new Player(nickname, Server.ASIA, "0", "-1") { ID = accountId, AccountWinrate = .95 };
         var unknown = new Player(":Unrated:", Server.ASIA, "1", "-1") { AccountWinrate = .95 };
-        var settings = ApeRadar.Properties.Settings.Default;
+        var settings = WaterQuality.Properties.Settings.Default;
         int oldColorStyle = settings.ColorStyle;
         try
         {
             settings.ColorStyle = 2;
             app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
             {
-                var window = (ApeRadar.MainWindow)app.MainWindow;
+                var window = (WaterQuality.MainWindow)app.MainWindow;
                 window.DataContext = new Battlefield("pvp", DateTimeOffset.Now, [player, unknown], archived: true);
                 var grid = (DataGrid)window.FindName("DataGridAlliesList");
                 var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -803,19 +804,19 @@ internal static class Program
 
     private static void VerifyHistoryUpgrade()
     {
-        var old = new ApeRadar.Properties.Settings { RecordEncounters = false, EncounterDefaultApplied = false };
-        ApeRadar.MainWindow.ApplyEncounterDefault(old);
+        var old = new WaterQuality.Properties.Settings { RecordEncounters = false, EncounterDefaultApplied = false };
+        WaterQuality.MainWindow.ApplyEncounterDefault(old);
         Check(old.RecordEncounters && old.EncounterDefaultApplied, "Migrate earlier encounter default");
         old.RecordEncounters = false;
-        ApeRadar.MainWindow.ApplyEncounterDefault(old);
+        WaterQuality.MainWindow.ApplyEncounterDefault(old);
         Check(!old.RecordEncounters, "Keep opt-out after migration");
 
-        var before = new ApeRadar.MainWindow.ShipSnapshot(DateTime.Today, 1000, 8, 3);
-        var after = new ApeRadar.MainWindow.ShipSnapshot(DateTime.Today.AddHours(1), 1002, 9, 4);
+        var before = new WaterQuality.MainWindow.ShipSnapshot(DateTime.Today, 1000, 8, 3);
+        var after = new WaterQuality.MainWindow.ShipSnapshot(DateTime.Today.AddHours(1), 1002, 9, 4);
         Check(before.Infer(after) == true && before.Infer(after with { Wins = 3 }) == false &&
             before.Infer(after with { Battles = 10 }) == null && before.Infer(after with { Time = before.Time.AddMinutes(10) }) == null,
             "Only suggest a result for one settled ship battle");
-        Check(ApeRadar.MainWindow.ShipSnapshot.Parse(
+        Check(WaterQuality.MainWindow.ShipSnapshot.Parse(
             """{"battles_ship":{"string":"5000"},"battles":{"string":"5100"},"win_rate_ship":{"string":"50.0"}}""",
             "2026.12.12 16:57:11") == null, "Ambiguous rounded win rates cannot imply a result");
 
@@ -861,7 +862,7 @@ internal static class Program
                 "Imported replay supplies exact BXP and duplicate file content is stored only once");
         }
         string? originalGamePath = null;
-        var app = new ApeRadar.App();
+        var app = new WaterQuality.App();
         app.InitializeComponent();
         bool observed = false;
         bool mainSummary = false;
@@ -875,9 +876,9 @@ internal static class Program
         var deadline = System.Diagnostics.Stopwatch.StartNew();
         app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
         {
-            var main = (ApeRadar.MainWindow)app.MainWindow;
-            originalGamePath = ApeRadar.Properties.Settings.Default.GamePath;
-            ApeRadar.Properties.Settings.Default.GamePath = temporary;
+            var main = (WaterQuality.MainWindow)app.MainWindow;
+            originalGamePath = WaterQuality.Properties.Settings.Default.GamePath;
+            WaterQuality.Properties.Settings.Default.GamePath = temporary;
             main.DataContext = new Battlefield(mode, new DateTimeOffset(HistoryResults.Timestamp((string)arena["dateTime"]!)!.Value),
                 [new Player(owner.Score.Name, Server.ASIA, "0", owner.Score.Ship)], archived: true);
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -930,7 +931,7 @@ internal static class Program
         }
         finally
         {
-            if (originalGamePath != null) ApeRadar.Properties.Settings.Default.GamePath = originalGamePath;
+            if (originalGamePath != null) WaterQuality.Properties.Settings.Default.GamePath = originalGamePath;
             File.Delete(copied);
             foreach (string file in SharedReplays.Paths(shared)) File.Delete(file);
             if (Directory.Exists(shared)) Directory.Delete(shared);
@@ -1320,6 +1321,19 @@ internal static class Program
         try { read(); }
         catch (FileFormatException) { return; }
         throw new InvalidOperationException("Invalid input was accepted");
+    }
+
+    private static void VerifySettingsMigration()
+    {
+        const string prior = "<Prior.Properties.Settings><setting name='RecordEncounters' serializeAs='String'><value>False</value></setting></Prior.Properties.Settings>";
+        var doc = System.Xml.Linq.XDocument.Parse($"<configuration><userSettings>{prior}</userSettings></configuration>");
+        var original = doc.ToString();
+        Check(WaterQuality.Properties.SettingsMigration.Migrate(doc) &&
+              doc.ToString() == original.Replace("Prior.Properties.Settings", typeof(WaterQuality.Properties.Settings).FullName),
+              "Preserve old user settings and explicit opt-outs");
+        Check(!WaterQuality.Properties.SettingsMigration.Migrate(doc), "Settings migrate once");
+        doc.Root!.Element("userSettings")!.Add(System.Xml.Linq.XElement.Parse(prior));
+        Check(!WaterQuality.Properties.SettingsMigration.Migrate(doc), "Existing settings take priority");
     }
 
     private static void Check(bool passed, string name)

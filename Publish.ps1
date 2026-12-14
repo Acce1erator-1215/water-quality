@@ -1,13 +1,13 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.2',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.3',
     [switch]$GitHubAssets
 )
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
-$projectFile = Join-Path $projectRoot 'ApeRadar/ApeRadar.csproj'
+$projectFile = Join-Path $projectRoot 'WaterQuality/WaterQuality.csproj'
 $usageOrigin = (Get-Content -LiteralPath (Join-Path $projectRoot 'Usage/production-origin.txt') -Raw).Trim()
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('water-release-' + [guid]::NewGuid())
 $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
@@ -35,7 +35,7 @@ function Copy-Notices($publish, $selfContained) {
         New-Item -ItemType Directory -Path $destination -Force | Out-Null
         foreach ($file in $legal) { Copy-Item -LiteralPath $file.FullName -Destination $destination }
     }
-    $locks = Get-Content -LiteralPath (Join-Path $projectRoot 'ApeRadar/packages.win-x64.lock.json') -Raw | ConvertFrom-Json -AsHashtable
+    $locks = Get-Content -LiteralPath (Join-Path $projectRoot 'WaterQuality/packages.win-x64.lock.json') -Raw | ConvertFrom-Json -AsHashtable
     $versions = [ordered]@{}
     foreach ($framework in $locks.dependencies.Values) {
         foreach ($package in $framework.GetEnumerator()) {
@@ -43,7 +43,7 @@ function Copy-Notices($publish, $selfContained) {
         }
     }
     if ($selfContained) {
-        $assets = Get-Content -LiteralPath (Join-Path $projectRoot 'ApeRadar/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
+        $assets = Get-Content -LiteralPath (Join-Path $projectRoot 'WaterQuality/obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
         foreach ($framework in $assets.project.frameworks.Values) {
             foreach ($package in $framework.downloadDependencies) {
                 if ($package.name -match '^Microsoft\.(NETCore|WindowsDesktop|AspNetCore)\.App\.Runtime\.win-x64$') {
@@ -80,7 +80,7 @@ if ($LASTEXITCODE) { throw 'Rust build failed' }
 $metadata = cargo metadata --locked --manifest-path $manifest --format-version 1 | ConvertFrom-Json
 if ($LASTEXITCODE -or !$metadata.packages) { throw 'Rust metadata failed' }
 $nativeHash = (Get-FileHash (Join-Path $env:CARGO_TARGET_DIR 'release/water_replay.dll')).Hash
-Run-DotNet run --project (Join-Path $projectRoot 'Regression/ApeRadar.Regression.csproj') -c Release
+Run-DotNet run --project (Join-Path $projectRoot 'Regression/WaterQuality.Regression.csproj') -c Release
 
 $lightName = if ($GitHubAssets) { 'water-quality-windows-x64-lite.zip' } else { '水質檢測器-Windows-x64_lite.zip' }
 $fullName = if ($GitHubAssets) { 'water-quality-windows-x64.zip' } else { '水質檢測器-Windows-x64.zip' }
@@ -103,7 +103,7 @@ $archives = foreach ($job in $jobs) {
 
 $sourceRoot = Join-Path $stage 'source/水質檢測器'
 New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
-foreach ($path in 'ApeRadar', 'ReplayCore', 'Regression', 'Usage', 'ThirdParty', 'ApeRadar.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
+foreach ($path in 'WaterQuality', 'ReplayCore', 'Regression', 'Usage', 'ThirdParty', 'WaterQuality.sln', 'LICENSE.txt', 'README.md', 'Publish.ps1', '.github', '.gitignore') {
     $original = Join-Path $projectRoot $path
     if (Test-Path -LiteralPath $original -PathType Leaf) {
         Copy-Item -LiteralPath $original -Destination $sourceRoot
