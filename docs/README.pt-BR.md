@@ -12,7 +12,7 @@ Compare as equipes, reveja o placar de uma batalha e confira o desempenho recent
 
 **Primeiros passos** | **Batalhas e replays** | **Estatísticas**
 :--- | :--- | :---
-[Instalação e idioma](#install) | [Equipes](#teams) | [Carma](#karma)
+[Instalação e idioma](#install) | [Equipes](#teams) | [Carma](#karma) · [★ Batalhas de Clãs](#clan-battles)
 [Configurações → Geral](#settings) | [Comparar equipes](#compare) | [Estatísticas](#stats)
 [Aparência](#appearance) | [Histórico](#history) | [Geral](#overall)
 [Ocultar barra lateral](#wide) | [Chat da batalha](#chat) | [Monitoramento](#tracker)
@@ -35,6 +35,16 @@ Ao carregar a batalha, abra «Equipes». Os aliados ficam à esquerda e os adver
 ### Equipes · Carma
 
 O número ao lado do apelido é o carma, que reflete elogios e denúncias. Um traço indica ausência de dados. No histórico, o carma atual aparece em turquesa.
+
+<a name="clan-battles"></a>
+
+### ★ Batalhas de Clãs
+
+Uma estrela dourada ★ ao lado do nome indica pelo menos uma Batalha de Clãs na temporada mais recente informada pelo servidor ou na anterior. A estrela também fica oculta quando as estatísticas são privadas ou estão indisponíveis.
+
+A opção vem ativada. Para ocultar as estrelas e interromper as consultas, desative esta opção.
+
+**Configurações → Aparência → Mesa da equipe → Marcar com ★ quem jogou Batalhas de Clãs**
 
 [↑ Índice](#guide)
 

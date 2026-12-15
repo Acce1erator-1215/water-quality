@@ -4,7 +4,7 @@
 
 **初期設定** | **戦闘とリプレイ** | **プレイヤーの戦績**
 :--- | :--- | :---
-[ゲームと艦名の設定](../README.ja.md#install) | [チーム](../README.ja.md#teams) | [カルマ](../README.ja.md#karma)
+[ゲームと艦名の設定](../README.ja.md#install) | [チーム](../README.ja.md#teams) | [カルマ](../README.ja.md#karma) · [★ クラン戦](../README.ja.md#clan-battles)
 [設定 → 一般](../README.ja.md#settings) | [チーム比較](../README.ja.md#compare) | [戦績検索](../README.ja.md#stats)
 [外観](../README.ja.md#appearance) | [戦闘履歴](../README.ja.md#history) | [通算戦績](../README.ja.md#overall)
 [サイドバーを隠す](../README.ja.md#wide) | [戦闘チャット](../README.ja.md#chat) | [プレイヤー追跡](../README.ja.md#tracker)

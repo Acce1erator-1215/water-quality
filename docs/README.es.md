@@ -12,7 +12,7 @@ Compara los equipos, revisa el marcador de una batalla o consulta el rendimiento
 
 **Primeros pasos** | **Batallas y repeticiones** | **Estadísticas**
 :--- | :--- | :---
-[Instalación e idioma](#install) | [Equipos](#teams) | [Karma](#karma)
+[Instalación e idioma](#install) | [Equipos](#teams) | [Karma](#karma) · [★ Batallas de clanes](#clan-battles)
 [Ajustes → General](#settings) | [Comparar equipos](#compare) | [Estadísticas](#stats)
 [Apariencia](#appearance) | [Historial](#history) | [Global](#overall)
 [Ocultar barra lateral](#wide) | [Chat de batalla](#chat) | [Seguimiento](#tracker)
@@ -35,6 +35,16 @@ Durante la carga, abre «Equipos». A la izquierda están los aliados y a la der
 ### Equipos · Karma
 
 El número junto al nombre es el karma, que refleja elogios y denuncias. Un guion indica que faltan datos. En el historial, el karma actual aparece en turquesa.
+
+<a name="clan-battles"></a>
+
+### ★ Batallas de clanes
+
+Una estrella dorada ★ junto al nombre indica al menos una Batalla de clanes en la última temporada que muestra el servidor o en la anterior. La estrella tampoco aparece si las estadísticas son privadas o no están disponibles.
+
+La opción está activada de forma predeterminada. Para ocultar las estrellas y detener las consultas, desactiva esta opción.
+
+**Ajustes → Apariencia → Mesa de equipo → Marcar con ★ a quienes jugaron Batallas de clanes**
 
 [↑ Índice](#guide)
 

@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">无法打开这张图片，请选择 PNG、JPEG、BMP、GIF 或 TIFF。</system:String>
     <system:String x:Key="BackgroundImageLabel">背景图片</system:String>
     <system:String x:Key="ShowDevastatingStrikes">显示毁灭打击次数</system:String>
+    <system:String x:Key="ShowClanBattleStar">用 ★ 标记近两个赛季参加过军团战的玩家</system:String>
+    <system:String x:Key="ClanBattleHint">近两个赛季至少参加过一场军团战</system:String>
     <system:String x:Key="DevastatingStrikesTotal">当前账号累计的毁灭打击次数</system:String>
     <system:String x:Key="KarmaLabel">业力</system:String>
     <system:String x:Key="HideSidebar">隐藏侧栏</system:String>

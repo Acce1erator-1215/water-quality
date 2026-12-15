@@ -12,7 +12,7 @@ Browse team lineups, open a post-battle scoreboard or check how a player has bee
 
 **Getting started** | **Battles and replays** | **Player stats**
 :--- | :--- | :---
-[Set up the game and ship names](#install) | [Teams](#teams) | [Karma](#karma)
+[Set up the game and ship names](#install) | [Teams](#teams) | [Karma](#karma) · [★ Clan Battles](#clan-battles)
 [Settings → General](#settings) | [Compare teams](#compare) | [Player stats](#stats)
 [Appearance](#appearance) | [Match history](#history) | [Overall](#overall)
 [Hide sidebar](#wide) | [Battle chat](#chat) | [Player tracker](#tracker)
@@ -35,6 +35,16 @@ When a battle loads, open Teams. Allies are on the left and enemies on the right
 ### Teams · Karma
 
 The number next to a player’s name is Karma. It reflects compliments and reports. A dash means unavailable. Teal numbers in refreshed history show current Karma.
+
+<a name="clan-battles"></a>
+
+### ★ Clan Battles
+
+A gold ★ next to a name means the player took part in at least one Clan Battle in the latest season reported by the server or the season before it. No star can also mean the stats are private or unavailable.
+
+Stars are on by default. Turn off this option to hide them and stop the lookups.
+
+**Settings → Appearance → Team table → Show ★ for recent Clan Battles players**
 
 [↑ Contents](#guide)
 

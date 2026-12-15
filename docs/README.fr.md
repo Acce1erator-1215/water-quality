@@ -12,7 +12,7 @@ Comparez les deux équipes, revenez sur une bataille à partir de son replay ou 
 
 **Prise en main** | **Batailles et replays** | **Statistiques**
 :--- | :--- | :---
-[Installer et choisir la langue](#install) | [Équipes](#teams) | [Karma](#karma)
+[Installer et choisir la langue](#install) | [Équipes](#teams) | [Karma](#karma) · [★ Batailles de clans](#clan-battles)
 [Paramètres → Général](#settings) | [Comparer les équipes](#compare) | [Stats du joueur](#stats)
 [Apparence](#appearance) | [Historique](#history) | [Statistiques globales](#overall)
 [Masquer la barre latérale](#wide) | [Chat de bataille](#chat) | [Joueurs suivis](#tracker)
@@ -35,6 +35,16 @@ Au chargement de la bataille, ouvrez « Équipes ». Les alliés sont à gauche,
 ### Équipes · Karma
 
 Le chiffre près du pseudo indique le karma, qui reflète les compliments et signalements. Un tiret indique une donnée manquante. Dans l’historique, le karma actuel apparaît en turquoise.
+
+<a name="clan-battles"></a>
+
+### ★ Batailles de clans
+
+Une étoile dorée ★ à côté du pseudo indique au moins une bataille de clans lors de la dernière saison indiquée par le serveur ou de la précédente. Les statistiques privées ou indisponibles peuvent aussi expliquer l’absence d’étoile.
+
+Cette option est activée par défaut. Pour masquer les étoiles et arrêter les requêtes, désactivez cette option.
+
+**Paramètres → Apparence → Tableau d'équipe → Afficher ★ pour les participants aux batailles de clans**
 
 [↑ Sommaire](#guide)
 

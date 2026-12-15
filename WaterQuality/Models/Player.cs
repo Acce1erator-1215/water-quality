@@ -122,6 +122,13 @@ namespace WaterQuality.Models
         public bool UsesCurrentKarma => Karma < 0 && CurrentKarma >= 0;
         public double DisplayedKarma => UsesCurrentKarma ? CurrentKarma : Karma;
 
+        private bool playedClanBattles;
+        public bool PlayedClanBattles
+        {
+            get => playedClanBattles;
+            set { playedClanBattles = value; NotifyPropertyChanged(); }
+        }
+
         private int? devastatingStrikeCount;
         public int? DevastatingStrikeCount
         {

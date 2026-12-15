@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">읽을 수 있는 PNG, JPEG, BMP, GIF 또는 TIFF 이미지를 선택하세요.</system:String>
     <system:String x:Key="BackgroundImageLabel">배경 이미지</system:String>
     <system:String x:Key="ShowDevastatingStrikes">‘결정타’ 횟수 표시</system:String>
+    <system:String x:Key="ShowClanBattleStar">최근 두 시즌 클랜 전투 참가자에게 ★ 표시</system:String>
+    <system:String x:Key="ClanBattleHint">최근 두 시즌 동안 클랜 전투에 1회 이상 참가</system:String>
     <system:String x:Key="DevastatingStrikesTotal">계정의 결정타 누적 획득 횟수</system:String>
     <system:String x:Key="KarmaLabel">카르마</system:String>
     <system:String x:Key="HideSidebar">사이드바 숨기기</system:String>

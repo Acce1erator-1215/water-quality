@@ -4,7 +4,7 @@
 
 **Primeros pasos** | **Batallas y repeticiones** | **Estadísticas**
 :--- | :--- | :---
-[Instalación e idioma](../README.es.md#install) | [Equipos](../README.es.md#teams) | [Karma](../README.es.md#karma)
+[Instalación e idioma](../README.es.md#install) | [Equipos](../README.es.md#teams) | [Karma](../README.es.md#karma) · [★ Batallas de clanes](../README.es.md#clan-battles)
 [Ajustes → General](../README.es.md#settings) | [Comparar equipos](../README.es.md#compare) | [Estadísticas](../README.es.md#stats)
 [Apariencia](../README.es.md#appearance) | [Historial](../README.es.md#history) | [Global](../README.es.md#overall)
 [Ocultar barra lateral](../README.es.md#wide) | [Chat de batalla](../README.es.md#chat) | [Seguimiento](../README.es.md#tracker)

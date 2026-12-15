@@ -12,7 +12,7 @@ Vergleiche beide Teams, werte Replays aus und sieh dir die letzten Gefechte eine
 
 **Einstieg** | **Gefechte und Replays** | **Spielerstatistik**
 :--- | :--- | :---
-[Spielordner und Schiffsnamen](#install) | [Teams](#teams) | [Karma](#karma)
+[Spielordner und Schiffsnamen](#install) | [Teams](#teams) | [Karma](#karma) · [★ Clangefechte](#clan-battles)
 [Einstellungen → Allgemein](#settings) | [Teams vergleichen](#compare) | [Spielerwerte](#stats)
 [Darstellung](#appearance) | [Gefechtsverlauf](#history) | [Gesamtstatistik](#overall)
 [Seitenleiste ausblenden](#wide) | [Gefechtschat](#chat) | [Spielerliste](#tracker)
@@ -35,6 +35,16 @@ Vergleiche beide Teams, werte Replays aus und sieh dir die letzten Gefechte eine
 ### Teams · Karma
 
 Die Zahl neben dem Namen ist das Karma. Es hängt von Lob und Meldungen ab. Ein Strich steht für fehlende Daten. Türkis zeigt im Verlauf das aktuelle Karma.
+
+<a name="clan-battles"></a>
+
+### ★ Clangefechte
+
+Ein goldener ★ neben dem Namen zeigt, dass der Spieler in der letzten vom Server gemeldeten Saison oder der Saison davor mindestens ein Clangefecht gespielt hat. Auch bei privaten oder fehlenden Daten bleibt der Stern aus.
+
+Die Anzeige ist standardmäßig aktiv. Zum Ausblenden und Beenden der Abfragen deaktiviere diese Option.
+
+**Einstellungen → Darstellung → Teamtisch → Teilnehmer an Clangefechten mit ★ markieren**
 
 [↑ Inhalt](#guide)
 

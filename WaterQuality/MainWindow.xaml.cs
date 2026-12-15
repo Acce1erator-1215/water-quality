@@ -284,6 +284,7 @@ namespace WaterQuality
             {
                 RefreshCurrentReplaySummary(reset: true);
                 _ = LoadCareerRatings(args.NewValue as Battlefield);
+                _ = LoadClanBattleStars(args.NewValue as Battlefield);
             };
             var args = Environment.GetCommandLineArgs();
             if (args.Length == 2 && File.Exists(args[1]) &&
@@ -310,7 +311,7 @@ namespace WaterQuality
                 Interval = TimeSpan.FromSeconds(1)
             };
             timer.Tick += new EventHandler(Timer_Tick);
-            Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); rosterHistory.Cancel(); liveRequest?.Cancel(); careerRatingRequest?.Cancel(); };
+            Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); rosterHistory.Cancel(); liveRequest?.Cancel(); careerRatingRequest?.Cancel(); clanStarRequest?.Cancel(); };
             timer.Start();
             LogUtils.WriteInfo("Timer Start");
         }
@@ -480,6 +481,21 @@ namespace WaterQuality
                 : null;
         }
 
+        private CancellationTokenSource? clanStarRequest;
+
+        private async Task LoadClanBattleStars(Battlefield? battle)
+        {
+            clanStarRequest?.Cancel();
+            if (battle == null || !Properties.Settings.Default.ShowClanBattleStar) return;
+            using var request = new CancellationTokenSource();
+            clanStarRequest = request;
+            try
+            {
+                await ClanBattles.Load(battle.Allies.Concat(battle.Enemies), request.Token);
+            }
+            finally { if (ReferenceEquals(clanStarRequest, request)) clanStarRequest = null; }
+        }
+
         private CancellationTokenSource? careerRatingRequest;
 
         private async Task LoadCareerRatings(Battlefield? battle)
@@ -531,6 +547,7 @@ namespace WaterQuality
                 Owner = this
             };
             var settings = Properties.Settings.Default;
+            bool wasShowingStars = settings.ShowClanBattleStar;
             bool wasShowingDevastatingStrikes = settings.ShowDevastatingStrikes;
             string previousLanguage = settings.Language;
             bool wasRecording = settings.RecordEncounters;
@@ -541,6 +558,8 @@ namespace WaterQuality
                 SwitchLanguage(LanguageExt.GetLanguageByName(settings.Language));
             ApplyAppearance();
             RefreshPresentation();
+            if (wasShowingStars != settings.ShowClanBattleStar)
+                _ = LoadClanBattleStars(DataContext as Battlefield);
             if (!wasShowingDevastatingStrikes && DataContext is Battlefield battle)
                 _ = LoadDevastatingStrikes(battle);
             if (!Properties.Settings.Default.OverviewLayout) ForceUpdateDataGridColumnWidth();

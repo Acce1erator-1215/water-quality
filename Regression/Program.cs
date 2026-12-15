@@ -21,11 +21,43 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--clan-battles", string clanId])
+        {
+            NetworkUtils.InitializeHttpClient();
+            var rows = NetworkUtils.GetJson($"https://clans.worldofwarships.asia/api/members/{uint.Parse(clanId)}/?battle_type=cvc").GetAwaiter().GetResult();
+            var players = rows["items"]!.Select(m => new Player("Sample", Server.ASIA, "1", "0")
+                { ID = m["id"]!.ToString(), ClanID = clanId }).ToList();
+            ClanBattles.Load(players, CancellationToken.None).GetAwaiter().GetResult();
+            var latest = rows["items"]!.Max(m => (int?)m["season_id"])!.Value;
+            var expected = new HashSet<string>();
+            foreach (var season in new[] { latest, latest - 1 })
+            {
+                var page = NetworkUtils.GetJson($"https://clans.worldofwarships.asia/api/members/{uint.Parse(clanId)}/?battle_type=cvc&season={season}").GetAwaiter().GetResult();
+                foreach (var member in page["items"]!.Where(m => (bool?)m["is_hidden_statistics"] == false && (int?)m["battles_count"] > 0))
+                    expected.Add(member["id"]!.ToString());
+            }
+            Check(expected.SetEquals(players.Where(p => p.PlayedClanBattles).Select(p => p.ID)), "Two-season participants");
+            Console.WriteLine($"Clan Battles S{latest} + S{latest - 1}: {expected.Count}/{players.Count}");
+            return;
+        }
         if (args is ["--languages"])
         {
             VerifyLanguages();
             return;
         }
+        var clanSample = JObject.Parse(@"{'status':'ok','is_hidden_statistics':false,'items':[
+            {'id':1,'season_id':36,'battles_count':12,'is_hidden_statistics':false},
+            {'id':2,'season_id':36,'battles_count':0,'is_hidden_statistics':false},
+            {'id':3,'season_id':36,'battles_count':0,'is_hidden_statistics':true},
+            {'id':4,'season_id':35,'battles_count':6,'is_hidden_statistics':false},
+            {'id':5,'season_id':36,'is_hidden_statistics':false}]}");
+        var participants = new HashSet<string>();
+        Check(ClanBattles.Collect(clanSample, 36, participants) && participants.SetEquals(["1"]), "Clan season and privacy");
+        clanSample["items"]![1]!["battles_count"] = 1;
+        ClanBattles.Collect(clanSample, 36, participants);
+        Check(participants.SetEquals(["1", "2"]), "Previous season only and duplicate participation");
+        clanSample["is_hidden_statistics"] = true;
+        Check(!ClanBattles.Collect(clanSample, 36, new()), "Hidden clan");
         VerifySettingsMigration();
         if (args is ["--bench-replays", string benchRoot])
         {
@@ -1397,6 +1429,23 @@ internal static class Program
                 }
                 Check(app.TryFindResource("ReportColumnCaption") is DataTemplate, "Report header template");
                 var dialog = new WaterQuality.ConfigWindow();
+                var starOption = (CheckBox)dialog.FindName("ChkBoxShowClanBattleStar");
+                Check(starOption.IsChecked == settings.ShowClanBattleStar && starOption.Content is string, code + " star setting");
+                var sample = new Player("Sample", Server.ASIA, "1", "-1");
+                var star = new TextBlock { DataContext = sample, Style = (Style)app.FindResource("ClanBattleStar") };
+                bool previousStar = settings.ShowClanBattleStar;
+                try
+                {
+                    settings.ShowClanBattleStar = true;
+                    Check(star.Visibility == Visibility.Collapsed, "No participation");
+                    sample.PlayedClanBattles = true;
+                    Check(star.Visibility == Visibility.Visible && star.Text == "★" && star.ToolTip is string, code + " participant");
+                    settings.ShowClanBattleStar = false;
+                    Check(star.Visibility == Visibility.Collapsed, "Toggle off");
+                    settings.ShowClanBattleStar = true;
+                    Check(star.Visibility == Visibility.Visible, "Toggle on");
+                }
+                finally { settings.ShowClanBattleStar = previousStar; }
                 var combo = (ComboBox)dialog.FindName("ComboBoxInterfaceLanguage");
                 Check(combo.Items.Count == languages.Length && (string)combo.SelectedValue == code, code + " selector");
                 var shipCombo = (ComboBox)dialog.FindName("ComboBoxShipNameLanguage");

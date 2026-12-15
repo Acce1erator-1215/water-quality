@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">Escolha uma imagem PNG, JPEG, BMP, GIF ou TIFF legível.</system:String>
     <system:String x:Key="BackgroundImageLabel">Imagem de fundo</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Mostrar total de Ataques Devastadores</system:String>
+    <system:String x:Key="ShowClanBattleStar">Marcar com ★ quem jogou Batalhas de Clãs</system:String>
+    <system:String x:Key="ClanBattleHint">Participou de pelo menos uma Batalha de Clãs nas últimas duas temporadas</system:String>
     <system:String x:Key="DevastatingStrikesTotal">Total de conquistas Ataque Devastador na conta</system:String>
     <system:String x:Key="KarmaLabel">Carma</system:String>
     <system:String x:Key="HideSidebar">Ocultar barra lateral</system:String>

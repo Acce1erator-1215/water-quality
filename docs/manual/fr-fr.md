@@ -4,7 +4,7 @@
 
 **Prise en main** | **Batailles et replays** | **Statistiques**
 :--- | :--- | :---
-[Installer et choisir la langue](../README.fr.md#install) | [Équipes](../README.fr.md#teams) | [Karma](../README.fr.md#karma)
+[Installer et choisir la langue](../README.fr.md#install) | [Équipes](../README.fr.md#teams) | [Karma](../README.fr.md#karma) · [★ Batailles de clans](../README.fr.md#clan-battles)
 [Paramètres → Général](../README.fr.md#settings) | [Comparer les équipes](../README.fr.md#compare) | [Stats du joueur](../README.fr.md#stats)
 [Apparence](../README.fr.md#appearance) | [Historique](../README.fr.md#history) | [Statistiques globales](../README.fr.md#overall)
 [Masquer la barre latérale](../README.fr.md#wide) | [Chat de bataille](../README.fr.md#chat) | [Joueurs suivis](../README.fr.md#tracker)

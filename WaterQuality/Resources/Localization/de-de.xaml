@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">Wählen Sie ein lesbares PNG-, JPEG-, BMP-, GIF- oder TIFF-Bild.</system:String>
     <system:String x:Key="BackgroundImageLabel">Hintergrundbild</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Anzahl „Vernichtender Schlag“ anzeigen</system:String>
+    <system:String x:Key="ShowClanBattleStar">Teilnehmer an Clangefechten mit ★ markieren</system:String>
+    <system:String x:Key="ClanBattleHint">Mindestens ein Clangefecht in den letzten beiden Saisons gespielt</system:String>
     <system:String x:Key="DevastatingStrikesTotal">„Vernichtender Schlag“ insgesamt auf diesem Konto</system:String>
     <system:String x:Key="KarmaLabel">Karma</system:String>
     <system:String x:Key="HideSidebar">Seitenleiste ausblenden</system:String>

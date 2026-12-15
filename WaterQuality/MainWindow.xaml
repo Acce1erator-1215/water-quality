@@ -145,7 +145,7 @@
         <DataTemplate x:Key="NameTemplate">
             <StackPanel Orientation="Vertical" VerticalAlignment="Center" >
                 <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,-5,0,0">
-                    <Run Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}" Foreground="{Binding ClanColor, Converter={StaticResource CvtClanColor}}"/> <Run Text="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}"/> <Run BaselineAlignment="Superscript" FontSize="12" Text="{Binding Karma, Converter={StaticResource CvtBattleData}}"/><InlineUIContainer BaselineAlignment="Center"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource DevastatingStrikeBadge}"/></InlineUIContainer>
+                    <Run Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}" Foreground="{Binding ClanColor, Converter={StaticResource CvtClanColor}}"/> <InlineUIContainer BaselineAlignment="Center"><TextBlock Style="{StaticResource ClanBattleStar}"/></InlineUIContainer><Run Text="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}"/> <Run BaselineAlignment="Superscript" FontSize="12" Text="{Binding Karma, Converter={StaticResource CvtBattleData}}"/><InlineUIContainer BaselineAlignment="Center"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource DevastatingStrikeBadge}"/></InlineUIContainer>
                 </TextBlock>
                 <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,0,0,-5">
                     <Run Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/> <Run Text="{Binding ShipName}"/>
@@ -229,7 +229,7 @@
         <DataTemplate x:Key="NameTemplateMirrored">
             <StackPanel Orientation="Vertical" VerticalAlignment="Center">
                 <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,-5,0,0" HorizontalAlignment="Right">
-                    <Run Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}" Foreground="{Binding ClanColor, Converter={StaticResource CvtClanColor}}"/> <Run Text="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}"/> <Run BaselineAlignment="Superscript" FontSize="12" Text="{Binding Karma, Converter={StaticResource CvtBattleData}}"/><InlineUIContainer BaselineAlignment="Center"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource DevastatingStrikeBadge}"/></InlineUIContainer>
+                    <Run Text="{Binding ClanTag, Converter={StaticResource CvtPlayerNamesVisibility}}" Foreground="{Binding ClanColor, Converter={StaticResource CvtClanColor}}"/> <InlineUIContainer BaselineAlignment="Center"><TextBlock Style="{StaticResource ClanBattleStar}"/></InlineUIContainer><Run Text="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}"/> <Run BaselineAlignment="Superscript" FontSize="12" Text="{Binding Karma, Converter={StaticResource CvtBattleData}}"/><InlineUIContainer BaselineAlignment="Center"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource DevastatingStrikeBadge}"/></InlineUIContainer>
                 </TextBlock>
                 <TextBlock FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" Margin="5,0,5,0" Padding="0,0,0,-5" HorizontalAlignment="Right">
                     <Run Text="{Binding ShipTier, Converter={StaticResource CvtShipTier}}"/> <Run Text="{Binding ShipName}"/>
@@ -465,6 +465,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource ClanBattleStar}"/>
                     <TextBlock TextTrimming="CharacterEllipsis" FontSize="{Binding Source={x:Static p:Settings.Default}, Path=PlayerColumnFontSize}" ToolTip="{Binding Name, Converter={StaticResource CvtPlayerNamesVisibility}}">
                         <Run Text="{Binding Name, Mode=OneWay, Converter={StaticResource CvtPlayerNamesVisibility}}"/>
                     </TextBlock>

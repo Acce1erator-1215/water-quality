@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">Elija una imagen PNG, JPEG, BMP, GIF o TIFF legible.</system:String>
     <system:String x:Key="BackgroundImageLabel">Imagen de fondo</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Mostrar el total de golpes devastadores</system:String>
+    <system:String x:Key="ShowClanBattleStar">Marcar con ★ a quienes jugaron Batallas de clanes</system:String>
+    <system:String x:Key="ClanBattleHint">Jugó al menos una Batalla de clanes en las dos últimas temporadas</system:String>
     <system:String x:Key="DevastatingStrikesTotal">Total de logros «Golpe devastador» de la cuenta</system:String>
     <system:String x:Key="KarmaLabel">Karma</system:String>
     <system:String x:Key="HideSidebar">Ocultar barra lateral</system:String>
