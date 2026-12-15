@@ -46,6 +46,16 @@ La opción está activada de forma predeterminada. Para ocultar las estrellas y 
 
 **Ajustes → Apariencia → Mesa de equipo → Marcar con ★ a quienes jugaron Batallas de clanes**
 
+La estrella dorada cambia de tamaño con la letra del nombre. Compara el espacio a la izquierda de NorthBay en la primera fila de los aliados en ambas imágenes del mismo equipo.
+
+**Estrellas activadas**
+
+[![Estrellas activadas](screenshots/es-es/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/clan-stars-on.png)
+
+**Estrellas desactivadas**
+
+[![Estrellas desactivadas](screenshots/es-es/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/es-es/clan-stars-off.png)
+
 [↑ Índice](#guide)
 
 <a name="wide"></a>

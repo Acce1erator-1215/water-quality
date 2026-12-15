@@ -46,6 +46,16 @@ Stars are on by default. Turn off this option to hide them and stop the lookups.
 
 **Settings → Appearance → Team table → Show ★ for recent Clan Battles players**
 
+The gold star scales with the player name. Compare NorthBay in the first row of the same sample roster below.
+
+**Stars on**
+
+[![Stars on](docs/screenshots/en-us/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/clan-stars-on.png)
+
+**Stars off**
+
+[![Stars off](docs/screenshots/en-us/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/en-us/clan-stars-off.png)
+
 [↑ Contents](#guide)
 
 <a name="wide"></a>

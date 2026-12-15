@@ -46,6 +46,16 @@
 
 **設定 → 外観 → チームテーブル → 直近2シーズンのクラン戦参加者に★を表示**
 
+金色の星はプレイヤー名の文字サイズに合わせて拡大・縮小します。下の同じ編成例で、味方の先頭にいる NorthBay の名前の左側を見比べてください。
+
+**星を表示**
+
+[![星を表示](screenshots/ja-jp/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/clan-stars-on.png)
+
+**星を非表示**
+
+[![星を非表示](screenshots/ja-jp/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ja-jp/clan-stars-off.png)
+
 [↑ 目次](#guide)
 
 <a name="wide"></a>

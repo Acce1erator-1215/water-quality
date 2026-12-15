@@ -46,6 +46,16 @@
 
 **設定 → 外觀 → 戰績表格 → 以 ★ 標示近兩季打過公會戰的玩家**
 
+金色星號會跟著玩家名稱的字級一起縮放。下方是同一份示範名單，可對照我方第一列 NorthBay 的名字左側。
+
+**開啟公會戰星號**
+
+[![開啟公會戰星號](screenshots/zh-tw/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/clan-stars-on.png)
+
+**關閉公會戰星號**
+
+[![關閉公會戰星號](screenshots/zh-tw/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-tw/clan-stars-off.png)
+
 [↑ 目錄](#guide)
 
 <a name="wide"></a>

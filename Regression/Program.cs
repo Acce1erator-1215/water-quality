@@ -1434,6 +1434,7 @@ internal static class Program
                 var sample = new Player("Sample", Server.ASIA, "1", "-1");
                 var star = new TextBlock { DataContext = sample, Style = (Style)app.FindResource("ClanBattleStar") };
                 bool previousStar = settings.ShowClanBattleStar;
+                double previousFont = settings.PlayerColumnFontSize;
                 try
                 {
                     settings.ShowClanBattleStar = true;
@@ -1442,10 +1443,16 @@ internal static class Program
                     Check(star.Visibility == Visibility.Visible && star.Text == "★" && star.ToolTip is string, code + " participant");
                     settings.ShowClanBattleStar = false;
                     Check(star.Visibility == Visibility.Collapsed, "Toggle off");
+                    foreach (double size in new[] { 10d, 18d, 22d })
+                    {
+                        settings.PlayerColumnFontSize = size;
+                        Check(star.FontSize == size && star.RenderTransform is ScaleTransform { ScaleX: 1.2, ScaleY: 1.2 },
+                            code + " star follows player font");
+                    }
                     settings.ShowClanBattleStar = true;
                     Check(star.Visibility == Visibility.Visible, "Toggle on");
                 }
-                finally { settings.ShowClanBattleStar = previousStar; }
+                finally { settings.ShowClanBattleStar = previousStar; settings.PlayerColumnFontSize = previousFont; }
                 var combo = (ComboBox)dialog.FindName("ComboBoxInterfaceLanguage");
                 Check(combo.Items.Count == languages.Length && (string)combo.SelectedValue == code, code + " selector");
                 var shipCombo = (ComboBox)dialog.FindName("ComboBoxShipNameLanguage");

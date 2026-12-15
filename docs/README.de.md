@@ -46,6 +46,16 @@ Die Anzeige ist standardmäßig aktiv. Zum Ausblenden und Beenden der Abfragen d
 
 **Einstellungen → Darstellung → Teamtisch → Teilnehmer an Clangefechten mit ★ markieren**
 
+Der goldene Stern passt sich der Schriftgröße der Spielernamen an. Vergleiche in beiden Beispielen den Platz links neben NorthBay in der ersten Zeile des eigenen Teams.
+
+**Sterne eingeblendet**
+
+[![Sterne eingeblendet](screenshots/de-de/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/clan-stars-on.png)
+
+**Sterne ausgeblendet**
+
+[![Sterne ausgeblendet](screenshots/de-de/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/de-de/clan-stars-off.png)
+
 [↑ Inhalt](#guide)
 
 <a name="wide"></a>

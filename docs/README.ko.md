@@ -46,6 +46,16 @@
 
 **설정 → 화면 설정 → 팀 테이블 → 최근 두 시즌 클랜 전투 참가자에게 ★ 표시**
 
+금색 별은 플레이어 이름의 글자 크기에 맞춰 조절됩니다. 같은 예시 명단에서 아군 첫 줄에 있는 NorthBay 이름 왼쪽을 비교해 보세요.
+
+**별 표시 켜기**
+
+[![별 표시 켜기](screenshots/ko-kr/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ko-kr/clan-stars-on.png)
+
+**별 표시 끄기**
+
+[![별 표시 끄기](screenshots/ko-kr/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ko-kr/clan-stars-off.png)
+
 [↑ 목차](#guide)
 
 <a name="wide"></a>

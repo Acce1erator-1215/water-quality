@@ -46,6 +46,16 @@ Cette option est activée par défaut. Pour masquer les étoiles et arrêter les
 
 **Paramètres → Apparence → Tableau d'équipe → Afficher ★ pour les participants aux batailles de clans**
 
+La taille de l’étoile dorée suit celle du pseudo. Comparez les deux vues de la même équipe en regardant à gauche de NorthBay, en tête de la liste des alliés.
+
+**Étoiles affichées**
+
+[![Étoiles affichées](screenshots/fr-fr/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/fr-fr/clan-stars-on.png)
+
+**Étoiles masquées**
+
+[![Étoiles masquées](screenshots/fr-fr/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/fr-fr/clan-stars-off.png)
+
 [↑ Sommaire](#guide)
 
 <a name="wide"></a>

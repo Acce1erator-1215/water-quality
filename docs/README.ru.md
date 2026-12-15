@@ -46,6 +46,16 @@
 
 **Настройки → Внешний вид → Таблица команд → Отмечать участников клановых боёв звёздочкой ★**
 
+Размер золотой звезды меняется вместе с размером шрифта ников. Сравните место слева от ника NorthBay в первой строке списка союзников на двух снимках одного и того же состава.
+
+**Звёзды включены**
+
+[![Звёзды включены](screenshots/ru-ru/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/clan-stars-on.png)
+
+**Звёзды выключены**
+
+[![Звёзды выключены](screenshots/ru-ru/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/ru-ru/clan-stars-off.png)
+
 [↑ Содержание](#guide)
 
 <a name="wide"></a>

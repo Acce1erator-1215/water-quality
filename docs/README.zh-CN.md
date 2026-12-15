@@ -46,6 +46,16 @@
 
 **设置 → 外观 → 战绩表格 → 用 ★ 标记近两个赛季参加过军团战的玩家**
 
+金色星号会随玩家昵称的字号一起缩放。两张图使用同一份示例名单，请对比我方第一行 NorthBay 昵称左侧的变化。
+
+**开启军团战星号**
+
+[![开启军团战星号](screenshots/zh-cn/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/clan-stars-on.png)
+
+**关闭军团战星号**
+
+[![关闭军团战星号](screenshots/zh-cn/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/zh-cn/clan-stars-off.png)
+
 [↑ 目录](#guide)
 
 <a name="wide"></a>

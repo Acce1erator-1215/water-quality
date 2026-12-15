@@ -46,6 +46,16 @@ A opção vem ativada. Para ocultar as estrelas e interromper as consultas, desa
 
 **Configurações → Aparência → Mesa da equipe → Marcar com ★ quem jogou Batalhas de Clãs**
 
+A estrela dourada acompanha o tamanho da fonte do nome. Compare o espaço à esquerda de NorthBay na primeira linha dos aliados nas duas imagens da mesma equipe.
+
+**Estrelas ativadas**
+
+[![Estrelas ativadas](screenshots/pt-br/clan-stars-on.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/pt-br/clan-stars-on.png)
+
+**Estrelas desativadas**
+
+[![Estrelas desativadas](screenshots/pt-br/clan-stars-off.png)](https://raw.githubusercontent.com/Acce1erator-1215/water-quality/refs/heads/dev/docs/screenshots/pt-br/clan-stars-off.png)
+
 [↑ Índice](#guide)
 
 <a name="wide"></a>
