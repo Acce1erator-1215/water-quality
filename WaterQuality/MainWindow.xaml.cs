@@ -483,16 +483,20 @@ namespace WaterQuality
 
         private CancellationTokenSource? clanStarRequest;
 
-        private async Task LoadClanBattleStars(Battlefield? battle)
+        private async Task<int> LoadClanBattleStars(Battlefield? battle, bool refresh = false)
         {
             clanStarRequest?.Cancel();
-            if (battle == null || !Properties.Settings.Default.ShowClanBattleStar) return;
+            if (battle == null || !Properties.Settings.Default.ShowClanBattleStar) return 0;
             using var request = new CancellationTokenSource();
             clanStarRequest = request;
             try
             {
-                await ClanBattles.Load(battle.Allies.Concat(battle.Enemies), request.Token);
+                bool archived = battle.BattleType == "history";
+                if (archived && !refresh) await Task.Delay(180, request.Token);
+                var lookup = !archived ? null : refresh ? new ReplayStatsClient() : replayLookupClient;
+                return await ClanBattles.Load(battle.Allies.Concat(battle.Enemies), request.Token, lookup, refresh);
             }
+            catch (OperationCanceledException) when (request.IsCancellationRequested) { return 0; }
             finally { if (ReferenceEquals(clanStarRequest, request)) clanStarRequest = null; }
         }
 

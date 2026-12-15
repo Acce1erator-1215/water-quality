@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">Relancer</system:String>
     <system:String x:Key="CurrentKarmaLabel">Karma actuel</system:String>
     <system:String x:Key="HistoricalKarmaMissing">Le karma n'a pas été enregistré pour ce match</system:String>
+    <system:String x:Key="RefreshClanBattles">Actualiser les batailles de clans des deux dernières saisons et rechercher le karma manquant</system:String>
+    <system:String x:Key="CheckingClanBattles">Vérification des batailles de clans</system:String>
+    <system:String x:Key="ClanBattlesVerified">Batailles de clans vérifiées pour {0} joueurs</system:String>
     <system:String x:Key="QueryingKarma">Rechercher le karma actuel</system:String>
     <system:String x:Key="CurrentKarmaNote">Données actuelles ajoutées (les nombres sarcelles sont le karma actuel)</system:String>
     <system:String x:Key="KarmaUnavailable">Aucune donnée supplémentaire disponible</system:String>

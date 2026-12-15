@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">Erneut abrufen</system:String>
     <system:String x:Key="CurrentKarmaLabel">Aktuelles Karma</system:String>
     <system:String x:Key="HistoricalKarmaMissing">Karma wurde für dieses Spiel nicht gespeichert</system:String>
+    <system:String x:Key="RefreshClanBattles">Clangefechte der letzten beiden Saisons und fehlendes Karma abrufen</system:String>
+    <system:String x:Key="CheckingClanBattles">Clangefechte werden geprüft</system:String>
+    <system:String x:Key="ClanBattlesVerified">Clangefechte geprüft für {0} Spieler</system:String>
     <system:String x:Key="QueryingKarma">Aktuelles Karma nachschlagen</system:String>
     <system:String x:Key="CurrentKarmaNote">Aktuelle Daten hinzugefügt (blaugrüne Zahlen sind aktuelles Karma)</system:String>
     <system:String x:Key="KarmaUnavailable">Keine zusätzlichen Daten verfügbar</system:String>

@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">다시 조회</system:String>
     <system:String x:Key="CurrentKarmaLabel">현재 카르마</system:String>
     <system:String x:Key="HistoricalKarmaMissing">이 전투에서는 Karma가 저장되지 않았습니다.</system:String>
+    <system:String x:Key="RefreshClanBattles">최근 두 시즌의 클랜 전투 기록과 누락된 카르마 다시 조회</system:String>
+    <system:String x:Key="CheckingClanBattles">클랜 전투 기록 확인 중</system:String>
+    <system:String x:Key="ClanBattlesVerified">클랜 전투 기록 확인 완료 ({0}명)</system:String>
     <system:String x:Key="QueryingKarma">현재 카르마 찾기</system:String>
     <system:String x:Key="CurrentKarmaNote">현재 데이터가 추가됨(청록색 숫자는 현재 카르마임)</system:String>
     <system:String x:Key="KarmaUnavailable">추가 데이터가 없습니다.</system:String>

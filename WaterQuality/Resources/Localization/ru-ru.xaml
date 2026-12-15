@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">Запросить снова</system:String>
     <system:String x:Key="CurrentKarmaLabel">Текущая карма</system:String>
     <system:String x:Key="HistoricalKarmaMissing">Карма не была сохранена для этого матча.</system:String>
+    <system:String x:Key="RefreshClanBattles">Обновить данные о клановых боях за два последних сезона и запросить недостающую карму</system:String>
+    <system:String x:Key="CheckingClanBattles">Проверяем клановые бои</system:String>
+    <system:String x:Key="ClanBattlesVerified">Клановые бои проверены у игроков: {0}</system:String>
     <system:String x:Key="QueryingKarma">Поиск текущей кармы</system:String>
     <system:String x:Key="CurrentKarmaNote">Добавлены текущие данные (бирюзовые числа обозначают текущую карму)</system:String>
     <system:String x:Key="KarmaUnavailable">Дополнительные данные отсутствуют</system:String>

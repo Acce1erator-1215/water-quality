@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">Consultar de novo</system:String>
     <system:String x:Key="CurrentKarmaLabel">Carma atual</system:String>
     <system:String x:Key="HistoricalKarmaMissing">Karma não foi salvo para esta partida</system:String>
+    <system:String x:Key="RefreshClanBattles">Atualizar as Batalhas de Clãs das duas últimas temporadas e consultar o carma em falta</system:String>
+    <system:String x:Key="CheckingClanBattles">Consultando Batalhas de Clãs</system:String>
+    <system:String x:Key="ClanBattlesVerified">Jogadores com dados de Batalhas de Clãs verificados: {0}</system:String>
     <system:String x:Key="QueryingKarma">Procurando o carma atual</system:String>
     <system:String x:Key="CurrentKarmaNote">Dados atuais adicionados (os números azul-petróleo são o carma atual)</system:String>
     <system:String x:Key="KarmaUnavailable">Não há dados adicionais disponíveis</system:String>

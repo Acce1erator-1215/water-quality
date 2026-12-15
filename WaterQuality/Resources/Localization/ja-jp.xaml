@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">再検索</system:String>
     <system:String x:Key="CurrentKarmaLabel">現在のカルマ</system:String>
     <system:String x:Key="HistoricalKarmaMissing">カルマはこの試合では保存されませんでした</system:String>
+    <system:String x:Key="RefreshClanBattles">直近2シーズンのクラン戦の記録を再取得し、不明なカルマを照会します</system:String>
+    <system:String x:Key="CheckingClanBattles">クラン戦の記録を確認中</system:String>
+    <system:String x:Key="ClanBattlesVerified">{0} 人のクラン戦の記録を確認しました</system:String>
     <system:String x:Key="QueryingKarma">現在のカルマを調べる</system:String>
     <system:String x:Key="CurrentKarmaNote">現在のデータを追加しました (青緑色の数字は現在のカルマです)</system:String>
     <system:String x:Key="KarmaUnavailable">利用可能な追加データはありません</system:String>

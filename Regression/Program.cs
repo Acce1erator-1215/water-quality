@@ -58,6 +58,7 @@ internal static class Program
         Check(participants.SetEquals(["1", "2"]), "Previous season only and duplicate participation");
         clanSample["is_hidden_statistics"] = true;
         Check(!ClanBattles.Collect(clanSample, 36, new()), "Hidden clan");
+        VerifyClanBattleRefresh();
         VerifySettingsMigration();
         if (args is ["--bench-replays", string benchRoot])
         {
@@ -1540,6 +1541,40 @@ internal static class Program
         Check(!WaterQuality.Properties.SettingsMigration.Migrate(doc), "Settings migrate once");
         doc.Root!.Element("userSettings")!.Add(System.Xml.Linq.XElement.Parse(prior));
         Check(!WaterQuality.Properties.SettingsMigration.Migrate(doc), "Existing settings take priority");
+    }
+
+    private static void VerifyClanBattleRefresh()
+    {
+        var player = new Player("Example", Server.ASIA, "1", "0") { ID = "42", ClanTag = "[TEST]", ClanID = "123" };
+        var restored = HistoryRow.FromCells(HistoryRow.FromPlayer(player).Cells());
+        Check(restored.ClanId == "123" && restored.AccountId == "42", "Archive clan identity");
+        var lookup = new ReplayStatsClient((url, _) => Task.FromResult(JObject.Parse(url.EndsWith("/clans/")
+            ? "{'status':'ok','data':{'clan_id':123}}"
+            : "{'status':'ok','data':[{'name':'Example2','spa_id':43},{'name':'Example','spa_id':42}]}")));
+        var legacy = new Player("Example", Server.ASIA, "1", "0") { ClanTag = "[TEST]" };
+        int calls = 0;
+        bool participated = true, unavailable = false;
+        Task<JObject> Fetch(string url, CancellationToken token)
+        {
+            Interlocked.Increment(ref calls);
+            if (unavailable && url.EndsWith("season=35")) throw new HttpRequestException();
+            var result = JObject.Parse(@"{'status':'ok','is_hidden_statistics':false,'items':[
+                {'id':42,'season_id':36,'is_hidden_statistics':false,'battles_count':0}]}");
+            if (participated && url.EndsWith("season=35")) result["items"]![0]!["battles_count"] = 1;
+            return Task.FromResult(result);
+        }
+        int Load(bool refresh) => ClanBattles.Load([player, legacy], CancellationToken.None, lookup, refresh, Fetch)
+            .GetAwaiter().GetResult();
+        Check(Load(false) == 2 && calls == 3 && player.PlayedClanBattles && legacy.PlayedClanBattles,
+            "Legacy identity lookup and one request set per clan");
+        participated = false;
+        Check(Load(false) == 2 && calls == 3 && player.PlayedClanBattles, "Automatic cache");
+        unavailable = true;
+        Check(Load(true) == 0 && calls == 6 && player.PlayedClanBattles, "Partial refresh preserves confirmed star");
+        unavailable = false;
+        Check(Load(true) == 2 && calls == 9 && !player.PlayedClanBattles && !legacy.PlayedClanBattles,
+            "Explicit refresh bypasses cache and verifies both zero counts");
+        Check(legacy.ID == "-1" && legacy.ClanID == "-1", "Legacy history remains unchanged");
     }
 
     private static void Check(bool passed, string name)

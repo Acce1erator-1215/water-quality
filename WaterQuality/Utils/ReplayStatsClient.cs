@@ -81,6 +81,19 @@ namespace WaterQuality.Utils
         public Task<string?> LookupAccountId(Server server, string name, CancellationToken token) =>
             FindAccount(Root(server), name, token, background: false);
 
+        internal async Task<string?> LookupClanId(Server server, string accountId, CancellationToken token)
+        {
+            var data = await Fetch(Root(server) + accountId + "/clans/", token, background: false).ConfigureAwait(false) as JObject;
+            return ReadClanId(data);
+        }
+
+        private static string? ReadClanId(JObject? data)
+        {
+            var clan = data?["clan"] as JObject;
+            return WoWsNumbers.AccountId(ArchivedShips.Scalar(data?["clan_id"])) ??
+                WoWsNumbers.AccountId(ArchivedShips.Scalar(clan?["id"]) ?? ArchivedShips.Scalar(clan?["clan_id"]));
+        }
+
         internal async Task<(string? Tag, string? Color, string? Emblem)> QueryClanIdentity(Server server, string name, CancellationToken token)
         {
             string root = Root(server);
@@ -355,9 +368,7 @@ namespace WaterQuality.Utils
                 if ((string?)clan?["tag"] is { Length: > 0 } tag)
                 {
                     player.ClanTag = $"[{tag}]";
-                    player.ClanID = WoWsNumbers.AccountId(ArchivedShips.Scalar((fields[1] as JObject)?["clan_id"])) ??
-                        WoWsNumbers.AccountId(ArchivedShips.Scalar(clan["id"]) ??
-                        ArchivedShips.Scalar(clan["clan_id"])) ?? player.ClanID;
+                    player.ClanID = ReadClanId(fields[1] as JObject) ?? player.ClanID;
                     player.ClanColor = ClanColors.Read(clan?["color"]) ?? await ClanColors.QueryAsync(server, tag).ConfigureAwait(false);
                 }
 

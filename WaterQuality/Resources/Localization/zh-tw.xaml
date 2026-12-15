@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">重新查詢</system:String>
     <system:String x:Key="CurrentKarmaLabel">目前業力</system:String>
     <system:String x:Key="HistoricalKarmaMissing">這場沒有保存業力</system:String>
+    <system:String x:Key="RefreshClanBattles">重新查詢近兩季公會戰並補查缺少的業力</system:String>
+    <system:String x:Key="CheckingClanBattles">正在查詢近兩季公會戰</system:String>
+    <system:String x:Key="ClanBattlesVerified">近兩季公會戰紀錄已核對 {0} 人</system:String>
     <system:String x:Key="QueryingKarma">正在查詢目前業力</system:String>
     <system:String x:Key="CurrentKarmaNote">已補查目前資料（青色數字為目前業力）</system:String>
     <system:String x:Key="KarmaUnavailable">無法取得可補用的資料</system:String>

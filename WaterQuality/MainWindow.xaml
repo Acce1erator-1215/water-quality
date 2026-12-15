@@ -355,7 +355,7 @@
 
         <DataTemplate x:Key="HistoryPlayerName">
             <TextBlock Margin="5,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Cells[0]}">
-                <Run Text="{Binding ClanTag, Mode=OneWay}" Foreground="{Binding ClanBrush}" FontSize="14" FontWeight="SemiBold"/><Run Text="{Binding PlayerName, Mode=OneWay}"/>
+                <Run Text="{Binding ClanTag, Mode=OneWay}" Foreground="{Binding ClanBrush}" FontSize="14" FontWeight="SemiBold"/><InlineUIContainer BaselineAlignment="Center"><TextBlock DataContext="{Binding StarSource}" Style="{StaticResource ClanBattleStar}"/></InlineUIContainer><Run Text="{Binding PlayerName, Mode=OneWay}"/>
             </TextBlock>
         </DataTemplate>
         <DataTemplate x:Key="HistoryDayEntry">

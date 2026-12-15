@@ -543,6 +543,9 @@
     <system:String x:Key="QueryCurrentKarma">Volver a consultar</system:String>
     <system:String x:Key="CurrentKarmaLabel">Karma actual</system:String>
     <system:String x:Key="HistoricalKarmaMissing">El karma no se guardó para esta batalla.</system:String>
+    <system:String x:Key="RefreshClanBattles">Actualizar las batallas de clanes de las dos últimas temporadas y consultar el karma que falta</system:String>
+    <system:String x:Key="CheckingClanBattles">Consultando batallas de clanes</system:String>
+    <system:String x:Key="ClanBattlesVerified">Jugadores con datos de batallas de clanes verificados: {0}</system:String>
     <system:String x:Key="QueryingKarma">Buscando karma actual</system:String>
     <system:String x:Key="CurrentKarmaNote">Se agregaron datos actuales (los números verde azulado son karma actual)</system:String>
     <system:String x:Key="KarmaUnavailable">No hay datos adicionales disponibles</system:String>

@@ -395,7 +395,7 @@ namespace WaterQuality
                     key == "karma" ? ArchivedShips.Scalar(player[key]) ?? "—" : "—",
             }).Concat(new[] { ClanColors.Read(clan?["color"]) ?? "", "", ArchivedShips.Scalar(ship?["id"]) ?? "",
                 ArchivedShips.Scalar(ship?["tier"]) ?? "", (string?)ship?["class"] ?? "", "", "", "",
-                identity.Id ?? "", identity.Server.ToString() }).ToArray();
+                identity.Id ?? "", identity.Server.ToString(), WoWsNumbers.AccountId(ArchivedShips.Scalar(clan?["id"])) ?? "" }).ToArray();
         }
 
         private void ExportRows(string[][][] teams, Window owner, DateTimeOffset? queriedAt = null, bool replayOnlySnapshot = false)
@@ -469,6 +469,12 @@ namespace WaterQuality
         private sealed class HistoryPlayer : System.ComponentModel.INotifyPropertyChanged
         {
             public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+            private Player? starSource;
+            public Player? StarSource
+            {
+                get => starSource;
+                set { starSource = value; PropertyChanged?.Invoke(this, new(nameof(StarSource))); }
+            }
             public string[] Cells { get; }
             public string ClanTag { get; }
             public string PlayerName { get; }
@@ -656,7 +662,7 @@ namespace WaterQuality
                     var current = matches.FirstOrDefault();
                     if (current == null || matches.Skip(1).Any()) continue;
 
-                    var copy = new string[original.Length];
+                    var copy = new string[Math.Max(20, original.Length)];
                     Array.Copy(original, copy, original.Length);
                     if (HistoryPlayer.ReadMetric(copy[8], false) < 0)
                         copy[14] = current[8];
@@ -669,6 +675,9 @@ namespace WaterQuality
                         copy[17] = current[17];
                         copy[18] = current[18];
                     }
+                    if (WoWsNumbers.AccountId(copy[19]) == null && WoWsNumbers.AccountId(copy[17]) is string id &&
+                        id == WoWsNumbers.AccountId(current[17]) && WoWsNumbers.ReadServer(copy[18]) == WoWsNumbers.ReadServer(current[18]))
+                        copy[19] = WoWsNumbers.AccountId(current.ElementAtOrDefault(19)) ?? "";
                     team[i] = copy;
                 }
             }
@@ -767,36 +776,47 @@ namespace WaterQuality
                     else player.ClanColor = color;
                 }));
 
+        private bool historyQueryInProgress;
+        private bool historyUsesSnapshot;
+
         private async void QueryCurrentKarma_Click(object sender, RoutedEventArgs e)
         {
-            if (activeArchive is not MatchEntry source || DataContext is not Battlefield battle) return;
-            Server server = ResolveArchiveServer(source);
-            if (server == Server.AUTO)
+            if (historyQueryInProgress || activeArchive is not MatchEntry source || DataContext is not Battlefield battle) return;
+            var roster = battle.Allies.Concat(battle.Enemies).ToArray();
+            bool checkStars = Properties.Settings.Default.ShowClanBattleStar && roster.Any(ClanBattles.Eligible);
+            var missing = roster.Where(p => !historyUsesSnapshot && CanSupplement(p)).ToArray();
+            string? message = null;
+            historyQueryInProgress = true;
+            UpdateHistoryBanner(source, battle);
+            try
             {
-                MessageBox.Show(this, T("KarmaUnavailable"), T("CurrentKarmaLabel"));
-                return;
+                var stars = checkStars ? LoadClanBattleStars(battle, refresh: true) : Task.FromResult(0);
+                var karma = ApiUtils.GetCurrentKarma(missing, ResolveProfileArchiveServer(source));
+                await Task.WhenAll(stars, karma);
+                if (!ReferenceEquals(DataContext, battle)) return;
+
+                var values = await karma;
+                foreach (var player in missing)
+                    if (values.TryGetValue(player.Name, out double value)) player.CurrentKarma = value;
+
+                if (checkStars && Properties.Settings.Default.ShowClanBattleStar)
+                    message = string.Format(T("ClanBattlesVerified"), await stars);
+                else if (missing.Length > 0 && values.Count == 0)
+                    message = T("KarmaUnavailable");
             }
-
-            QueryCurrentKarmaButton.IsEnabled = false;
-            string caption = HistoryMatchCaption.Text;
-            HistoryMatchCaption.Text += $" · {T("QueryingKarma")}";
-            var players = battle.Allies.Concat(battle.Enemies).Where(CanSupplement).ToArray();
-            var values = await ApiUtils.GetCurrentKarma(players, server);
-            if (!ReferenceEquals(DataContext, battle)) return;
-
-            int updated = 0;
-            foreach (var player in players)
+            finally
             {
-                if (!values.TryGetValue(player.Name, out double karma)) continue;
-                player.CurrentKarma = karma;
-                updated++;
+                if (ReferenceEquals(DataContext, battle))
+                {
+                    historyQueryInProgress = false;
+                    UpdateHistoryBanner(activeArchive ?? source, battle);
+                    if (message != null) HistoryMatchCaption.Text += " · " + message;
+                }
             }
-
-            HistoryMatchCaption.Text = caption + $" · {T(updated > 0 ? "CurrentKarmaNote" : "KarmaUnavailable")}";
-            QueryCurrentKarmaButton.IsEnabled = players.Any(CanSupplement);
         }
 
-        private void ShowArchivedBattle(MatchEntry entry, string[][][] teams)
+        private void ShowArchivedBattle(MatchEntry entry, string[][][] teams,
+            Dictionary<string[], HistoryPlayer>? preview = null, bool refreshStars = false)
         {
             if (HistoryResults.Timestamp(entry.Stamp) is not DateTime recorded) return;
             var start = new DateTimeOffset(recorded);
@@ -820,9 +840,10 @@ namespace WaterQuality
                     double winrate = HistoryPlayer.ReadMetric(row[3], true);
                     double weighted = HistoryPlayer.ReadMetric(row.ElementAtOrDefault(10) ?? "", true);
                     string relation = team == 0 ? (name == entry.PlayerName ? "0" : "1") : "2";
-                    var recordedServer = WoWsNumbers.ReadServer(row[18]);
+                    var recordedServer = WoWsNumbers.ReadServer(row.ElementAtOrDefault(18));
                     players.Add(new Player(name, recordedServer == Server.AUTO ? archiveServer : recordedServer, relation, shipId) {
-                        ID = WoWsNumbers.AccountId(row[17]) ?? "-1",
+                        ID = WoWsNumbers.AccountId(row.ElementAtOrDefault(17)) ?? "-1",
+                        ClanID = WoWsNumbers.AccountId(row.ElementAtOrDefault(19)) ?? "-1",
                         ClanTag = clanEnd > 0 ? row[0][..(clanEnd + 1)] : "",
                         ClanColor = currentSnapshot ? null : row.ElementAtOrDefault(9),
                         ShipName = shipName,
@@ -840,16 +861,19 @@ namespace WaterQuality
                         CurrentClanColor = row.ElementAtOrDefault(currentSnapshot ? 9 : 15),
                         DevastatingStrikeCount = int.TryParse(row.ElementAtOrDefault(16), out int strikes) ? strikes : null
                     });
+                    if (preview != null && preview.TryGetValue(row, out var item)) item.StarSource = players[^1];
                 }
             }
 
             var battle = new Battlefield("history", start, players, archived: true);
             liveRequest?.Cancel();
             activeArchive = entry;
+            historyQueryInProgress = false;
+            historyUsesSnapshot = currentSnapshot;
             DataContext = battle;
+            if (refreshStars) _ = LoadClanBattleStars(battle, refresh: true);
             _ = LoadClanColors(battle, archiveServer, historical: true);
             _ = LoadDevastatingStrikes(battle);
-            QueryCurrentKarmaButton.IsEnabled = !currentSnapshot && players.Any(CanSupplement);
             UpdateHistoryBanner(entry, battle);
             TxtOutputText.Text = TextUtils.GenerateGeneralStatisticsOutputText(battle);
             ExportButton.IsEnabled = true;
@@ -871,6 +895,12 @@ namespace WaterQuality
                 ? SnapshotComplete(entry) ? "CurrentReplayStats" : "ReplayStatsPartial" : "ReplayOnlyHistory")}";
             else if (players.Any(player => player.UsesCurrentKarma))
                 HistoryMatchCaption.Text += $" · {T("CurrentKarmaNote")}";
+            bool checkStars = Properties.Settings.Default.ShowClanBattleStar && players.Any(ClanBattles.Eligible);
+            QueryCurrentKarmaButton.IsEnabled = !historyQueryInProgress &&
+                (checkStars || !historyUsesSnapshot && players.Any(CanSupplement));
+            QueryCurrentKarmaButton.ToolTip = T(checkStars ? "RefreshClanBattles" : "CurrentKarmaLabel");
+            if (historyQueryInProgress)
+                HistoryMatchCaption.Text += " · " + T(checkStars ? "CheckingClanBattles" : "QueryingKarma");
             HistoryMatchBanner.Visibility = Visibility.Visible;
         }
 
@@ -1048,19 +1078,31 @@ namespace WaterQuality
             var entries=new List<MatchEntry>();
             string[][][]? current = null;
             bool filtering = false;
+            Dictionary<string[], HistoryPlayer> PreviewRows() =>
+                grids.SelectMany(grid => grid.Items.OfType<HistoryPlayer>()).ToDictionary(player => player.Cells);
             var loadingReplays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var restoredReports = new Dictionary<HistoryStore.ReportKey, ReplayPostBattle.Result>();
-            CancellationTokenSource? historyCareerRequest = null;
+            CancellationTokenSource? historyDetailsRequest = null;
 
-            async Task LoadHistoryCareerRatings(HistoryPlayer[] players)
+            async Task LoadHistoryPlayerDetails(HistoryPlayer[] players)
             {
-                historyCareerRequest?.Cancel();
+                historyDetailsRequest?.Cancel();
                 using var request = CancellationTokenSource.CreateLinkedTokenSource(reportToken);
-                historyCareerRequest = request;
+                historyDetailsRequest = request;
                 try
                 {
                     // Rapid selection changes should not start requests for discarded teams.
                     await Task.Delay(180, request.Token);
+                    Task stars = Task.CompletedTask;
+                    // Filter-only previews do not open the battle on the main window.
+                    if (Properties.Settings.Default.ShowClanBattleStar && players.Any(p => p.StarSource == null))
+                    {
+                        foreach (var row in players)
+                            row.StarSource ??= new Player(row.PlayerName, row.AccountServer, "1", row.Cells[11]) {
+                                ID = row.AccountId, ClanTag = row.ClanTag, ClanID = row.Cells.ElementAtOrDefault(19) ?? "-1"
+                            };
+                        stars = ClanBattles.Load(players.Select(p => p.StarSource!), request.Token, replayLookupClient);
+                    }
                     var expected = await PersonalRating.Expected().WaitAsync(request.Token);
                     await Task.WhenAll(players.Select(async player =>
                     {
@@ -1069,9 +1111,10 @@ namespace WaterQuality
                             player.AccountId, battles >= 0 ? (long)battles : null, expected, request.Token);
                         if (!request.IsCancellationRequested) player.CareerRating = rating;
                     }));
+                    await stars;
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-                finally { if (ReferenceEquals(historyCareerRequest, request)) historyCareerRequest = null; }
+                finally { if (ReferenceEquals(historyDetailsRequest, request)) historyDetailsRequest = null; }
             }
 
             void RenderMatch(MatchEntry entry)
@@ -1089,7 +1132,7 @@ namespace WaterQuality
                     grids[i].SelectedIndex = -1;
                     _ = System.Threading.Tasks.Task.WhenAll(players.Select(player => player.LoadClanColor(historyServer)));
                 }
-                _ = LoadHistoryCareerRatings(grids.SelectMany(grid => grid.Items.OfType<HistoryPlayer>()).ToArray());
+                _ = LoadHistoryPlayerDetails(grids.SelectMany(grid => grid.Items.OfType<HistoryPlayer>()).ToArray());
 
                 matchTitle.Text = entry.Label;
                 export.IsEnabled = open.IsEnabled = true;
@@ -1107,7 +1150,7 @@ namespace WaterQuality
 
             list.SelectionChanged += (_, _) =>
             {
-                historyCareerRequest?.Cancel();
+                historyDetailsRequest?.Cancel();
                 current = null;
                 export.IsEnabled = open.IsEnabled = false;
                 battleReport.IsEnabled = false;
@@ -1119,7 +1162,7 @@ namespace WaterQuality
                 try
                 {
                     RenderMatch(entry);
-                    if (!filtering && current != null) ShowArchivedBattle(entry, current);
+                    if (!filtering && current != null) ShowArchivedBattle(entry, current, PreviewRows());
                 }
                 catch (Exception ex) { MessageBox.Show(win, ex.Message, T("History")); }
             };
@@ -1152,7 +1195,7 @@ namespace WaterQuality
                 if (success)
                 {
                     RenderMatch(selected);
-                    if (current != null) ShowArchivedBattle(selected, current);
+                    if (current != null) ShowArchivedBattle(selected, current, PreviewRows(), refreshStars: true);
                 }
                 else
                 {
@@ -1163,7 +1206,7 @@ namespace WaterQuality
             void OpenInMain()
             {
                 if (list.SelectedItem is not MatchEntry entry || current == null) return;
-                ShowArchivedBattle(entry, current);
+                ShowArchivedBattle(entry, current, PreviewRows());
                 win.Close();
             }
 
