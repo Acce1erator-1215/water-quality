@@ -294,6 +294,7 @@ namespace WaterQuality
                 ContentRendered += async (_, _) => await OpenSelectedMatch(args[1]);
             Loaded += (_, _) =>
             {
+                RefreshShipCatalog();
                 StartAutomaticReplayLookup();
                 StartUpdateChecks();
                 StartFavoriteSnapshots();
@@ -315,6 +316,7 @@ namespace WaterQuality
             arenaWatcher.Changed += () => Dispatcher.InvokeAsync(CheckArena);
             timer.Tick += (_, _) =>
             {
+                if (DateTime.UtcNow >= nextCatalogCheck) RefreshShipCatalog();
                 RefreshCurrentReplaySummary();
                 CheckArena();
             };
@@ -343,6 +345,19 @@ namespace WaterQuality
                 await UsageReporting.RunAsync(service, stop.Token);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        }
+
+        private DateTime nextCatalogCheck;
+        private Task catalogUpdate = Task.CompletedTask;
+
+        private async void RefreshShipCatalog()
+        {
+            nextCatalogCheck = DateTime.UtcNow.AddMinutes(1);
+            var before = TestShips.Current;
+            catalogUpdate = TestShips.RefreshAsync(Properties.Settings.Default.GamePath);
+            await catalogUpdate;
+            if (IsLoaded && !ReferenceEquals(before, TestShips.Current))
+                RefreshCurrentReplaySummary(reset: true);
         }
 
         private async void CheckArena()
@@ -604,12 +619,14 @@ namespace WaterQuality
                 Owner = this
             };
             var settings = Properties.Settings.Default;
+            string previousGamePath = settings.GamePath;
             bool wasDeveloper = settings.DeveloperMode;
             bool wasShowingStars = settings.ShowClanBattleStar;
             bool wasShowingDevastatingStrikes = settings.ShowDevastatingStrikes;
             string previousLanguage = settings.Language;
             bool wasRecording = settings.RecordEncounters;
             if (configWindow.ShowDialog() != true) return;
+            if (previousGamePath != settings.GamePath) RefreshShipCatalog();
             if (wasDeveloper != settings.DeveloperMode) RefreshCurrentReplaySummary(reset: true);
             if (!settings.RecordEncounters) rosterHistory.Cancel();
             else if (!wasRecording) recordNewReplaysFrom = DateTimeOffset.Now;

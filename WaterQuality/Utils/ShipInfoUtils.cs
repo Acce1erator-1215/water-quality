@@ -72,7 +72,8 @@ namespace WaterQuality.Utils
         {
             string fallback = HasRecordedName(originalName) ? originalName! : ID is "" or "-1" ? "—" : $"ID {ID}";
             if (ShipInfo?["ships"]?[ID] is not JObject ship)
-                return fallback;
+                return !HasRecordedName(originalName) && TestShips.Current.Ships.TryGetValue(ID, out var live)
+                    ? live.Name : fallback;
 
             string original = (string?)ship["name_en-us"] ?? fallback;
             string? simplified = (string?)ship["name_zh-cn"];
@@ -196,9 +197,13 @@ namespace WaterQuality.Utils
         }
 
         public static string GetShipTypeByID(string ID) =>
-            (string?)ShipInfo?["ships"]?[ID]?["type"] ?? "Unknown";
+            (string?)ShipInfo?["ships"]?[ID]?["type"] ?? (TestShips.Current.Ships.GetValueOrDefault(ID)?.Code[3] switch
+            {
+                'A' => "AirCarrier", 'B' => "Battleship", 'C' => "Cruiser",
+                'D' => "Destroyer", 'S' => "Submarine", _ => "Unknown"
+            });
 
         public static int GetShipTierByID(string ID) =>
-            (int?)ShipInfo?["ships"]?[ID]?["tier"] ?? 0;
+            (int?)ShipInfo?["ships"]?[ID]?["tier"] ?? TestShips.Current.Ships.GetValueOrDefault(ID)?.Tier ?? 0;
     }
 }

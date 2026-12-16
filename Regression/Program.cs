@@ -101,8 +101,14 @@ internal static class Program
                 ? new Player(args[4], Server.ASIA, "2", "-1") { ID = args[3] } : null);
             return;
         }
-        if (args is ["--test-ship-reports", string list])
+        if (args is ["--catalog", string gameDir, string older, string newer])
         {
+            VerifyInstalledCatalog(gameDir, older, newer);
+            return;
+        }
+        if (args is ["--test-ship-reports", string list, ..])
+        {
+            if (args.Length == 3) TestShips.RefreshAsync(args[2]).GetAwaiter().GetResult();
             _ = new Application();
             var language = LanguageExt.GetResourceDictionaryByLanguage(Language.ZH_TW);
             var expected = PersonalRating.LocalExpected();
@@ -441,6 +447,7 @@ internal static class Program
             "Read an exact participant's battle results while rejecting a mismatched account");
         Check(ReplayPostBattle.DecodeParticipantExperience(replayResults, 55, "42", "Enemy", "3298768880") is
             { Won: false, Planes: 4, Experience: 1490 }, "Recent uses the queried player's team for wins");
+        VerifyCatalogTransitions(root);
         ReplayParity.VerifyFixture(root, replayResults);
         var scoreboard = ReplayPostBattle.DecodeScoreboard(replayResults)!;
         Check(scoreboard is { OwnerTeam: 0, Winner: 0 } && scoreboard.Players.Length == 3 &&
@@ -1784,6 +1791,78 @@ internal static class Program
         Check(Load(true) == 2 && calls == 9 && !player.PlayedClanBattles && !legacy.PlayedClanBattles,
             "Explicit refresh bypasses cache and verifies both zero counts");
         Check(legacy.ID == "-1" && legacy.ClanID == "-1", "Legacy history remains unchanged");
+    }
+
+    private static void VerifyCatalogTransitions(string root)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "ship-catalog")).FullName;
+        File.WriteAllText(Path.Combine(folder, "game_info.xml"),
+            """<game><version name="client" installed="15.10.0.123" available="15.11.0.456" /></game>""");
+        Check(TestShips.Build(folder) == "123", "Preloads do not replace the installed game");
+        var old = TestShips.Merge(TestShips.Bundled, "123", new()
+        {
+            ["101"] = new("PASB101", "demoWithoutStats", 9, "First"),
+            ["102"] = new("PASB102", "demoWithoutStatsPrem", 10, "Second"),
+            ["103"] = new("PASB103", "demoWithoutStats", 9, "Third")
+        });
+        var updated = TestShips.Merge(old, "456", new()
+        {
+            ["101"] = new("PASB101", "upgradeable", 9, "First"),
+            ["102"] = new("PASB102", "notForBattle", 10, "Second"),
+            ["104"] = new("PASB104", "demoWithoutStatsPrem", 9, "First")
+        });
+        Check(old.Mask("101", false) && !updated.Mask("101", false) && updated.Mask("102", false)
+            && updated.Mask("103", false) && updated.Mask("104", false) && !updated.Mask("104", true),
+            "Release, withdrawal, missing ID, new variant and developer mode");
+        Check(ReferenceEquals(TestShips.Update(folder, updated), updated), "Missing index retains previous catalog");
+        var index = Directory.CreateDirectory(Path.Combine(folder, "bin", "123", "idx")).FullName;
+        File.WriteAllBytes(Path.Combine(index, "system_data.idx"), new byte[96]);
+        Check(ReferenceEquals(TestShips.Update(folder, updated), updated), "Partial update retains previous catalog");
+        var file = Path.Combine(folder, "cache.bin");
+        var ships = Enumerable.Range(1, 800).ToDictionary(i => i.ToString(), i =>
+            new GameShipCatalog.Ship("PASB104", "demoWithoutStatsPrem", 9, "First"));
+        var catalog = TestShips.Merge(old, "456", ships);
+        TestShips.SaveCache(file, catalog);
+        Check(TestShips.ReadCache(file) is { Stamp: "456" } saved && saved.Ids.SetEquals(catalog.Ids),
+            "Catalog survives a restart");
+        var bytes = File.ReadAllBytes(file);
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(file, bytes);
+        Check(TestShips.ReadCache(file) == null, "Ignore corrupt catalog");
+    }
+
+    private static void VerifyInstalledCatalog(string folder, string older, string newer)
+    {
+        var empty = TestShips.Bundled with { Ids = System.Collections.Frozen.FrozenSet<string>.Empty };
+        var before = TestShips.Merge(empty, older, GameShipCatalog.Read(folder, older));
+        var after = TestShips.Update(folder, before);
+        Check(after.Stamp.StartsWith(newer + "-"), "Detect installed update");
+        var added = after.Ids.Except(before.Ids).ToArray();
+        var released = before.Ids.Except(after.Ids).ToArray();
+        Console.WriteLine($"{older}: {before.Ships.Count}, {newer}: {after.Ships.Count}");
+        Console.WriteLine("Added " + string.Join(", ", added.Select(id => after.Ships[id].Name)));
+        Console.WriteLine("Released " + string.Join(", ", released.Select(id => after.Ships[id].Name)));
+        if (older == "13533378" && newer == "13699633")
+        {
+            Check(added.ToHashSet().SetEquals(["3530437936", "3521034224", "3542037840", "3550426544"]) &&
+                released.ToHashSet().SetEquals(["3539940816", "3518969840", "3542070992", "3529455312", "3539908432", "3543054320"]) &&
+                after.Mask("3488528080", false), "15.10 to 15.11 transitions");
+        }
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        TestShips.RefreshAsync(folder).GetAwaiter().GetResult();
+        var loaded = TestShips.Current;
+        Check(loaded.Stamp.StartsWith(newer + "-") && loaded.Ships.Count == after.Ships.Count &&
+            added.All(id => loaded.Mask(id, false)) && released.All(id => !loaded.Mask(id, false)), "Installed game catalog");
+        Console.WriteLine($"Active {loaded.Ids.Count} masked, load {timer.ElapsedMilliseconds} ms");
+        timer.Restart();
+        TestShips.RefreshAsync(folder).GetAwaiter().GetResult();
+        Check(ReferenceEquals(loaded, TestShips.Current), "Skip unchanged build");
+        Console.WriteLine($"Unchanged build {timer.Elapsed.TotalMilliseconds:F2} ms");
+        TestShips.RefreshAsync("").GetAwaiter().GetResult();
+        timer.Restart();
+        TestShips.RefreshAsync(folder).GetAwaiter().GetResult();
+        Check(loaded.Ids.SetEquals(TestShips.Current.Ids) && loaded.Stamp == TestShips.Current.Stamp, "Reload disk cache");
+        Console.WriteLine($"Reload {timer.Elapsed.TotalMilliseconds:F2} ms");
     }
 
     private static void Check(bool passed, string name)

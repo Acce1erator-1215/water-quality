@@ -434,7 +434,7 @@ namespace WaterQuality
             ExportRows(Rows(battle), this, activeArchive is MatchEntry entry ? FindReplaySnapshot(entry)?.QueriedAt : null);
         }
 
-        private void ExportHistory(IReadOnlyList<MatchEntry> entries, Window owner)
+        private async void ExportHistory(IReadOnlyList<MatchEntry> entries, Window owner)
         {
             if (entries.Count == 0) return;
             var dialog = new Microsoft.Win32.SaveFileDialog
@@ -445,6 +445,10 @@ namespace WaterQuality
             if (dialog.ShowDialog(owner) != true) return;
             try
             {
+                await TestShips.RefreshAsync(Properties.Settings.Default.GamePath);
+                if (!owner.IsLoaded) return;
+                var catalog = TestShips.Current;
+                bool developerMode = Properties.Settings.Default.DeveloperMode;
                 using var writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true));
                 void Row(IEnumerable<string> values) => writer.WriteLine(string.Join(",", values.Select(HistoryStore.CsvCell)));
                 string Number(IFormattable? value) => value?.ToString(null, CultureInfo.InvariantCulture) ?? "";
@@ -452,7 +456,7 @@ namespace WaterQuality
                     "HistoryModeFilter", "HistoryOutcomeFilter", "HistoryBattleDamage", "PersonalBaseXp", "HistoryBattleFrags", "HistoryBattlePlanes" }.Select(T));
                 foreach (var entry in entries)
                 {
-                    bool masked = TestShips.Mask(ShipId(entry), Properties.Settings.Default.DeveloperMode);
+                    bool masked = catalog.Mask(ShipId(entry), developerMode);
                     Row([entry.DisplayStamp, entry.PlayerName, entry.Region,
                         ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId), entry.Map,
                         HistoryResults.ModeBucket(entry.MatchGroup) switch
@@ -1376,8 +1380,10 @@ namespace WaterQuality
                 {
                     string gamePath = Properties.Settings.Default.GamePath;
 
+                    var refreshCatalog = TestShips.RefreshAsync(gamePath);
                     var resolved = await Task.Run(() => ResolveHistoryOutcomes(
                         AddMissingReplays(ReadMatchCatalog(), gamePath, ReadSnapshotIndex().Keys.ToArray(), LocalDb), gamePath, LocalDb));
+                    await refreshCatalog;
                     if (!win.IsLoaded) return;
                     var realms = HistoryRealms(resolved);
                     encounterEntries = resolved.Select(entry => ApplyHistoryRealm(entry, realms)).ToList();

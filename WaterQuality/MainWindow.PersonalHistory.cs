@@ -347,9 +347,10 @@ namespace WaterQuality
                 var today = DateOnly.FromDateTime(DateTime.Today);
                 var since = days > 0 ? today.AddDays(1 - days) : DateOnly.MinValue;
                 bool developerMode = Properties.Settings.Default.DeveloperMode;
+                var catalog = TestShips.Current;
                 var period = matches.Where(entry => entry.IsRandom && account.Matches(entry) &&
                     (days == 0 || entry.Day is DateOnly day && day >= since && day <= today) &&
-                    !TestShips.Mask(ShipId(entry), developerMode)).ToArray();
+                    !catalog.Mask(ShipId(entry), developerMode)).ToArray();
                 string todayLabel = today.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
                 if (days == 0)
                 {
@@ -514,9 +515,11 @@ namespace WaterQuality
                         var candidates = paths.Concat(current).Concat(shared).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                         return ReplayPostBattle.ReadRecentExperience(candidates, id, name, request.Token);
                     }, request.Token);
+                    await catalogUpdate;
+                    var catalog = TestShips.Current;
                     if (!request.IsCancellationRequested && window.IsLoaded)
                         replayExperience = Properties.Settings.Default.DeveloperMode ? scores :
-                            scores.Where(row => !TestShips.Mask(row.ShipId, false)).ToArray();
+                            scores.Where(row => !catalog.Mask(row.ShipId, false)).ToArray();
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException)

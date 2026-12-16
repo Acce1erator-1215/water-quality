@@ -98,6 +98,8 @@ namespace WaterQuality
             nextReplayCheck = DateTime.UtcNow.AddSeconds(6);
             try
             {
+                await catalogUpdate;
+                var catalog = TestShips.Current;
                 var result = await Task.Run(() =>
                 {
                     // The banner already matched this battle. Avoid enumerating every
@@ -114,7 +116,7 @@ namespace WaterQuality
                         : Headline(board, BattlePerformance.Build(board, ReplayCatalog.MatchGroup(arena), PersonalRating.LocalExpected(), developerMode));
                     return new { key, path, arena, header };
                 });
-                if (developerMode != Properties.Settings.Default.DeveloperMode || !ReferenceEquals(DataContext, battle) || result == null || result.key == currentReplayRevision) return;
+                if (catalog != TestShips.Current || developerMode != Properties.Settings.Default.DeveloperMode || !ReferenceEquals(DataContext, battle) || result == null || result.key == currentReplayRevision) return;
                 if (result.header == null)
                 {
                     // Results may arrive via python.log without a change to the replay file.
@@ -249,12 +251,14 @@ namespace WaterQuality
                 status.Text = T("BattleReportLoading");
                 try
                 {
+                    var refreshCatalog = TestShips.RefreshAsync(gamePath);
                     var data = await Task.Run(() =>
                     {
                         var replay = selectedPath ?? ReplayCatalog.ResolveCurrent(gamePath, context.Link, context.Stamp, context.Player, context.Ship);
                         if (replay == null || !File.Exists(replay)) return (Path: (string?)null, Arena: (JObject?)null, Board: (ReplayPostBattle.Scoreboard?)null);
                         return (Path: replay, Arena: FileUtils.ReadReplayArenaInfo(replay), Board: ReplayPostBattle.ReadScoreboard(replay, token));
                     }, token);
+                    await refreshCatalog.WaitAsync(token);
                     if (token.IsCancellationRequested) return;
                     if (data.Arena != null)
                     {

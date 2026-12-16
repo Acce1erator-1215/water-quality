@@ -22,7 +22,8 @@ namespace WaterQuality.Utils
             bool developerMode = false)
         {
             bool rate = SupportsRating(mode);
-            bool Visible(ReplayPostBattle.PlayerScore player) => !TestShips.Mask(player.Ship, developerMode);
+            var catalog = TestShips.Current;
+            bool Visible(ReplayPostBattle.PlayerScore player) => !catalog.Mask(player.Ship, developerMode);
             // Filter before computing totals and MC baselines. The original replay stays intact.
             var scored = scoreboard.Players.Where(Visible).Where(player => player.MaxHealth is > 0).ToArray();
             var shipsByClass = scored.ToLookup(player => ShipInfoUtils.GetShipTypeByID(player.Ship));
