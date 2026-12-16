@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">읽을 수 있는 PNG, JPEG, BMP, GIF 또는 TIFF 이미지를 선택하세요.</system:String>
     <system:String x:Key="BackgroundImageLabel">배경 이미지</system:String>
     <system:String x:Key="ShowDevastatingStrikes">‘결정타’ 횟수 표시</system:String>
+    <system:String x:Key="DeveloperMode">개발자 모드</system:String>
+    <system:String x:Key="DeveloperModeHint">전투 보고서에 테스트 함선의 전적을 표시하고 팀 통계에 포함합니다.</system:String>
     <system:String x:Key="ShowClanBattleStar">최근 두 시즌 클랜 전투 참가자에게 ★ 표시</system:String>
     <system:String x:Key="ClanBattleHint">최근 두 시즌 동안 클랜 전투에 1회 이상 참가</system:String>
     <system:String x:Key="DevastatingStrikesTotal">계정의 결정타 누적 획득 횟수</system:String>

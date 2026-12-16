@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">Выберите читаемое изображение PNG, JPEG, BMP, GIF или TIFF.</system:String>
     <system:String x:Key="BackgroundImageLabel">Фоновое изображение</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Показывать число достижений «Сокрушительный удар»</system:String>
+    <system:String x:Key="DeveloperMode">Режим разработчика</system:String>
+    <system:String x:Key="DeveloperModeHint">Показывать результаты тестовых кораблей в отчётах и учитывать их в статистике команды.</system:String>
     <system:String x:Key="ShowClanBattleStar">Отмечать участников клановых боёв звёздочкой ★</system:String>
     <system:String x:Key="ClanBattleHint">Сыграл хотя бы один клановый бой за последние два сезона</system:String>
     <system:String x:Key="DevastatingStrikesTotal">Всего достижений «Сокрушительный удар» на аккаунте</system:String>

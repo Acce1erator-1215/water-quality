@@ -11,11 +11,23 @@ namespace WaterQuality.Utils
     {
         private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 8_000_000 };
         private static readonly SemaphoreSlim Requests = new(12);
+        // Bound the actual transfers across windows, including ones whose UI stopped waiting.
+        private static readonly SemaphoreSlim FleetTransfers = new(4);
 
         public static void InitializeHttpClient() =>
             Client.DefaultRequestHeaders.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
 
-        public static async Task<string> HttpGet(string url, CancellationToken token = default)
+        public static Task<string> HttpGet(string url, CancellationToken token = default) =>
+            Get(url, token, fleet: false);
+
+        internal static async Task<string> GetFleet(string url, CancellationToken token = default)
+        {
+            await FleetTransfers.WaitAsync(token).ConfigureAwait(false);
+            try { return await Get(url, token, fleet: true).ConfigureAwait(false); }
+            finally { FleetTransfers.Release(); }
+        }
+
+        private static async Task<string> Get(string url, CancellationToken token, bool fleet)
         {
             for (int attempt = 0; ; attempt++)
             {
@@ -23,7 +35,10 @@ namespace WaterQuality.Utils
                 await Requests.WaitAsync(token).ConfigureAwait(false);
                 try
                 {
-                    using var response = await Client.GetAsync(url, token).ConfigureAwait(false);
+                    // Large career fleets can take longer than the 12 s request timeout to transfer.
+                    // Keep the original deadline for headers and all normal roster requests.
+                    var completion = fleet ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead;
+                    using var response = await Client.GetAsync(url, completion, token).ConfigureAwait(false);
                     if (response.StatusCode == HttpStatusCode.NotFound)
                         return "{\"status\":\"not_found\",\"data\":{}}";
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)
@@ -34,6 +49,13 @@ namespace WaterQuality.Utils
                         if (requested > delay) delay = requested;
                     }
                     response.EnsureSuccessStatusCode();
+                    if (fleet)
+                    {
+                        // ResponseHeadersRead bypasses HttpClient's body timeout and size limit.
+                        using var body = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        body.CancelAfter(TimeSpan.FromSeconds(45));
+                        await response.Content.LoadIntoBufferAsync(Client.MaxResponseContentBufferSize, body.Token).ConfigureAwait(false);
+                    }
                     return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (attempt < 2 && !token.IsCancellationRequested && IsRetryable(ex))

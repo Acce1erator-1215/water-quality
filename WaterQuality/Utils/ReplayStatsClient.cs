@@ -70,10 +70,22 @@ namespace WaterQuality.Utils
                 };
                 if (searchName == null) return data;
                 // Keeping even a child JToken retains the whole search result via Parent.
-                // Retain only an independent scalar for the exact account in this region.
+                // Keep a detached, exact-match summary, never the full list of search hits.
                 var found = (data as JArray)?.OfType<JObject>().FirstOrDefault(row =>
                     string.Equals((string?)row["name"], searchName, StringComparison.OrdinalIgnoreCase));
-                return WoWsNumbers.AccountId((string?)found?["spa_id"]) is string id ? new JValue(id) : null;
+                if (WoWsNumbers.AccountId((string?)found?["spa_id"]) is not string id) return null;
+                var match = new JObject { ["id"] = id };
+                if (found?["hidden"] is JValue { Value: false } && (found["statistics"] as JObject)?["pvp"] is JObject pvp)
+                {
+                    var battles = Metric(pvp, "battles_count");
+                    var wins = Metric(pvp, "wins");
+                    if (battles > 0 && wins >= 0 && wins <= battles)
+                    {
+                        match["battles"] = battles;
+                        match["wins"] = wins;
+                    }
+                }
+                return match;
             }
             finally { if (background) replayRequests.Release(); }
         }
@@ -129,22 +141,35 @@ namespace WaterQuality.Utils
             string url = $"{root}{id}/ships/{mode}/";
             var now = DateTimeOffset.UtcNow;
             if (fleets.TryGetValue(url, out var cached) && cached.Until > now) return cached.Ships;
-            // Share only the projected results. Cancelling one window must not cancel another caller.
-            var request = fleetDownloads.GetOrAdd(url, _ => new Lazy<Task<ShipMode[]>>(() => DownloadFleet(url, id)));
-            ShipMode[] ships;
-            try { ships = await request.Value.WaitAsync(token).ConfigureAwait(false); }
-            finally { fleetDownloads.TryRemove(new KeyValuePair<string, Lazy<Task<ShipMode[]>>>(url, request)); }
-            if (fleets.Count >= 48)
-                foreach (var pair in fleets.OrderBy(item => item.Value.Until).Take(8))
-                    fleets.TryRemove(pair);
-            if (ships.Length > 0) fleets[url] = (now.AddMinutes(5), ships);
-            return ships;
+            // A cancelled window stops waiting, but the transfer may still serve a new battle.
+            // Only the transfer itself should evict the shared request.
+            Lazy<Task<ShipMode[]>> next = null!;
+            next = new(DownloadAndCache);
+            var request = fleetDownloads.GetOrAdd(url, next);
+            return await request.Value.WaitAsync(token).ConfigureAwait(false);
+
+            async Task<ShipMode[]> DownloadAndCache()
+            {
+                try
+                {
+                    var ships = await DownloadFleet(url, id).ConfigureAwait(false);
+                    if (ships.Length > 0 && fleetDownloads.TryGetValue(url, out var current) && current == next)
+                    {
+                        if (fleets.Count >= 48)
+                            foreach (var pair in fleets.OrderBy(item => item.Value.Until).Take(8))
+                                fleets.TryRemove(pair);
+                        fleets[url] = (DateTimeOffset.UtcNow.AddMinutes(5), ships);
+                    }
+                    return ships;
+                }
+                finally { fleetDownloads.TryRemove(new KeyValuePair<string, Lazy<Task<ShipMode[]>>>(url, next)); }
+            }
         }
 
         private async Task<ShipMode[]> DownloadFleet(string url, string id)
         {
             string text = getJson == NetworkUtils.GetJson
-                ? await NetworkUtils.HttpGet(url).ConfigureAwait(false)
+                ? await NetworkUtils.GetFleet(url).ConfigureAwait(false)
                 : (await getJson(url, CancellationToken.None).ConfigureAwait(false)).ToString(Newtonsoft.Json.Formatting.None);
             return ParseFleet(text, id);
         }
@@ -305,10 +330,16 @@ namespace WaterQuality.Utils
             long.TryParse(value.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out long count)
                 ? count : null;
 
-        private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background)
+        private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background,
+            Action<string, double, double>? preview = null)
         {
-            return (string?)await Fetch(root + "search/" + Uri.EscapeDataString(name), token, background,
+            var match = await Fetch(root + "search/" + Uri.EscapeDataString(name), token, background,
                 searchName: name).ConfigureAwait(false);
+            if ((string?)match?["id"] is not string id) return null;
+            token.ThrowIfCancellationRequested();
+            if (match!["battles"] != null)
+                preview?.Invoke(id, (double)match["battles"]!, (double)match["wins"]!);
+            return id;
         }
 
         public async Task<int?> QueryDevastatingStrikes(Player player, Server server, CancellationToken token = default, bool background = false)
@@ -328,17 +359,31 @@ namespace WaterQuality.Utils
             catch (Exception ex) when (IsLookupFailure(ex)) { return null; }
         }
 
+        internal static Player RosterPlayer(JObject vehicle, Server primary, Server? secondary)
+        {
+            string relation = (string?)vehicle["relation"] ?? "2";
+            Server server = relation == "2" && secondary.HasValue ? secondary.Value : primary;
+            return new Player((string?)vehicle["name"] ?? "", server, relation, (string?)vehicle["shipId"] ?? "-1");
+        }
+
         public async Task<RosterResult> QueryRoster(JArray vehicles, Server primary, Server? secondary,
-            bool includeShipStats, CancellationToken token = default, bool background = false)
+            bool includeShipStats, CancellationToken token = default, bool background = false,
+            IProgress<(int Index, Player Player)>? progress = null)
         {
             token.ThrowIfCancellationRequested();
-            var result = await Task.WhenAll(vehicles.OfType<JObject>().Select(async vehicle =>
+            var result = await Task.WhenAll(vehicles.OfType<JObject>().Select(async (vehicle, index) =>
             {
-                string name = (string?)vehicle["name"] ?? "";
-                string shipId = (string?)vehicle["shipId"] ?? "-1";
-                string relation = (string?)vehicle["relation"] ?? "2";
-                Server server = relation == "2" && secondary.HasValue ? secondary.Value : primary;
-                var player = new Player(name, server, relation, shipId);
+                var row = await Resolve(vehicle, index).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                progress?.Report((index, row.Player));
+                return row;
+            })).ConfigureAwait(false);
+            return new RosterResult(result.Select(row => row.Player).ToList(), result.All(row => row.Complete));
+
+            async Task<(Player Player, bool Complete)> Resolve(JObject vehicle, int index)
+            {
+                var player = RosterPlayer(vehicle, primary, secondary);
+                var (name, server, shipId) = (player.Name, player.Server, player.ShipID);
                 if (!WoWsNumbers.IsPlayer(name) || (int?)vehicle["id"] is <= 30) return (player, true);
 
                 bool complete = true;
@@ -356,7 +401,16 @@ namespace WaterQuality.Utils
 
                 string root = Root(server);
                 string? id;
-                try { id = await FindAccount(root, name, token, background).ConfigureAwait(false); }
+                // The exact public search hit already contains the PvP record. Keep this
+                // temporary row separate so only the full profile ever reaches history.
+                void ShowRecord(string accountId, double battles, double wins)
+                {
+                    progress?.Report((index, new Player(name, server, player.Relation, shipId)
+                    {
+                        ID = accountId, Battles = battles, Wins = wins, AccountWinrate = wins / battles
+                    }));
+                }
+                try { id = await FindAccount(root, name, token, background, progress == null ? null : ShowRecord).ConfigureAwait(false); }
                 catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return (player, false); }
                 if (id == null) return (player, false);
                 player.ID = id;
@@ -369,7 +423,10 @@ namespace WaterQuality.Utils
                 {
                     player.ClanTag = $"[{tag}]";
                     player.ClanID = ReadClanId(fields[1] as JObject) ?? player.ClanID;
-                    player.ClanColor = ClanColors.Read(clan?["color"]) ?? await ClanColors.QueryAsync(server, tag).ConfigureAwait(false);
+                    player.ClanColor = ClanColors.Read(clan?["color"]);
+                    // The live window already fills missing colors after the roster is displayed.
+                    if (player.ClanColor == null && background)
+                        player.ClanColor = await ClanColors.QueryAsync(server, tag).ConfigureAwait(false);
                 }
 
                 player.IsHidden = account?["hidden_profile"] is JValue { Value: true };
@@ -405,8 +462,7 @@ namespace WaterQuality.Utils
                     player.AccountWinrate_Div2, player.Battles_Div2, player.AccountWinrate_Div3, player.Battles_Div3,
                     player.ShipWinrate, player.ShipBattles);
                 return (player, complete && player.HasAccountStatistics);
-            })).ConfigureAwait(false);
-            return new RosterResult(result.Select(row => row.Item1).ToList(), result.All(row => row.Item2));
+            }
         }
 
         private static string Root(Server server) => $"https://vortex.{ServerExt.GetFullUrlStringByServer(server)}/api/accounts/";

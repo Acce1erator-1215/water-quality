@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">Choose a readable PNG, JPEG, BMP, GIF, or TIFF image.</system:String>
     <system:String x:Key="BackgroundImageLabel">Background image</system:String>
     <system:String x:Key="ShowDevastatingStrikes">Show Devastating Strike count</system:String>
+    <system:String x:Key="DeveloperMode">Developer mode</system:String>
+    <system:String x:Key="DeveloperModeHint">Show test ship results in battle reports and include them in team statistics.</system:String>
     <system:String x:Key="ShowClanBattleStar">Show ★ for recent Clan Battles players</system:String>
     <system:String x:Key="ClanBattleHint">Played at least one Clan Battle in the last two seasons</system:String>
     <system:String x:Key="DevastatingStrikesTotal">Current account total for Devastating Strike</system:String>

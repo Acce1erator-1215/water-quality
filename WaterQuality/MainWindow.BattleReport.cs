@@ -19,7 +19,7 @@ namespace WaterQuality
         private void BattleReport_Click(object sender, RoutedEventArgs e) => ShowBattleReport(this, activeArchive);
 
         private sealed record ReplayHeadline(string Name, string Ship, string Outcome, long? Credits, double? Damage,
-            int? Xp, int? Frags, double? Pr, double? Mc, long? Allied, long? Enemy);
+            int? Xp, int? Frags, double? Pr, double? Mc, long? Allied, long? Enemy, bool Masked);
 
         private static ReplayHeadline? Headline(ReplayPostBattle.Scoreboard board, BattlePerformance.Report report)
         {
@@ -30,11 +30,11 @@ namespace WaterQuality
             string result = board.Winner switch { -1 => "draw", null => "unknown",
                 int winner when winner == board.OwnerTeam => "win", _ => "loss" };
             return new(name, score.Ship, result, board.NetCredits, score.Damage, score.Experience, score.Frags,
-                player.Rating?.Value, player.Contribution, report.Allies.TotalDamage, report.Enemies.TotalDamage);
+                player.Rating?.Value, player.Contribution, report.Allies.TotalDamage, report.Enemies.TotalDamage, player.Masked);
         }
 
         // A replay may end before the results packet arrives. Join the later game log by arena ID.
-        private static ReplayHeadline? PartialHeadline(string path, string gamePath, MatchEntry? archive)
+        private static ReplayHeadline? PartialHeadline(string path, string gamePath, MatchEntry? archive, bool developerMode)
         {
             var replay = ReplayCatalog.FromKnownFiles([path]).SingleOrDefault();
             if (replay == null) return null;
@@ -48,11 +48,12 @@ namespace WaterQuality
                 item.Key.Stamp == key.Stamp && item.Key.Owner == key.Player && item.Revision == replay.Revision);
             if (cached != null) entry = ApplyBattleReport(entry, cached.Report);
             if (!HistoryResults.IsKnown(entry.Outcome)) return null;
-            double? pr = BattlePerformance.SupportsRating(replay.MatchGroup)
+            bool masked = TestShips.Mask(replay.Ship, developerMode);
+            double? pr = !masked && BattlePerformance.SupportsRating(replay.MatchGroup)
                 ? PersonalRating.Calculate([new(replay.Ship, 1, entry.Outcome == "win" ? 1 : 0, entry.Damage, entry.Frags)],
                     PersonalRating.LocalExpected())?.Value : null;
-            return new(replay.Player, replay.Ship, entry.Outcome, null, entry.Damage, entry.Experience, entry.Frags,
-                pr.HasValue ? Math.Truncate(pr.Value) : null, null, null, null);
+            return new(replay.Player, replay.Ship, entry.Outcome, null, masked ? null : entry.Damage, entry.Experience, entry.Frags,
+                pr.HasValue ? Math.Truncate(pr.Value) : null, null, null, null, masked);
         }
 
         private string? currentReplayRevision, summaryGamePath;
@@ -80,6 +81,7 @@ namespace WaterQuality
             if (reset)
             {
                 CurrentReplayBanner.Visibility = Visibility.Collapsed;
+                displayedSummary = null;
                 CurrentReplayMetrics.Children.Clear();
                 currentReplayRevision = summaryReplayPath = null;
                 nextReplayCheck = DateTime.MinValue;
@@ -91,6 +93,7 @@ namespace WaterQuality
             string? revision = currentReplayRevision;
             string? previousPath = summaryGamePath == gamePath && (context.Link == null || context.Link == summaryReplayPath)
                 ? summaryReplayPath : null;
+            bool developerMode = Properties.Settings.Default.DeveloperMode;
             checkingCurrentReplay = true;
             nextReplayCheck = DateTime.UtcNow.AddSeconds(6);
             try
@@ -107,11 +110,11 @@ namespace WaterQuality
                     if (key == revision) return null;
                     var board = ReplayPostBattle.ReadScoreboard(path);
                     var arena = FileUtils.ReadReplayArenaInfo(path);
-                    var header = board == null ? PartialHeadline(path, gamePath, archive)
-                        : Headline(board, BattlePerformance.Build(board, ReplayCatalog.MatchGroup(arena), PersonalRating.LocalExpected()));
+                    var header = board == null ? PartialHeadline(path, gamePath, archive, developerMode)
+                        : Headline(board, BattlePerformance.Build(board, ReplayCatalog.MatchGroup(arena), PersonalRating.LocalExpected(), developerMode));
                     return new { key, path, arena, header };
                 });
-                if (!ReferenceEquals(DataContext, battle) || result == null || result.key == currentReplayRevision) return;
+                if (developerMode != Properties.Settings.Default.DeveloperMode || !ReferenceEquals(DataContext, battle) || result == null || result.key == currentReplayRevision) return;
                 if (result.header == null)
                 {
                     // Results may arrive via python.log without a change to the replay file.
@@ -242,6 +245,7 @@ namespace WaterQuality
             detail.Unchecked += (_, _) => UpdateColumns();
             async Task Load()
             {
+                bool developerMode = Properties.Settings.Default.DeveloperMode;
                 status.Text = T("BattleReportLoading");
                 try
                 {
@@ -261,7 +265,7 @@ namespace WaterQuality
                     if (data.Arena == null || data.Board == null)
                     {
                         if (data.Arena != null && data.Path != null &&
-                            await Task.Run(() => PartialHeadline(data.Path, gamePath, archive), token) is { } partial)
+                            await Task.Run(() => PartialHeadline(data.Path, gamePath, archive, developerMode), token) is { } partial)
                         {
                             if (token.IsCancellationRequested) return;
                             body.Background = ReplayHeading(title, personal, data.Arena, partial);
@@ -277,7 +281,7 @@ namespace WaterQuality
                     ownerAccount = data.Board.OwnerAccount;
                     void Render(JObject? reference)
                     {
-                        var report = BattlePerformance.Build(data.Board, mode, reference);
+                        var report = BattlePerformance.Build(data.Board, mode, reference, developerMode);
                         if (Headline(data.Board, report) is { } header)
                         {
                             var accent = ReplayHeading(title, personal, data.Arena, header);
@@ -467,13 +471,13 @@ namespace WaterQuality
                 };
                 return name + " · " + grade;
             }
-            void Card(string label, double? value, bool rated = false)
+            void Card(string label, double? value, bool rated = false, bool masked = false)
             {
                 var stack = new StackPanel();
                 var caption = new TextBlock { Text = rated ? Grade(label, value) : label, FontSize = 13 };
                 caption.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
                 stack.Children.Add(caption);
-                stack.Children.Add(new TextBlock { Text = value?.ToString("N0") ?? "—", FontSize = 19,
+                stack.Children.Add(new TextBlock { Text = masked ? "NDA" : value?.ToString("N0") ?? "—", FontSize = 19,
                     FontWeight = FontWeights.Bold, Foreground = ReplayRatingInk(rated ? value : null) });
                 var card = new Border { Child = stack, Padding = new Thickness(10, 3, 10, 4), MinWidth = 76,
                     CornerRadius = new CornerRadius(7), Margin = new Thickness(0, 0, 7, 4), BorderThickness = new Thickness(1) };
@@ -484,7 +488,7 @@ namespace WaterQuality
             }
             if (header.Allied == null && header.Enemy == null && header.Mc == null && header.Credits == null)
             {
-                if (header.Damage.HasValue) Card(T("BattleReportDamage"), header.Damage);
+                if (header.Masked || header.Damage.HasValue) Card(T("BattleReportDamage"), header.Damage, masked: header.Masked);
                 if (header.Xp.HasValue) Card(T("PersonalBaseXp"), header.Xp);
                 if (header.Frags.HasValue) Card(T("HistoryBattleFrags"), header.Frags);
                 if (header.Pr.HasValue) Card("PR", header.Pr, true);
@@ -493,7 +497,7 @@ namespace WaterQuality
                 return;
             }
             Card(T("ReportCredits"), header.Credits);
-            Card(T("BattleReportDamage"), header.Damage);
+            Card(T("BattleReportDamage"), header.Damage, masked: header.Masked);
             Card(T("PersonalBaseXp"), header.Xp);
             Card(T("HistoryBattleFrags"), header.Frags);
             Card("PR", header.Pr, true);
@@ -537,7 +541,11 @@ namespace WaterQuality
                     Name = row.Score.Clan.Length == 0 ? row.Score.Name : $"[{row.Score.Clan}] {row.Score.Name}",
                     Ship = ShipInfoUtils.GetShipNameByID(row.Score.Ship, language),
                     PR = row.Rating?.Value, row.Contribution, row.Score.Experience, row.Score.Damage, row.Score.Frags,
-                    row.Score.Spotting, row.Score.Potential, row.Score.Planes
+                    row.Score.Spotting, row.Score.Potential, row.Score.Planes,
+                    DamageText = row.Masked ? "NDA" : row.Score.Damage?.ToString("N0"),
+                    SpottingText = row.Masked ? "NDA" : row.Score.Spotting?.ToString("N0"),
+                    PotentialText = row.Masked ? "NDA" : row.Score.Potential?.ToString("N0"),
+                    PlanesText = row.Masked ? "NDA" : row.Score.Planes?.ToString("N0")
                 }).ToArray() };
             grid.SetResourceReference(DataGrid.RowBackgroundProperty, "Surface");
             grid.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "Canvas");
@@ -558,7 +566,10 @@ namespace WaterQuality
                 if (numeric) style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right));
                 if (field is "PR" or "Contribution")
                     style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new Binding(field) { Converter = new BattleRatingColor() }));
-                var display = new Binding(field) { TargetNullValue = "—", StringFormat = numeric ? "{0:N0}" : null };
+                // Sort on the sanitized nullable numbers, never on formatted strings.
+                bool protectedColumn = field is "Damage" or "Spotting" or "Potential" or "Planes";
+                var display = new Binding(protectedColumn ? field + "Text" : field)
+                    { TargetNullValue = "—", StringFormat = numeric && !protectedColumn ? "{0:N0}" : null };
                 if (field is "Damage" or "PR" or "Experience")
                     style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
                 grid.Columns.Add(new DataGridTextColumn { Header = text(label),

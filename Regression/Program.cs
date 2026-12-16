@@ -21,6 +21,11 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--bench-roster", string arenaFile])
+        {
+            VerifyLiveRoster(FileUtils.ReadTempArenaInfoFile(arenaFile));
+            return;
+        }
         if (args is ["--clan-battles", string clanId])
         {
             NetworkUtils.InitializeHttpClient();
@@ -85,9 +90,64 @@ internal static class Program
             VerifyReplayWindow(uiReplay);
             return;
         }
-        if (args is ["--career-pr", string accountId, string nickname])
+        if (args is ["--slow-fleet"])
         {
-            VerifyCareerPrRoster(accountId, nickname);
+            VerifySlowFleet().GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--career-pr", string accountId, string nickname, ..] && args.Length is 3 or 5)
+        {
+            VerifyCareerPrRoster(accountId, nickname, args.Length == 5
+                ? new Player(args[4], Server.ASIA, "2", "-1") { ID = args[3] } : null);
+            return;
+        }
+        if (args is ["--test-ship-reports", string list])
+        {
+            _ = new Application();
+            var language = LanguageExt.GetResourceDictionaryByLanguage(Language.ZH_TW);
+            var expected = PersonalRating.LocalExpected();
+            int checkedBoards = 0, maskedRows = 0;
+            foreach (var path in File.ReadLines(list))
+            {
+                if (ReplayPostBattle.ReadScoreboard(path) is not { } board) continue;
+                var mode = ReplayCatalog.MatchGroup(FileUtils.ReadReplayArenaInfo(path));
+                var standardReport = BattlePerformance.Build(board, mode, expected);
+                var developer = BattlePerformance.Build(board, mode, expected, developerMode: true);
+                foreach (var (team, unmasked) in new[] { (standardReport.Allies, developer.Allies), (standardReport.Enemies, developer.Enemies) })
+                {
+                    var visible = unmasked.Players.Where(p => !TestShips.Mask(p.Score.Ship, false)).ToArray();
+                    var hidden = team.Players.Where(p => p.Masked).ToArray();
+                    if (hidden.Length == 0) continue;
+                    Check(team.TotalDamage == visible.Sum(p => (long?)p.Score.Damage) &&
+                        unmasked.TotalDamage == unmasked.Players.Sum(p => (long?)p.Score.Damage), "Independent team totals");
+                    foreach (var version in new[] { team, unmasked })
+                    {
+                        var grid = WaterQuality.MainWindow.BattleReportGrid(version, Language.ZH_TW, key => (string)language[key]);
+                        var panel = new StackPanel();
+                        panel.Children.Add(grid);
+                        panel.Measure(new Size(1800, double.PositiveInfinity));
+                        panel.Arrange(new Rect(0, 0, 1800, panel.DesiredSize.Height));
+                        panel.UpdateLayout();
+                        foreach (var target in hidden)
+                        {
+                            int index = Array.FindIndex(version.Players, p => p.Score.Account == target.Score.Account);
+                            var score = board.Players.Single(p => p.Account == target.Score.Account);
+                            foreach (var (field, value) in new (string, long?)[]
+                                { ("Damage", score.Damage), ("Potential", score.Potential), ("Spotting", score.Spotting), ("Planes", score.Planes) })
+                            {
+                                var column = grid.Columns.Single(c => c.SortMemberPath == field);
+                                var cell = (TextBlock)column.GetCellContent(grid.Items[index]);
+                                var label = version == team ? "NDA" : value?.ToString("N0") ?? "—";
+                                Check(cell.Text == label && (version != team || cell.ToolTip == null), "Test ship grid " + field);
+                            }
+                        }
+                    }
+                    maskedRows += hidden.Length;
+                }
+                checkedBoards++;
+            }
+            Check(maskedRows > 0, "No test ship replay report could be checked");
+            Console.WriteLine($"Replays with results: {checkedBoards}, test ships: {maskedRows}. Both modes and team totals verified.");
             return;
         }
         if (args is ["--battle-report", string replay])
@@ -393,6 +453,19 @@ internal static class Program
             Math.Abs(teamReport.Enemies.Rating.Value.GetValueOrDefault() - 1650) < 0.00001 &&
             BattlePerformance.Build(scoreboard, "cooperative", boardBenchmarks).Allies.Rating.Value == null,
             "Team PR averages player PR using Toolkit's recorder outcome convention and excludes non-rated modes");
+        var testBoard = scoreboard with { Players = scoreboard.Players.Select((p, i) => p.Team != scoreboard.OwnerTeam || i == 0
+            ? p with { Ship = "3550426544", Damage = 31501, Planes = 3, Spotting = 2811, Potential = 77900 } : p).ToArray() };
+        var protectedReport = BattlePerformance.Build(testBoard, "pvp", boardBenchmarks);
+        var fullReport = BattlePerformance.Build(testBoard, "pvp", boardBenchmarks, developerMode: true);
+        Check(protectedReport.Allies.TotalDamage == 87000 && protectedReport.Allies.Damage is { Total: 1, Value: 87000 } &&
+            protectedReport.Allies.Rating.Total == 1 && protectedReport.Enemies.TotalDamage == null &&
+            protectedReport.Enemies.Damage.Total == 0 && protectedReport.Allies.Players.Single(p => p.Masked) is
+            { Rating: null, Contribution: null, Score: { Damage: null, Spotting: null, Potential: null, Planes: null } },
+            "Test ships are masked before aggregates, including an all-test team");
+        Check(fullReport.Allies.TotalDamage == 118501 && fullReport.Enemies.TotalDamage == 31501 &&
+            fullReport.Enemies.Players.Single() is { Masked: false, Score: { Damage: 31501, Spotting: 2811, Potential: 77900, Planes: 3 } } &&
+            TestShips.Mask("4278138640", false) && !TestShips.Mask("999999999", false) && !TestShips.Mask(null, false),
+            "Developer mode restores original stats without mutating the replay or guessing from unknown IDs");
         Check(ReplayChat.DivisionMembers(replayResults, new("PlayerOne", "3298768880", ReplayChat.Side.Self))
             .ToHashSet().SetEquals(["PlayerOne", "Mate"]), "Use the recording player's division across channels and exclude the enemy team");
         mine.Add(0);
@@ -430,7 +503,11 @@ internal static class Program
         using (var watcher = new ArenaWatcher())
         {
             watcher.SetGamePath(root);
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            watcher.Changed += () => changed.TrySetResult();
+            Check(watcher.ScanDue(), "Initial scan arms the arena watcher");
             File.WriteAllText(arenaPath, new string(' ', valid.Length));
+            Check(changed.Task.Wait(TimeSpan.FromSeconds(3)) && watcher.ScanDue(), "New arena wakes the lookup before fallback polling");
             var stamp = File.GetLastWriteTimeUtc(arenaPath);
             Check(watcher.FindLatest(onlyNew: true) == null, "An incomplete live arena is not marked as read");
             File.WriteAllText(arenaPath, valid);
@@ -756,6 +833,7 @@ internal static class Program
         var twoSides = JArray.Parse("""
             [{"name":"Ally","relation":0,"shipId":"1"},{"name":"Enemy","relation":2,"shipId":"1"}]
             """);
+        VerifyRosterProgress(twoSides, fleetResponse, benchmarks).GetAwaiter().GetResult();
         var splitRealm = new ReplayStatsClient((url, _) => Task.FromResult(JObject.Parse(url switch
         {
             _ when url.Contains("search/") && !url.Contains("worldofwarships.asia") => """{"status":"ok","data":[]}""",
@@ -804,7 +882,124 @@ internal static class Program
         return false;
     }
 
-    private static void VerifyCareerPrRoster(string accountId, string nickname)
+    // Give the server a fast first byte and a slow body, as seen with large public fleets.
+    private static async Task VerifySlowFleet()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var download = NetworkUtils.GetFleet($"http://{listener.LocalEndpoint}/ships/pvp/", timeout.Token);
+        using var peer = await listener.AcceptTcpClientAsync(timeout.Token);
+        using var stream = peer.GetStream();
+        using var reader = new StreamReader(stream);
+        while (await reader.ReadLineAsync(timeout.Token) is { Length: > 0 }) { }
+        const string json = """
+            {"status":"ok","data":{"1":{"statistics":{"100":{"pvp":{"battles_count":8,"wins":5,"damage_dealt":320000,"frags":8}}}}}}
+            """;
+        await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {json.Length}\r\nConnection: close\r\n\r\n{json[0]}"), timeout.Token);
+        await Task.Delay(TimeSpan.FromSeconds(13), timeout.Token);
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(json[1..]), timeout.Token);
+        var ships = ReplayStatsClient.ParseFleet(await download, "1");
+        Check(ships.Length == 1 && ships[0].Stats.Battles == 8 && !listener.Pending(),
+            "A slow fleet body completes on the first attempt without losing counters");
+        Console.WriteLine("Slow fleet passed (13 s body, one request).");
+    }
+
+    private sealed class RosterUpdates : IProgress<(int Index, Player Player)>
+    {
+        public readonly System.Collections.Concurrent.ConcurrentQueue<(int Index, Player Player)> Rows = new();
+        public void Report((int Index, Player Player) row) => Rows.Enqueue(row);
+    }
+
+    private static async Task VerifyRosterProgress(JArray sides, string fleetResponse, JObject benchmarks)
+    {
+        var slow = new TaskCompletionSource<JObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var updates = new RosterUpdates();
+        var client = new ReplayStatsClient((url, _) => url.EndsWith("/1/") ? slow.Task :
+            Task.FromResult(JObject.Parse(url switch
+            {
+                _ when url.EndsWith("search/Ally") => """{"status":"ok","data":[{"name":"Ally2","spa_id":"3"},{"name":"Ally","spa_id":"1","hidden":false,"statistics":{"pvp":{"battles_count":10,"wins":6}}}]}""",
+                _ when url.EndsWith("search/Enemy") => """{"status":"ok","data":[{"name":"Enemy","spa_id":"2","hidden":true,"statistics":{"pvp":{"battles_count":20,"wins":18}}}]}""",
+                _ when url.EndsWith("/2/") => """{"status":"ok","data":{"2":{"hidden_profile":true}}}""",
+                _ => """{"status":"not_found"}"""
+            })));
+        using var obsolete = new CancellationTokenSource();
+        var pending = client.QueryRoster(sides, Server.ASIA, Server.EU, true, obsolete.Token, progress: updates);
+        Check(!pending.IsCompleted && updates.Rows.Count == 2 &&
+            updates.Rows.First() is { Index: 0, Player: { ID: "1", Battles: 10, AccountWinrate: 0.6, AccountAvgDamage: -1 } } &&
+            updates.Rows.Last() is { Index: 1, Player: { Server: Server.EU, IsHidden: true, Battles: -1 } },
+            "Exact public records and hidden opponents appear independently of a slow profile");
+        obsolete.Cancel();
+        try { await pending; throw new InvalidOperationException("Stale lookup was committed"); }
+        catch (OperationCanceledException) { }
+        var fresh = client.QueryRoster(sides, Server.ASIA, Server.EU, true);
+        slow.SetResult(JObject.Parse("""{"status":"ok","data":{"1":{"statistics":{"pvp":{"battles_count":11,"wins":7,"damage_dealt":550000}}}}}"""));
+        var result = await fresh;
+        Check(result.Players[0] is { Battles: 11, Wins: 7, AccountAvgDamage: 50000 } && updates.Rows.Count == 2 &&
+            updates.Rows.First().Player.Battles == 10, "Final statistics are independent of stale previews");
+
+        int transfers = 0;
+        var fleet = new TaskCompletionSource<JObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ratings = new ReplayStatsClient((_, _) => { transfers++; return fleet.Task; });
+        using var closed = new CancellationTokenSource();
+        var old = ratings.QueryCareerRating(Server.ASIA, "Ally", "1", 9, benchmarks, closed.Token);
+        closed.Cancel();
+        try { await old; throw new InvalidOperationException("Old rating request was not cancelled"); }
+        catch (OperationCanceledException) { }
+        var current = ratings.QueryCareerRating(Server.ASIA, "Ally", "1", 9, benchmarks, CancellationToken.None);
+        fleet.SetResult(JObject.Parse(fleetResponse));
+        Check(await current != null && transfers == 1, "A new roster shares an in-flight fleet download after cancellation");
+    }
+
+    private static void VerifyLiveRoster(JObject arena)
+    {
+        var vehicles = (JArray)arena["vehicles"]!;
+        var app = new WaterQuality.App();
+        app.InitializeComponent();
+        app.Startup += (_, _) => app.Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            var main = (WaterQuality.MainWindow)app.MainWindow;
+            var settings = WaterQuality.Properties.Settings.Default;
+            string original = settings.GamePath;
+            settings.GamePath = "";
+            try
+            {
+                var allies = (DataGrid)main.FindName("DataGridAlliesList");
+                var enemies = (DataGrid)main.FindName("DataGridEnemiesList");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+                var query = main.QueryLiveRoster(vehicles, Server.ASIA, null, "pvp", DateTimeOffset.Now, timeout.Token);
+                int milestone = 0;
+                while (!query.IsCompleted)
+                {
+                    await Task.Delay(30);
+                    if (query.IsCompleted) break;
+                    var rows = allies.Items.Cast<Player>().Concat(enemies.Items.Cast<Player>()).ToArray();
+                    Check(rows.Length == vehicles.Count && main.DataContext == null, "Both teams visible before commit");
+                    int records = rows.Count(p => p.AccountWinrate >= 0);
+                    int next = records >= rows.Length ? 4 : records >= rows.Length / 2 ? 3 : records > 0 ? 2 : 1;
+                    if (next <= milestone) continue;
+                    milestone = next;
+                    Console.WriteLine($"Grid {clock.ElapsedMilliseconds} ms: rows={rows.Length} records={records} profiles={rows.Count(p => p.HasAccountStatistics)}");
+                }
+                var result = await query;
+                var final = new Battlefield("pvp", DateTimeOffset.Now, result.Players);
+                main.DataContext = final;
+                main.UpdateLayout();
+                Check(allies.Items.Cast<Player>().SequenceEqual(final.Allies) && enemies.Items.Cast<Player>().SequenceEqual(final.Enemies),
+                    "Both grids inherit the final battle after lookup");
+                Console.WriteLine($"Final {clock.ElapsedMilliseconds} ms: resolved={result.Players.Count(p => p.HasAccountStatistics || p.IsHidden)}/{vehicles.Count} complete={result.Complete}");
+            }
+            finally
+            {
+                settings.GamePath = original;
+                app.Shutdown();
+            }
+        }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Check(app.Run() == 0, "Live roster display");
+    }
+
+    private static void VerifyCareerPrRoster(string accountId, string nickname, Player? enemy)
     {
         var app = new WaterQuality.App();
         app.InitializeComponent();
@@ -818,20 +1013,30 @@ internal static class Program
             app.Startup += (_, _) => app.Dispatcher.BeginInvoke(() =>
             {
                 var window = (WaterQuality.MainWindow)app.MainWindow;
-                window.DataContext = new Battlefield("pvp", DateTimeOffset.Now, [player, unknown], archived: true);
+                var players = new List<Player> { player, unknown };
+                if (enemy != null) players.Add(enemy);
+                window.DataContext = new Battlefield("pvp", DateTimeOffset.Now, players, archived: true);
+                var enemies = (DataGrid)window.FindName("DataGridEnemiesList");
                 var grid = (DataGrid)window.FindName("DataGridAlliesList");
                 var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-                var deadline = DateTime.UtcNow.AddSeconds(40);
+                var deadline = DateTime.UtcNow.AddSeconds(90);
                 timer.Tick += (_, _) =>
                 {
-                    if (player.CareerRating is { } rating &&
+                    if ((enemy == null || enemy.CareerRating != null) && player.CareerRating is { } rating &&
                         grid.ItemContainerGenerator.ContainerFromItem(player) is DataGridRow { Background: SolidColorBrush ratedRow } &&
                         grid.ItemContainerGenerator.ContainerFromItem(unknown) is DataGridRow { Background: SolidColorBrush unratedRow })
                     {
                         var neutral = (SolidColorBrush)app.FindResource("Panel");
                         Console.WriteLine($"{nickname}: career PR {rating.Label}, {rating.Color}; rendered row {ratedRow.Color}");
                         timer.Stop();
-                        app.Shutdown(ratedRow.Color != neutral.Color && unratedRow.Color == neutral.Color ? 0 : 1);
+                        bool valid = ratedRow.Color != neutral.Color && unratedRow.Color == neutral.Color;
+                        if (enemy?.CareerRating is { } other)
+                        {
+                            var opponent = (enemies.ItemContainerGenerator.ContainerFromItem(enemy) as DataGridRow)?.Background as SolidColorBrush;
+                            Console.WriteLine($"Enemy: career PR {other.Label}, {other.Color}; rendered row {opponent?.Color}");
+                            valid &= opponent != null && opponent.Color != neutral.Color;
+                        }
+                        app.Shutdown(valid ? 0 : 1);
                     }
                     else if (DateTime.UtcNow >= deadline)
                     {
@@ -1430,6 +1635,10 @@ internal static class Program
                 }
                 Check(app.TryFindResource("ReportColumnCaption") is DataTemplate, "Report header template");
                 var dialog = new WaterQuality.ConfigWindow();
+                var developerOption = (CheckBox)dialog.FindName("ChkBoxDeveloperMode");
+                Check(developerOption.IsChecked == settings.DeveloperMode && developerOption.Content is string &&
+                    developerOption.ToolTip is string && settings.Properties["DeveloperMode"].DefaultValue?.ToString() == "False",
+                    code + " developer option localized and off by default");
                 var starOption = (CheckBox)dialog.FindName("ChkBoxShowClanBattleStar");
                 Check(starOption.IsChecked == settings.ShowClanBattleStar && starOption.Content is string, code + " star setting");
                 var sample = new Player("Sample", Server.ASIA, "1", "-1");

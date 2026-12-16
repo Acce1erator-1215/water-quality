@@ -10,6 +10,7 @@ namespace WaterQuality.Utils
         private FileSystemWatcher? watcher;
         private string? root;
         private int changed = 1;
+        public event Action? Changed;
         private DateTimeOffset nextScan;
         private (string Path, DateTime Updated, long Size)? last;
         private (string Path, DateTime Updated, long Size)? unreadable;
@@ -71,7 +72,10 @@ namespace WaterQuality.Utils
             return file.FullName;
         }
 
-        private void OnChanged(object sender, FileSystemEventArgs e) => Interlocked.Exchange(ref changed, 1);
+        private void OnChanged(object sender, FileSystemEventArgs e)
+        {
+            if (Interlocked.Exchange(ref changed, 1) == 0) Changed?.Invoke();
+        }
 
         public void Dispose()
         {

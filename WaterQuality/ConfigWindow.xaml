@@ -178,6 +178,8 @@
                                     <TextBlock Text="{DynamicResource AutoRecordEncountersHint}" Foreground="{DynamicResource Muted}"
                                                Margin="43,0,0,0" FontSize="12" TextWrapping="Wrap"/>
                                 </StackPanel>
+                                <CheckBox x:Name="ChkBoxDeveloperMode" Content="{DynamicResource DeveloperMode}"
+                                          ToolTip="{DynamicResource DeveloperModeHint}" Margin="0,0,0,12"/>
                                 <DockPanel Margin="0,0,0,12">
                                     <Label Width="190" Content="{DynamicResource LabelServer}" VerticalAlignment="Center"/>
                                     <ComboBox x:Name="ComboBoxServer" DisplayMemberPath="Content" SelectedValuePath="Value" Width="310" Height="34" HorizontalAlignment="Left" >

@@ -47,6 +47,7 @@ namespace WaterQuality
             ComboBoxColorStyle.SelectedIndex = settings.ColorStyle;
             AutoRecordEncounters.IsChecked = settings.RecordEncounters;
             ChkBoxShowClanBattleStar.IsChecked = settings.ShowClanBattleStar;
+            ChkBoxDeveloperMode.IsChecked = settings.DeveloperMode;
             ChkBoxShowDevastatingStrikes.IsChecked = settings.ShowDevastatingStrikes;
             SliderPlayerColumnFontSize.Value = settings.PlayerColumnFontSize;
             SliderStatisticsColumnFontSize.Value = settings.StatisticsColumnFontSize;
@@ -118,6 +119,7 @@ namespace WaterQuality
             settings.ColorStyle = ComboBoxColorStyle.SelectedIndex;
             settings.RecordEncounters = AutoRecordEncounters.IsChecked == true;
             settings.ShowClanBattleStar = ChkBoxShowClanBattleStar.IsChecked == true;
+            settings.DeveloperMode = ChkBoxDeveloperMode.IsChecked == true;
             settings.ShowDevastatingStrikes = ChkBoxShowDevastatingStrikes.IsChecked == true;
             settings.PlayerColumnFontSize = SliderPlayerColumnFontSize.Value;
             settings.StatisticsColumnFontSize = SliderStatisticsColumnFontSize.Value;

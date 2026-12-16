@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">無法開啟這張圖片，請選擇 PNG、JPEG、BMP、GIF 或 TIFF。</system:String>
     <system:String x:Key="BackgroundImageLabel">背景圖片</system:String>
     <system:String x:Key="ShowDevastatingStrikes">顯示毀滅打擊次數</system:String>
+    <system:String x:Key="DeveloperMode">開發者模式</system:String>
+    <system:String x:Key="DeveloperModeHint">在戰報中顯示測試艦艇的數據，並將其納入統計。</system:String>
     <system:String x:Key="ShowClanBattleStar">以 ★ 標示近兩季打過公會戰的玩家</system:String>
     <system:String x:Key="ClanBattleHint">最近兩季至少參加過一場公會戰</system:String>
     <system:String x:Key="DevastatingStrikesTotal">目前帳號累計的毀滅打擊次數</system:String>

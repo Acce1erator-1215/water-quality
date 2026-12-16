@@ -7,7 +7,7 @@ namespace WaterQuality.Utils
 {
     internal static class BattlePerformance
     {
-        internal sealed record Player(ReplayPostBattle.PlayerScore Score, PersonalRating.Rating? Rating, double? Contribution);
+        internal sealed record Player(ReplayPostBattle.PlayerScore Score, PersonalRating.Rating? Rating, double? Contribution, bool Masked = false);
         internal sealed record Mean(double? Value, int Count, int Total)
         {
             public string Label => Value == null ? "—" : Count == Total ? $"{Value:N0}" : $"{Value:N0} ({Count}/{Total})";
@@ -18,19 +18,29 @@ namespace WaterQuality.Utils
         internal static bool SupportsRating(string mode) => HistoryResults.IsRandom(mode) ||
             mode.Equals("ranked", StringComparison.OrdinalIgnoreCase) || mode.Equals("RankedBattle", StringComparison.OrdinalIgnoreCase);
 
-        internal static Report Build(ReplayPostBattle.Scoreboard scoreboard, string mode, JObject? expected)
+        internal static Report Build(ReplayPostBattle.Scoreboard scoreboard, string mode, JObject? expected,
+            bool developerMode = false)
         {
             bool rate = SupportsRating(mode);
-            var scored = scoreboard.Players.Where(player => player.MaxHealth is > 0).ToArray();
+            bool Visible(ReplayPostBattle.PlayerScore player) => !TestShips.Mask(player.Ship, developerMode);
+            // Filter before computing totals and MC baselines. The original replay stays intact.
+            var scored = scoreboard.Players.Where(Visible).Where(player => player.MaxHealth is > 0).ToArray();
             var shipsByClass = scored.ToLookup(player => ShipInfoUtils.GetShipTypeByID(player.Ship));
             var targets = scored.ToDictionary(player => player.Account);
             Team Group(int team)
             {
-                var scores = scoreboard.Players.Where(player => player.Team == team).ToArray();
+                var roster = scoreboard.Players.Where(player => player.Team == team).ToArray();
+                var scores = roster.Where(Visible).ToArray();
                 long? damage = scores.Length > 0 && scores.All(player => player.Damage.HasValue)
                     ? scores.Sum(player => (long)player.Damage!.Value) : null;
-                var rows = scores.Select(player =>
+                var rows = roster.Select(player =>
                 {
+                    if (!Visible(player))
+                        return new Player(player with
+                        {
+                            Damage = null, Spotting = null, Potential = null, Planes = null,
+                            Interactions = null, AntiAirPoints = null, ObjectivePoints = null
+                        }, null, null, Masked: true);
                     var rating = rate && scoreboard.Winner is int winner
                         ? PersonalRating.Calculate([new(player.Ship, 1, winner == scoreboard.OwnerTeam ? 1 : 0, player.Damage, player.Frags)], expected)
                         : null;
@@ -38,9 +48,10 @@ namespace WaterQuality.Utils
                     if (rating != null) rating = rating with { Value = Math.Truncate(rating.Value) };
                     return new Player(player, rating, rate ? Contribution(player, scores, shipsByClass, targets, expected) : null);
                 }).OrderByDescending(player => player.Score.Experience).ThenBy(player => player.Score.Name).ToArray();
-                var rated = rows.Select(player => player.Rating?.Value).OfType<double>().Order().ToArray();
+                var ratings = rows.Where(row => !row.Masked).Select(row => row.Rating?.Value).ToArray();
+                var rated = ratings.OfType<double>().Order().ToArray();
                 double? median = rated.Length == 0 ? null : (rated[(rated.Length - 1) / 2] + rated[rated.Length / 2]) / 2;
-                return new(rows, Average(rows.Select(player => player.Rating?.Value).ToArray()), median,
+                return new(rows, Average(ratings), median,
                     Average(scores.Select(player => (double?)player.Experience).ToArray()),
                     Average(scores.Select(player => (double?)player.Damage).ToArray()), damage);
             }

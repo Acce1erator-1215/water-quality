@@ -527,6 +527,8 @@
     <system:String x:Key="InvalidBackgroundImage">読み取り可能な PNG、JPEG、BMP、GIF、または TIFF 画像を選択します。</system:String>
     <system:String x:Key="BackgroundImageLabel">背景画像</system:String>
     <system:String x:Key="ShowDevastatingStrikes">「破壊的一撃」の回数を表示</system:String>
+    <system:String x:Key="DeveloperMode">開発者モード</system:String>
+    <system:String x:Key="DeveloperModeHint">戦闘レポートにテスト艦艇の成績を表示し、チームの集計に含めます。</system:String>
     <system:String x:Key="ShowClanBattleStar">直近2シーズンのクラン戦参加者に★を表示</system:String>
     <system:String x:Key="ClanBattleHint">直近2シーズンにクラン戦に1回以上参加</system:String>
     <system:String x:Key="DevastatingStrikesTotal">アカウントの「破壊的一撃」累計獲得数</system:String>

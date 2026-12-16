@@ -451,13 +451,17 @@ namespace WaterQuality
                 Row(new[] { "DataGridHeaderTime", "PersonalAccount", "PersonalServer", "ColShip", "HistoryMap",
                     "HistoryModeFilter", "HistoryOutcomeFilter", "HistoryBattleDamage", "PersonalBaseXp", "HistoryBattleFrags", "HistoryBattlePlanes" }.Select(T));
                 foreach (var entry in entries)
+                {
+                    bool masked = TestShips.Mask(ShipId(entry), Properties.Settings.Default.DeveloperMode);
                     Row([entry.DisplayStamp, entry.PlayerName, entry.Region,
                         ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId), entry.Map,
                         HistoryResults.ModeBucket(entry.MatchGroup) switch
                         {
                             "pvp" => T("HistoryModeRandom"), "unknown" => T("HistoryUnknown"), _ => entry.MatchGroup
                         },
-                        entry.OutcomeLabel, Number(entry.Damage), Number(entry.Experience), Number(entry.Frags), Number(entry.Planes)]);
+                        entry.OutcomeLabel, masked ? "NDA" : Number(entry.Damage), Number(entry.Experience), Number(entry.Frags),
+                        masked ? "NDA" : Number(entry.Planes)]);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

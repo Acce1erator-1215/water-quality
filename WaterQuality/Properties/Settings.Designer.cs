@@ -24,6 +24,13 @@ namespace WaterQuality.Properties {
         }
         
         [global::System.Configuration.UserScopedSetting]
+        [global::System.Configuration.DefaultSettingValue("False")]
+        public bool DeveloperMode {
+            get => (bool)this[nameof(DeveloperMode)];
+            set => this[nameof(DeveloperMode)] = value;
+        }
+
+        [global::System.Configuration.UserScopedSetting]
         [global::System.Configuration.DefaultSettingValue("True")]
         public bool ShowClanBattleStar {
             get => (bool)this[nameof(ShowClanBattleStar)];

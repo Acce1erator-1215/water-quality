@@ -1,6 +1,7 @@
 using System.Threading;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -310,7 +311,13 @@ namespace WaterQuality
             {
                 Interval = TimeSpan.FromSeconds(1)
             };
-            timer.Tick += new EventHandler(Timer_Tick);
+            // Wake up on a new roster without increasing the idle polling rate.
+            arenaWatcher.Changed += () => Dispatcher.InvokeAsync(CheckArena);
+            timer.Tick += (_, _) =>
+            {
+                RefreshCurrentReplaySummary();
+                CheckArena();
+            };
             Closed += (_, _) => { timer.Stop(); arenaWatcher.Dispose(); rosterHistory.Cancel(); liveRequest?.Cancel(); careerRatingRequest?.Cancel(); clanStarRequest?.Cancel(); };
             timer.Start();
             LogUtils.WriteInfo("Timer Start");
@@ -338,10 +345,9 @@ namespace WaterQuality
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         }
 
-        private async void Timer_Tick(object? sender, EventArgs e)
+        private async void CheckArena()
         {
-            RefreshCurrentReplaySummary();
-            if (checkingArena) return;
+            if (!IsLoaded || checkingArena) return;
             arenaWatcher.SetGamePath(Properties.Settings.Default.GamePath);
             if (!arenaWatcher.ScanDue()) return;
 
@@ -351,11 +357,56 @@ namespace WaterQuality
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
             finally { checkingArena = false; }
 
-            if (path == null) return;
+            if (!IsLoaded || path == null) return;
             if (activeArchive == null)
                 await ReadPlayersListAndGetDataFromServer(path, live: true);
             else if (Properties.Settings.Default.RecordEncounters)
                 await ReadPlayersListAndGetDataFromServer(path, live: true, watchOnly: true);
+        }
+
+        internal async Task<ReplayStatsClient.RosterResult> QueryLiveRoster(JArray roster, Server primary,
+            Server? secondary, string matchGroup, DateTimeOffset start, CancellationToken token)
+        {
+            // Keep incomplete rows in the grids only. History, charts, exports and encounter
+            // tracking consume the completed result once, never a snapshot of pending players.
+            var slots = roster.OfType<JObject>().Select(v => ReplayStatsClient.RosterPlayer(v, primary, secondary)).ToList();
+            var preview = new Battlefield(matchGroup, start, slots);
+            var allies = new ObservableCollection<Player>(preview.Allies);
+            var enemies = new ObservableCollection<Player>(preview.Enemies);
+            var left = new { Allies = allies };
+            var right = new { Enemies = enemies };
+            var progress = new Progress<(int Index, Player Player)>(row =>
+            {
+                if (token.IsCancellationRequested || !ReferenceEquals(DataGridAlliesList.DataContext, left)) return;
+                var slot = slots[row.Index];
+                var team = slot.Relation is "0" or "1" ? allies : enemies;
+                var player = row.Player;
+                player.ShipName = slot.ShipName;
+                player.ShipType = slot.ShipType;
+                player.ShipTier = slot.ShipTier;
+                team[team.IndexOf(slot)] = player;
+                slots[row.Index] = player;
+            });
+
+            DataContext = null;
+            ExportButton.IsEnabled = false;
+            DataGridAlliesList.DataContext = left;
+            DataGridEnemiesList.DataContext = right;
+            try
+            {
+                var lookup = replayLookupClient.QueryRoster(roster, primary, secondary, true, token, progress: progress);
+                // Overlap the PR benchmark refresh with the short roster requests.
+                if (slots.Any(p => WoWsNumbers.IsPlayer(p.Name))) _ = PersonalRating.Expected();
+                return await lookup;
+            }
+            finally
+            {
+                if (ReferenceEquals(DataGridAlliesList.DataContext, left))
+                {
+                    DataGridAlliesList.ClearValue(DataContextProperty);
+                    DataGridEnemiesList.ClearValue(DataContextProperty);
+                }
+            }
         }
 
         private async Task ReadPlayersListAndGetDataFromServer(string filename, bool live = false, bool watchOnly = false)
@@ -414,7 +465,9 @@ namespace WaterQuality
                 }
                 else
                 {
-                    var result = await replayLookupClient.QueryRoster(roster, server, secondary, includeShipStats: true, token);
+                    var result = live && activeArchive == null
+                        ? await QueryLiveRoster(roster, server, secondary, matchGroup, start, token)
+                        : await replayLookupClient.QueryRoster(roster, server, secondary, includeShipStats: true, token);
                     players = result.Players;
                     complete = result.Complete;
                 }
@@ -551,11 +604,13 @@ namespace WaterQuality
                 Owner = this
             };
             var settings = Properties.Settings.Default;
+            bool wasDeveloper = settings.DeveloperMode;
             bool wasShowingStars = settings.ShowClanBattleStar;
             bool wasShowingDevastatingStrikes = settings.ShowDevastatingStrikes;
             string previousLanguage = settings.Language;
             bool wasRecording = settings.RecordEncounters;
             if (configWindow.ShowDialog() != true) return;
+            if (wasDeveloper != settings.DeveloperMode) RefreshCurrentReplaySummary(reset: true);
             if (!settings.RecordEncounters) rosterHistory.Cancel();
             else if (!wasRecording) recordNewReplaysFrom = DateTimeOffset.Now;
             if (previousLanguage != settings.Language)
