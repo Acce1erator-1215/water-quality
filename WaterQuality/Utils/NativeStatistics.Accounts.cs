@@ -91,13 +91,7 @@ internal static partial class NativeStatistics
     internal static AccountSummary? AccountTotals(JObject account)
     {
         if (Volatile.Read(ref accountTotalsUnavailable)) return null;
-        // Only numeric counters cross the boundary. Identity, clan and emblem stay in .NET.
-        var request = new JObject
-        {
-            ["hidden_profile"] = account["hidden_profile"],
-            ["statistics"] = SelectModes(account["statistics"] as JObject)
-        };
-        var reply = Invoke<AccountSummary>(water_account_totals_v1, Encode(request), 4096, ref accountTotalsUnavailable);
+        var reply = Invoke<AccountSummary>(water_account_totals_v1, Encode(account), 4096, ref accountTotalsUnavailable);
         return reply is { Modes.Length: <= 4 } && reply.Modes.All(mode => mode != null &&
             mode.Mode is "pvp" or "pvp_solo" or "pvp_div2" or "pvp_div3") &&
             (reply.Hidden ? reply.Modes.Length == 0 : reply.Modes.Any(mode => mode.Mode == "pvp")) ? reply : null;

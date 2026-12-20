@@ -2,10 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using WaterQuality.Models;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace WaterQuality.Utils
 {
@@ -125,8 +122,15 @@ namespace WaterQuality.Utils
             if (info.Length > 32_000_000 || !WoWsNumbers.IsSupported(region) ||
                 WoWsNumbers.ReadServer(info.Directory?.Name) != region || Path.GetFileNameWithoutExtension(info.Name) != account.Id)
                 throw new InvalidDataException("ISAC snapshot identity or size is invalid.");
-            if (JObject.Parse(File.ReadAllText(file))["data"] is not JObject data || data.Count is 0 or > 1000)
-                throw new InvalidDataException("ISAC data is missing.");
+            var payload = File.ReadAllText(file);
+            if (!NativeStatistics.TryImportPlayerSnapshots(payload, account, now, out var snapshots) || snapshots == null)
+                throw new InvalidDataException("Invalid ISAC history or counters.");
+            return WriteImported(region, account, snapshots, path);
+        }
+
+        private static int WriteImported(Server region, ReplayStatsClient.AccountTotals account,
+            NativeStatistics.ImportedPlayerSnapshot[] snapshots, string? path)
+        {
             using var db = Open(path ?? PathName);
             using var transaction = db.BeginTransaction();
             using var command = db.CreateCommand();
@@ -141,20 +145,11 @@ namespace WaterQuality.Utils
             var day = command.Parameters.Add("$day", Microsoft.Data.Sqlite.SqliteType.Text);
             var totals = command.Parameters.Add("$totals", Microsoft.Data.Sqlite.SqliteType.Text);
             int added = 0;
-            var currentModes = account.Modes.ToDictionary(mode => mode.Mode);
-            foreach (var entry in data.Properties())
+            foreach (var row in snapshots)
             {
-                if (!long.TryParse(entry.Name, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds) ||
-                    seconds < 1_472_688_000 || seconds > now.ToUnixTimeSeconds() || entry.Value is not JObject raw)
-                    throw new InvalidDataException("Invalid ISAC snapshot timestamp or ship data.");
-                var ships = ReplayStatsClient.ReadShipModes(raw).ToArray();
-                var modes = ReplayStatsClient.SumShipModes(ships);
-                if (modes.All(mode => mode.Battles == 0) || modes.Any(mode =>
-                    currentModes.TryGetValue(mode.Mode, out var current) && mode.Battles > current.Battles))
-                    throw new InvalidDataException("ISAC snapshot counters do not match the selected player.");
-                captured.Value = seconds;
-                day.Value = DateKey(DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime));
-                totals.Value = EncodeCounters(account with { Modes = modes, Ships = ships });
+                captured.Value = row.Seconds;
+                day.Value = DateKey(DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(row.Seconds).LocalDateTime));
+                totals.Value = EncodeCounters(account with { Modes = row.Totals.Modes, Ships = row.Totals.Ships });
                 added += command.ExecuteWrite();
             }
             transaction.Commit();
@@ -162,20 +157,45 @@ namespace WaterQuality.Utils
         }
 
         internal static Recent? Compare(Server region, ReplayStatsClient.AccountTotals account, DateOnly today, int days, string? path = null)
-            => Compare(region, account, new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)),
-                days > 0 ? today.AddDays(1 - days) : DateOnly.MinValue, path);
+            => CompareWindow(region, account, new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)), days, true, path);
 
         internal static Recent? Compare(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now, int days, string? path = null)
-            => Compare(region, account, now, days > 0 ? DateOnly.FromDateTime(now.AddDays(-days).LocalDateTime) : DateOnly.MinValue, path,
-                days > 0 ? now.AddDays(-days).ToUnixTimeSeconds() : 0);
+            => CompareWindow(region, account, now, days, false, path);
 
         internal static Recent? CompareFrom(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
-            SavedSnapshot selected, string? path = null) => Compare(region, account, now, DateOnly.MinValue, path, selected: selected);
+            SavedSnapshot selected, string? path = null) => CompareWindow(region, account, now, 0, false, path, selected);
+
+        private static Recent? CompareWindow(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
+            int days, bool dateOnly, string? path, SavedSnapshot? selected = null)
+        {
+            var window = NativeStatistics.PlanPlayerSnapshots(now, days, dateOnly);
+            return window != null && TryCompareWindow(region, account, now, window, selected, path, out var result)
+                ? result : null;
+        }
 
         internal static SavedSnapshot[] SavedSnapshots(Server region, string accountId, DateTimeOffset now, string? path = null)
         {
             using var db = Open(path ?? PathName);
-            using var command = db.CreateCommand();
+            using var command = SavedSnapshotQuery(db, region, accountId, now);
+            using var reader = command.ExecuteReader();
+            var snapshots = new List<SavedSnapshot>();
+            foreach (var rows in ReadBatches(reader))
+            {
+                var listing = NativeStatistics.ListPlayerSnapshots(rows, accountId, now);
+                if (listing == null) return [];
+                foreach (var entry in listing)
+                {
+                    var row = rows[entry.Index];
+                    snapshots.Add(new(row.Timestamp!.Value, row.HasTime, entry.Battles));
+                }
+            }
+            return snapshots.ToArray();
+        }
+
+        private static Microsoft.Data.Sqlite.SqliteCommand SavedSnapshotQuery(Microsoft.Data.Sqlite.SqliteConnection db,
+            Server region, string accountId, DateTimeOffset now)
+        {
+            var command = db.CreateCommand();
             command.CommandText = """
                 SELECT day,captured,totals FROM (
                     SELECT day,captured,totals FROM player_snapshots WHERE region=$region AND id=$id AND captured < $latest
@@ -187,30 +207,28 @@ namespace WaterQuality.Utils
             command.Parameters.AddWithValue("$id", accountId);
             command.Parameters.AddWithValue("$latest", now.ToUnixTimeSeconds());
             command.Parameters.AddWithValue("$to", DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
-            var snapshots = new List<SavedSnapshot>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                if (SnapshotTime(reader) is not DateTimeOffset timestamp ||
-                    timestamp.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
-                try
-                {
-                    var account = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
-                    if (IsUsableSnapshot(account, accountId) &&
-                        account.Modes.FirstOrDefault(mode => mode.Mode == "pvp") is { Battles: >= 0 } total)
-                        snapshots.Add(new SavedSnapshot(timestamp, !reader.IsDBNull(1), total.Battles));
-                }
-                catch (JsonException ex)
-                { LogUtils.WriteError("Read saved player snapshot", ex); }
-            }
-            return snapshots.ToArray();
+            return command;
         }
 
-        private static Recent? Compare(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
-            DateOnly from, string? path, long earliest = 0, SavedSnapshot? selected = null)
+        private static bool TryCompareWindow(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
+            NativeStatistics.PlayerSnapshotRange window, SavedSnapshot? selected, string? path, out Recent? result)
         {
             using var db = Open(path ?? PathName);
-            using var command = db.CreateCommand();
+            using var command = WindowQuery(db, region, account.Id, now, window, selected);
+            using var reader = command.ExecuteReader();
+            result = null;
+            foreach (var rows in ReadBatches(reader))
+            {
+                if (!NativeStatistics.TryChoosePlayerSnapshot(rows, account, now, window.Earliest, out result)) return false;
+                if (result != null) return true;
+            }
+            return true;
+        }
+
+        private static Microsoft.Data.Sqlite.SqliteCommand WindowQuery(Microsoft.Data.Sqlite.SqliteConnection db, Server region,
+            string accountId, DateTimeOffset now, NativeStatistics.PlayerSnapshotRange window, SavedSnapshot? selected)
+        {
+            var command = db.CreateCommand();
             command.CommandText = """
                 SELECT day,captured,totals FROM (
                     SELECT day,captured,totals FROM player_snapshots
@@ -222,37 +240,38 @@ namespace WaterQuality.Utils
                 ORDER BY day,captured
                 """;
             command.Parameters.AddWithValue("$region", region.ToString());
-            command.Parameters.AddWithValue("$id", account.Id);
-            command.Parameters.AddWithValue("$from", DateKey(from));
-            command.Parameters.AddWithValue("$legacyFrom", DateKey(earliest == 0 ? from : from.AddDays(1)));
+            command.Parameters.AddWithValue("$id", accountId);
+            command.Parameters.AddWithValue("$from", DateKey(window.From));
+            command.Parameters.AddWithValue("$legacyFrom", DateKey(window.LegacyFrom));
             command.Parameters.AddWithValue("$to", DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
-            command.Parameters.AddWithValue("$earliest", earliest);
+            command.Parameters.AddWithValue("$earliest", window.Earliest);
             command.Parameters.AddWithValue("$latest", now.ToUnixTimeSeconds());
             command.Parameters.AddWithValue("$selectedCaptured", selected is { HasTime: true }
                 ? selected.Timestamp.ToUnixTimeSeconds() : DBNull.Value);
             command.Parameters.AddWithValue("$selectedDay", selected is { HasTime: false }
                 ? DateKey(DateOnly.FromDateTime(selected.Timestamp.LocalDateTime)) : DBNull.Value);
-            using var reader = command.ExecuteReader();
+            return command;
+        }
+
+        private static IEnumerable<NativeStatistics.PlayerSnapshotInput[]> ReadBatches(Microsoft.Data.Sqlite.SqliteDataReader reader)
+        {
+            const int batchSize = 32;
+            const int batchTextLimit = 2_000_000;
+            var batch = new List<NativeStatistics.PlayerSnapshotInput>(batchSize);
+            int textLength = 0;
             while (reader.Read())
             {
-                bool hasTime = !reader.IsDBNull(1);
-                if (SnapshotTime(reader) is not DateTimeOffset baseline) continue;
-                long seconds = baseline.ToUnixTimeSeconds(), latest = now.ToUnixTimeSeconds();
-                int window = NativeStatistics.SnapshotWindow(seconds, latest, earliest, hasTime) ??
-                    (seconds >= latest ? 0 : earliest > 0 && (!hasTime || seconds > earliest) ? 2 : 1);
-                if (window == 0) continue;
-                try
+                if (SnapshotTime(reader) is not DateTimeOffset time || reader.GetValue(2) is not string payload) continue;
+                if (batch.Count == batchSize || (batch.Count > 0 && payload.Length > batchTextLimit - textLength))
                 {
-                    var previous = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
-                    if (!IsUsableSnapshot(previous, account.Id)) continue;
-                    var totals = CompareCounters(account, previous);
-                    if (totals == null) continue;
-                    return new Recent(baseline, now, totals, hasTime, window == 2);
+                    yield return batch.ToArray();
+                    batch.Clear();
+                    textLength = 0;
                 }
-                catch (Exception ex) when (ex is JsonException or OverflowException)
-                { LogUtils.WriteError("Read saved player snapshot", ex); }
+                batch.Add(new(time, !reader.IsDBNull(1), payload));
+                textLength += payload.Length;
             }
-            return null;
+            if (batch.Count > 0) yield return batch.ToArray();
         }
 
         private static DateTimeOffset? SnapshotTime(Microsoft.Data.Sqlite.SqliteDataReader reader)
@@ -264,73 +283,13 @@ namespace WaterQuality.Utils
                     ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
             }
             if (reader.GetValue(0) is not string date) return null;
-            if (NativeStatistics.TrySnapshotDate(date, out var parsed))
-                return parsed is DateOnly nativeDay ? new DateTimeOffset(nativeDay.ToDateTime(TimeOnly.MinValue)) : null;
-            return DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) &&
-                day > DateOnly.MinValue ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : null;
+            return NativeStatistics.TrySnapshotDate(date, out var parsed) && parsed is DateOnly day
+                ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : null;
         }
 
-        private static bool IsUsableSnapshot([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] ReplayStatsClient.AccountTotals? account,
-            string accountId) =>
-            account is { Hidden: false, Modes: not null, Ships: not null } && account.Id == accountId &&
-            account.Modes.All(mode => !string.IsNullOrEmpty(mode?.Mode)) &&
-            account.Modes.Select(mode => mode.Mode).Distinct().Count() == account.Modes.Length &&
-            account.Ships.All(ship => ship?.Stats != null) &&
-            account.Ships.Select(ship => (ship.ShipId, ship.Stats.Mode)).Distinct().Count() == account.Ships.Length;
-
-        internal static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
-            ReplayStatsClient.AccountTotals previous) =>
-            NativeCounterDelta.TryCompare(account, previous, out var result)
-                ? result : CompareCountersManaged(account, previous);
-
-        internal static ReplayStatsClient.AccountTotals? CompareCountersManaged(ReplayStatsClient.AccountTotals account,
-            ReplayStatsClient.AccountTotals previous)
-        {
-            var oldModes = ReplayStatsClient.FillBaseExperience(previous.Modes, previous.Ships).ToDictionary(row => row.Mode);
-            var modes = ReplayStatsClient.FillBaseExperience(account.Modes, account.Ships).Select(row => Difference(row, oldModes.GetValueOrDefault(row.Mode)))
-                .OfType<ReplayStatsClient.AccountMode>().ToArray();
-            if (modes.FirstOrDefault(row => row.Mode == "pvp") is not { } total) return null;
-            if (modes.Where(row => row.Mode != "pvp").Sum(row => row.Battles) > total.Battles)
-                modes = [total];
-            var oldShips = previous.Ships.ToDictionary(row => (row.ShipId, row.Stats.Mode), row => row.Stats);
-            var completeBaselines = oldModes.Values.Where(prior =>
-                previous.Ships.Where(ship => ship.Stats.Mode == prior.Mode).Sum(ship => ship.Stats.Battles) == prior.Battles)
-                .Select(prior => prior.Mode).ToHashSet();
-            var ships = account.Ships.Select(ship =>
-            {
-                var old = oldShips.GetValueOrDefault((ship.ShipId, ship.Stats.Mode));
-                var difference = Difference(ship.Stats, old, wasAbsent: completeBaselines.Contains(ship.Stats.Mode));
-                return difference is { Battles: > 0 } ? ship with { Stats = difference } : null;
-            }).OfType<ReplayStatsClient.ShipMode>().ToArray();
-            var consistentModes = modes.Where(mode =>
-                ships.Where(ship => ship.Stats.Mode == mode.Mode).Sum(ship => ship.Stats.Battles) <= mode.Battles)
-                .Select(mode => mode.Mode).ToHashSet();
-            var consistentShips = ships.Where(ship => consistentModes.Contains(ship.Stats.Mode)).ToArray();
-            return account with { Modes = ReplayStatsClient.FillBaseExperience(modes, consistentShips), Ships = consistentShips };
-        }
-
-        private static string EncodeCounters(ReplayStatsClient.AccountTotals account) => JsonConvert.SerializeObject(account with
-        {
-            Clan = null, ClanColor = null, Karma = null, Emblem = null,
-            Modes = account.Modes.OrderBy(row => row.Mode, StringComparer.Ordinal).ToArray(),
-            Ships = account.Ships.OrderBy(row => row.ShipId, StringComparer.Ordinal)
-                .ThenBy(row => row.Stats.Mode, StringComparer.Ordinal).ToArray()
-        });
+        private static string EncodeCounters(ReplayStatsClient.AccountTotals account) =>
+            NativeStatistics.EncodePlayerSnapshot(account) ?? throw new IOException("Unable to encode the player snapshot.");
 
         private static string DateKey(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-        private static ReplayStatsClient.AccountMode? Difference(ReplayStatsClient.AccountMode current,
-            ReplayStatsClient.AccountMode? before, bool wasAbsent = false)
-        {
-            if (before == null) return wasAbsent ? current : null;
-            long battles = current.Battles - before.Battles;
-            long wins = current.Wins - before.Wins;
-            if (battles < 0 || wins < 0 || wins > battles) return null;
-            long? Delta(long? now, long? then) => now.HasValue && then.HasValue && now >= then ? now - then : null;
-            if (before.Battles == 0)
-                return current;
-            return new(current.Mode, battles, wins, Delta(current.Damage, before.Damage),
-                Delta(current.Frags, before.Frags), Delta(current.Xp, before.Xp), Delta(current.Planes, before.Planes));
-        }
     }
 }

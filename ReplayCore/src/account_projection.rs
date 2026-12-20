@@ -16,6 +16,37 @@ pub(super) struct Mode {
     pub(super) planes: Option<i64>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct IncomingMode {
+    mode: String,
+    battles: i64,
+    wins: i64,
+    damage: Option<i64>,
+    frags: Option<i64>,
+    xp: Option<i64>,
+    planes: Option<i64>,
+}
+
+impl<'de> Deserialize<'de> for Mode {
+    fn deserialize<D: serde::Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
+        let row = IncomingMode::deserialize(input)?;
+        let mode = MODES
+            .into_iter()
+            .find(|&mode| mode == row.mode)
+            .ok_or_else(|| serde::de::Error::custom("unknown counter mode"))?;
+        Ok(Self {
+            mode,
+            battles: row.battles,
+            wins: row.wins,
+            damage: row.damage,
+            frags: row.frags,
+            xp: row.xp,
+            planes: row.planes,
+        })
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
 pub(super) struct Totals {
@@ -38,7 +69,21 @@ pub(super) fn totals(account: Value) -> Option<Totals> {
             })
         }
         Value::Bool(false) | Value::Null => (),
-        _ => return None, // The legacy converter handles non-boolean representations.
+        Value::String(s) if s.trim().eq_ignore_ascii_case("false") => (),
+        Value::Number(n) if n.as_f64() == Some(0.0) => (),
+        value
+            if value
+                .as_str()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("true"))
+                || value.is_number() =>
+        {
+            return Some(Totals {
+                hidden: true,
+                modes: Vec::new(),
+                karma: None,
+            });
+        }
+        _ => return None,
     }
     let stats = &account["statistics"];
     stats.as_object()?;
@@ -84,24 +129,24 @@ pub(super) struct RosterRequest {
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
 pub(super) struct RosterMode {
-    battles: f64,
-    wins: f64,
-    damage: f64,
-    xp: f64,
-    win_rate: f64,
-    mean_damage: f64,
-    mean_xp: f64,
+    pub(super) battles: f64,
+    pub(super) wins: f64,
+    pub(super) damage: f64,
+    pub(super) xp: f64,
+    pub(super) win_rate: f64,
+    pub(super) mean_damage: f64,
+    pub(super) mean_xp: f64,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
 pub(super) struct Roster {
     karma: f64,
-    overall: RosterMode,
-    ship: RosterMode,
-    solo: RosterMode,
-    duo: RosterMode,
-    trio: RosterMode,
+    pub(super) overall: RosterMode,
+    pub(super) ship: RosterMode,
+    pub(super) solo: RosterMode,
+    pub(super) duo: RosterMode,
+    pub(super) trio: RosterMode,
 }
 
 fn metric(row: &Value, key: &str) -> f64 {
@@ -145,11 +190,14 @@ fn roster_mode(row: &Value) -> RosterMode {
 }
 
 pub(super) fn roster(request: RosterRequest) -> Option<Roster> {
-    let stats = &request.statistics;
+    project_roster(&request.statistics, &request.ship)
+}
+
+pub(super) fn project_roster(stats: &Value, ship: &Value) -> Option<Roster> {
     let reply = Roster {
         karma: metric(&stats["basic"], "karma"),
         overall: roster_mode(&stats["pvp"]),
-        ship: roster_mode(&request.ship),
+        ship: roster_mode(ship),
         solo: roster_mode(&stats["pvp_solo"]),
         duo: roster_mode(&stats["pvp_div2"]),
         trio: roster_mode(&stats["pvp_div3"]),

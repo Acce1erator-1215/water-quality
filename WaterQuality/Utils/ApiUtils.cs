@@ -11,21 +11,6 @@ namespace WaterQuality.Utils
 {
     static internal class ApiUtils
     {
-        internal static double CalcWeightedWinrate(double accountWinrateSolo, double accountBattlesSolo, double accountWinrateDiv2, double accountBattlesDiv2, double accountWinrateDiv3, double accountBattlesDiv3, double shipWinrate, double shipBattles)
-        {
-            if (accountBattlesSolo < 0 || accountBattlesDiv2 < 0 || accountBattlesDiv3 < 0 ||
-                accountWinrateSolo < 0 || accountWinrateDiv2 < 0 || accountWinrateDiv3 < 0 ||
-                shipBattles < 0 || shipWinrate < 0 || Properties.Settings.Default.WeightedWinrateShipBattlesAtMaxWeight <= 0)
-                return -1;
-            double accountSoloWeight = accountBattlesSolo * Properties.Settings.Default.WeightedWinrateAccountSoloWeightMultiplier;
-            double accountDiv2Weight = accountBattlesDiv2 * Properties.Settings.Default.WeightedWinrateAccountDiv2WeightMultiplier;
-            double accountDiv3Weight = accountBattlesDiv3 * Properties.Settings.Default.WeightedWinrateAccountDiv3WeightMultiplier;
-            if (accountSoloWeight + accountDiv2Weight + accountDiv3Weight <= 0) return -1;
-            double accountWeightedWinrate = (accountWinrateSolo * accountSoloWeight + accountWinrateDiv2 * accountDiv2Weight + accountWinrateDiv3 * accountDiv3Weight) / (accountSoloWeight + accountDiv2Weight + accountDiv3Weight);
-            double shipWeight = ((shipBattles >= Properties.Settings.Default.WeightedWinrateShipBattlesAtMaxWeight) ? Properties.Settings.Default.WeightedWinrateShipMaxWeight : Properties.Settings.Default.WeightedWinrateShipMaxWeight * shipBattles / Properties.Settings.Default.WeightedWinrateShipBattlesAtMaxWeight) / 100;
-            return accountWeightedWinrate * (1 - shipWeight) + shipWinrate * shipWeight;
-        }
-
         internal static async Task<List<Player>?> WgPublicApiGetPlayersStatistics(int playerCount, int relationFilter,
             JObject JObjectPlayers, Server server, bool useYuyukoProxy, CancellationToken token,
             Func<string, CancellationToken, Task<JObject>>? request = null)
@@ -47,19 +32,10 @@ namespace WaterQuality.Utils
             }
             string yuyukoServerString = ServerExt.GetNameByServer(server).ToLower();
             string serverUrlString = ServerExt.GetFullUrlStringByServer(server);
-            List<Player> playerList = new();
-
-            for (int i = 0; i < playerCount; i++)
-            {
-                if (JObjectPlayers["vehicles"]![i]!["id"]?.Value<int?>() is null or > 30) //exclude bots in operation and convoy mode
-                {
-                    int relation = JObjectPlayers["vehicles"]![i]!["relation"]!.Value<int>();
-                    if (relationFilter == 0 || relationFilter == 1 && relation <= 1 || relationFilter == 2 && relation > 1)
-                    {
-                        playerList.Add(new Player(JObjectPlayers["vehicles"]![i]!["name"]!.Value<string>()!, server, JObjectPlayers["vehicles"]![i]!["relation"]!.Value<string>()!, JObjectPlayers["vehicles"]![i]!["shipId"]!.Value<string>()!));
-                    }
-                }
-            }
+            if (NativeStatistics.ProjectOpeningRoster((JArray)JObjectPlayers["vehicles"]!) is not { } plan) return null;
+            var playerList = plan.Take(playerCount).Where(row => !row.Bot &&
+                (relationFilter == 0 || int.TryParse(row.Relation, out int relation) && (relationFilter == 1 && relation <= 1 || relationFilter == 2 && relation > 1)))
+                .Select(row => new Player(row.Name, server, row.Relation, row.Ship)).ToList();
 
             string playerNameList = "";
             string requestUrl;
@@ -137,111 +113,6 @@ namespace WaterQuality.Utils
             responseBodyAsText = await FetchOptional(requestUrl);
             JObject JObjectWgPublicApiPlayersClanDataList = JsonUtils.Parse(responseBodyAsText);
 
-            foreach (Player p in playerList)
-            {
-
-                if (!p.Name.StartsWith(":") && p.ID != "-1")
-                {
-                    var account = (JObjectWgPublicApiPlayersAccountDataList["data"] as JObject)?[p.ID] as JObject;
-                    p.IsHidden = (bool?)account?["hidden_profile"] == true;
-                    if (!p.IsHidden && account?["statistics"] is JObject stats && stats["pvp"] is JObject pvp)
-                    {
-                        if (pvp.HasValues)
-                        {
-                            p.Wins = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["wins"]!.Value<double>();
-                            p.Battles = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["battles"]!.Value<double>();
-                            double? damage = (double?)JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp"]!["damage_dealt"];
-                            if (p.Battles > 0 && damage.HasValue) p.AccountAvgDamage = damage.Value / p.Battles;
-                            if (p.Battles == 0)
-                            {
-                                p.AccountWinrate = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate = p.Wins / p.Battles;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins = 0;
-                            p.Battles = 0;
-                            p.AccountWinrate = 0;
-                        }
-
-                        if (stats["pvp_solo"] is JObject { HasValues: true })
-                        {
-                            p.Wins_Solo = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!["wins"]!.Value<double>();
-                            p.Battles_Solo = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_solo"]!["battles"]!.Value<double>();
-
-                            if (p.Battles_Solo == 0)
-                            {
-                                p.AccountWinrate_Solo = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Solo = p.Wins_Solo / p.Battles_Solo;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Solo = 0;
-                            p.Battles_Solo = 0;
-                            p.AccountWinrate_Solo = 0;
-                        }
-
-
-                        if (stats["pvp_div2"] is JObject { HasValues: true })
-                        {
-                            p.Wins_Div2 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!["wins"]!.Value<double>();
-                            p.Battles_Div2 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div2"]!["battles"]!.Value<double>();
-
-                            if (p.Battles_Div2 == 0)
-                            {
-                                p.AccountWinrate_Div2 = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Div2 = p.Wins_Div2 / p.Battles_Div2;
-                            }
-                        }
-                        else
-                        {
-                            p.Wins_Div2 = 0;
-                            p.Battles_Div2 = 0;
-                            p.AccountWinrate_Div2 = 0;
-                        }
-
-                        if (stats["pvp_div3"] is JObject { HasValues: true })
-                        {
-                            p.Wins_Div3 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!["wins"]!.Value<double>();
-                            p.Battles_Div3 = JObjectWgPublicApiPlayersAccountDataList["data"]![p.ID]!["statistics"]!["pvp_div3"]!["battles"]!.Value<double>();
-
-                            if (p.Battles_Div3 == 0)
-                            {
-                                p.AccountWinrate_Div3 = 0;
-                            }
-                            else
-                            {
-                                p.AccountWinrate_Div3 = p.Wins_Div3 / p.Battles_Div3;
-                            }
-
-                        }
-                        else
-                        {
-                            p.Wins_Div3 = 0;
-                            p.Battles_Div3 = 0;
-                            p.AccountWinrate_Div3 = 0;
-                        }
-                    }
-                    var membership = (JObjectWgPublicApiPlayersClanDataList["data"] as JObject)?[p.ID] as JObject;
-                    if ((string?)(membership?["clan"] as JObject)?["tag"] is { Length: > 0 } tag)
-                    {
-                        p.ClanID = (string?)membership?["clan_id"] ?? p.ClanID;
-                        p.ClanTag = $"[{tag}]";
-                    }
-                }
-            }
-
             List<Task<string>> taskListWgPublicApiGetPlayersShipsData = new();
 
             foreach (Player p in playerList)
@@ -269,84 +140,46 @@ namespace WaterQuality.Utils
                     JObject JObjectWgPublicApiPlayerShipsData = JsonUtils.Parse(taskListWgPublicApiGetPlayersShipsData[0].Result);
                     taskListWgPublicApiGetPlayersShipsData.RemoveAt(0);
 
-                    var ships = (JObjectWgPublicApiPlayerShipsData["data"] as JObject)?[p.ID] as JArray;
-                    if ((string?)JObjectWgPublicApiPlayerShipsData["status"] == "ok" && ships is { Count: 1 } &&
-                        ships[0] is JObject ship && ship["pvp"] is JObject)
-                    {
-                        p.ShipWins = JObjectWgPublicApiPlayerShipsData!["data"]![p.ID]![0]!["pvp"]!["wins"]!.Value<double>();
-                        p.ShipBattles = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles == 0)
-                        {
-                            p.ShipWinrate = 0;
-                            p.ShipAvgDmgPerBattle = 0;
-                            p.WeightedWinrate = CalcWeightedWinrate(p.AccountWinrate_Solo, p.Battles_Solo, p.AccountWinrate_Div2, p.Battles_Div2, p.AccountWinrate_Div3, p.Battles_Div3, p.ShipWinrate, p.ShipBattles);
-                        }
-                        else
-                        {
-                            p.ShipWinrate = p.ShipWins / p.ShipBattles;
-                            p.ShipAvgDmgPerBattle = p.ShipTotalDmg / p.ShipBattles;
-                            p.WeightedWinrate = CalcWeightedWinrate(p.AccountWinrate_Solo, p.Battles_Solo, p.AccountWinrate_Div2, p.Battles_Div2, p.AccountWinrate_Div3, p.Battles_Div3, p.ShipWinrate, p.ShipBattles);
-                        }
-
-                        p.ShipWins_Solo = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_solo"]!["wins"]!.Value<double>();
-                        p.ShipBattles_Solo = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_solo"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg_Solo = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_solo"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles_Solo == 0)
-                        {
-                            p.ShipWinrate_Solo = 0;
-                            p.ShipAvgDmgPerBattle_Solo = 0;
-                        }
-                        else
-                        {
-                            p.ShipWinrate_Solo = p.ShipWins_Solo / p.ShipBattles_Solo;
-                            p.ShipAvgDmgPerBattle_Solo = p.ShipTotalDmg_Solo / p.ShipBattles_Solo;
-                        }
-
-                        p.ShipWins_Div2 = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_div2"]!["wins"]!.Value<double>();
-                        p.ShipBattles_Div2 = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_div2"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg_Div2 = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_div2"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles_Div2 == 0)
-                        {
-                            p.ShipWinrate_Div2 = 0;
-                            p.ShipAvgDmgPerBattle_Div2 = 0;
-                        }
-                        else
-                        {
-                            p.ShipWinrate_Div2 = p.ShipWins_Div2 / p.ShipBattles_Div2;
-                            p.ShipAvgDmgPerBattle_Div2 = p.ShipTotalDmg_Div2 / p.ShipBattles_Div2;
-                        }
-
-                        p.ShipWins_Div3 = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_div3"]!["wins"]!.Value<double>();
-                        p.ShipBattles_Div3 = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_div3"]!["battles"]!.Value<double>();
-                        p.ShipTotalDmg_Div3 = JObjectWgPublicApiPlayerShipsData["data"]![p.ID]![0]!["pvp_div3"]!["damage_dealt"]!.Value<double>();
-                        if (p.ShipBattles_Div3 == 0)
-                        {
-                            p.ShipWinrate_Div3 = 0;
-                            p.ShipAvgDmgPerBattle_Div3 = 0;
-                        }
-                        else
-                        {
-                            p.ShipWinrate_Div3 = p.ShipWins_Div3 / p.ShipBattles_Div3;
-                            p.ShipAvgDmgPerBattle_Div3 = p.ShipTotalDmg_Div3 / p.ShipBattles_Div3;
-                        }
-                    }
-                    else
-                    {
-                        if (!p.IsHidden && (string?)JObjectWgPublicApiPlayerShipsData["status"] == "ok" && ships is null or { Count: 0 })
-                        {
-                            p.ShipWins = 0;
-                            p.ShipBattles = 0;
-                            p.ShipTotalDmg = 0;
-                            p.ShipAvgDmgPerBattle = 0;
-                            p.ShipWinrate = 0;
-                            p.WeightedWinrate = p.AccountWinrate;
-                        }
-                    }
+                    var projected = NativeStatistics.ProjectWgOpening(JObjectWgPublicApiPlayersAccountDataList,
+                        JObjectWgPublicApiPlayersClanDataList, JObjectWgPublicApiPlayerShipsData, p.ID, NativeStatistics.OpeningWeights.Current);
+                    if (projected == null) return null;
+                    ApplyWgOpening(p, projected);
                 }
             }
 
             return playerList;
+        }
+
+        private static void ApplyWgOpening(Player player, NativeStatistics.WgOpening row)
+        {
+            player.IsHidden = row.Hidden;
+            if (row.Clan is { } clan)
+            {
+                player.ClanTag = $"[{clan}]";
+                player.ClanID = row.ClanId ?? player.ClanID;
+            }
+            var total = row.Account[0];
+            (player.Battles, player.Wins, player.AccountWinrate, player.AccountAvgDamage) =
+                (total.Battles, total.Wins, total.Rate, total.MeanDamage);
+            var solo = row.Account[1];
+            var duo = row.Account[2];
+            var trio = row.Account[3];
+            (player.Battles_Solo, player.Wins_Solo, player.AccountWinrate_Solo) = (solo.Battles, solo.Wins, solo.Rate);
+            (player.Battles_Div2, player.Wins_Div2, player.AccountWinrate_Div2) = (duo.Battles, duo.Wins, duo.Rate);
+            (player.Battles_Div3, player.Wins_Div3, player.AccountWinrate_Div3) = (trio.Battles, trio.Wins, trio.Rate);
+            total = row.Ship[0];
+            solo = row.Ship[1];
+            duo = row.Ship[2];
+            trio = row.Ship[3];
+            (player.ShipBattles, player.ShipWins, player.ShipTotalDmg, player.ShipWinrate, player.ShipAvgDmgPerBattle) =
+                (total.Battles, total.Wins, total.Damage, total.Rate, total.MeanDamage);
+            (player.ShipBattles_Solo, player.ShipWins_Solo, player.ShipTotalDmg_Solo, player.ShipWinrate_Solo, player.ShipAvgDmgPerBattle_Solo) =
+                (solo.Battles, solo.Wins, solo.Damage, solo.Rate, solo.MeanDamage);
+            (player.ShipBattles_Div2, player.ShipWins_Div2, player.ShipTotalDmg_Div2, player.ShipWinrate_Div2, player.ShipAvgDmgPerBattle_Div2) =
+                (duo.Battles, duo.Wins, duo.Damage, duo.Rate, duo.MeanDamage);
+            (player.ShipBattles_Div3, player.ShipWins_Div3, player.ShipTotalDmg_Div3, player.ShipWinrate_Div3, player.ShipAvgDmgPerBattle_Div3) =
+                (trio.Battles, trio.Wins, trio.Damage, trio.Rate, trio.MeanDamage);
+            player.WeightedWinrate = row.Weighted;
         }
 
         private static readonly System.Net.Http.HttpClient ClanColorClient = new()

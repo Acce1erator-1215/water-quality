@@ -22,6 +22,10 @@ struct HttpClient {
 
 static HTTP: OnceLock<Option<HttpClient>> = OnceLock::new();
 
+pub(super) fn runtime() -> Option<&'static Runtime> {
+    client().map(|http| &http.runtime)
+}
+
 fn client() -> Option<&'static HttpClient> {
     HTTP.get_or_init(|| {
         let runtime = tokio::runtime::Builder::new_multi_thread()

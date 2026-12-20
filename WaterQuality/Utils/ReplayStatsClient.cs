@@ -93,8 +93,10 @@ namespace WaterQuality.Utils
             var match = new JObject { ["id"] = id };
             if (found?["hidden"] is JValue { Value: false } && (found["statistics"] as JObject)?["pvp"] is JObject pvp)
             {
-                var battles = Metric(pvp, "battles_count");
-                var wins = Metric(pvp, "wins");
+                static double Counter(JToken? value) =>
+                    value is JValue { Type: JTokenType.Integer or JTokenType.Float } number ? number.Value<double>() : -1;
+                var battles = Counter(pvp["battles_count"]);
+                var wins = Counter(pvp["wins"]);
                 if (battles > 0 && wins >= 0 && wins <= battles)
                 {
                     match["battles"] = battles;
@@ -146,7 +148,6 @@ namespace WaterQuality.Utils
             [Newtonsoft.Json.JsonIgnore] public long? PremiumXp { get; init; }
             [Newtonsoft.Json.JsonIgnore] public long? MaxBaseXp { get; init; }
         }
-        private static readonly string[] RandomModes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
 
         // Keep only projected counters, never a fleet's full JSON tree. Career lookups have
         // their own semaphore so an old replay queue cannot stall the current match.
@@ -188,50 +189,8 @@ namespace WaterQuality.Utils
 
         // A fleet may contain hundreds of ships. Avoid allocating a JToken for each unused field.
         internal static ShipMode[] ParseFleet(string text, string id) =>
-            NativeFleet.Parse(text, id) ?? ParseFleetManaged(text, id);
-
-        internal static ShipMode[] ParseFleetManaged(string text, string id)
-        {
-            using var doc = JsonDocument.Parse(text);
-            static JsonElement Field(JsonElement parent, string key) =>
-                parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(key, out var value) ? value : default;
-            static long? Count(JsonElement row, string key)
-            {
-                var value = Field(row, key);
-                return value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long n) && n >= 0 ? n : null;
-            }
-
-            var status = Field(doc.RootElement, "status");
-            if (status.ValueKind == JsonValueKind.String && status.ValueEquals("not_found")) return [];
-            if (status.ValueKind != JsonValueKind.String || !status.ValueEquals("ok")) throw new HttpRequestException("HttpRequestFailed");
-            var account = Field(Field(doc.RootElement, "data"), id);
-            var stats = Field(account, "statistics");
-            if (Field(account, "hidden_profile").ValueKind == JsonValueKind.True || stats.ValueKind != JsonValueKind.Object)
-                return [];
-
-            var ships = new List<ShipMode>();
-            var seen = new HashSet<string>();
-            foreach (var ship in stats.EnumerateObject())
-            {
-                string shipId = ship.Name;
-                if (WoWsNumbers.UInt32Id(shipId) == null) continue;
-                // As in JObject, the last occurrence of a duplicate ship key wins.
-                if (!seen.Add(shipId))
-                    return ReadShipModes((JObject)JObject.Parse(text)["data"]![id]!["statistics"]!).ToArray();
-                foreach (var mode in RandomModes)
-                {
-                    var row = Field(ship.Value, mode);
-                    if (Count(row, "battles_count") is not long battles || battles == 0 ||
-                        Count(row, "wins") is not long wins || wins > battles) continue;
-                    ships.Add(new ShipMode(shipId, new AccountMode(mode, battles, wins, Count(row, "damage_dealt"),
-                        Count(row, "frags"), Count(row, "original_exp"), Count(row, "planes_killed")))
-                    {
-                        PremiumXp = Count(row, "premium_exp"), MaxBaseXp = Count(row, "max_exp")
-                    });
-                }
-            }
-            return ships.ToArray();
-        }
+            NativeFleet.Parse(text, id) ?? NativeStatistics.DecodeCareerFleet(text, id) ??
+            throw new HttpRequestException("HttpRequestFailed");
 
         internal async Task<PersonalRating.Rating?> QueryCareerRating(Server server, string name, string? accountId,
             long? battles, JObject? expected, CancellationToken token)
@@ -265,7 +224,7 @@ namespace WaterQuality.Utils
 
             var data = await Fetch(root + id + "/", token, background: false).ConfigureAwait(false);
             if (data?[id] is not JObject account) throw new HttpRequestException("HttpRequestFailed");
-            var projection = NativeStatistics.AccountTotals(account) ?? ReadAccountTotalsManaged(account);
+            var projection = NativeStatistics.AccountTotals(account) ?? throw new HttpRequestException("HttpRequestFailed");
             if (projection.Hidden) return new AccountTotals(id, true, [], [], null, null, null);
             var modes = projection.Modes;
             async Task<JToken?> Clan()
@@ -281,76 +240,16 @@ namespace WaterQuality.Utils
                 catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return []; }
             }
             var details = await Task.WhenAll(modes.Where(mode => mode.Battles > 0).Select(ShipDetails)).ConfigureAwait(false);
-            var ships = details.SelectMany(detail => detail)
-                .DistinctBy(ship => (ship.ShipId, ship.Stats.Mode)).ToArray();
+            var fleet = details.SelectMany(detail => detail).ToArray();
+            var normalized = NativeStatistics.ProjectCareerFleet(modes, fleet) ?? throw new HttpRequestException("HttpRequestFailed");
+            var ships = normalized.Indexes.Select(index => fleet[index]).ToArray();
             var clan = (await clanTask.ConfigureAwait(false) as JObject)?["clan"] as JObject;
-            return new AccountTotals(id, false, FillBaseExperience(modes, ships), ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
+            return new AccountTotals(id, false, normalized.Modes, ships, (string?)clan?["tag"], ClanColors.Read(clan?["color"]),
                 projection.Karma, ReadEmblem(account));
-        }
-
-        internal static NativeStatistics.AccountSummary ReadAccountTotalsManaged(JObject account)
-        {
-            if ((bool?)account["hidden_profile"] == true) return new(true, [], null);
-            if (account["statistics"] is not JObject stats) throw new HttpRequestException("HttpRequestFailed");
-            var modes = ReadModes(stats).ToArray();
-            if (!modes.Any(mode => mode.Mode == "pvp")) throw new HttpRequestException("HttpRequestFailed");
-            return new(false, modes, stats["basic"] is JObject basic ? Counter(basic, "karma") : null);
-        }
-
-        internal static IEnumerable<ShipMode> ReadShipModes(JObject? ships) =>
-            (ships?.Properties() ?? []).Where(ship => ship.Value is JObject && WoWsNumbers.UInt32Id(ship.Name) != null)
-                .SelectMany(ship => ReadModes((JObject)ship.Value)
-                    .Where(mode => mode.Battles > 0).Select(mode =>
-                    {
-                        var record = (JObject)ship.Value[mode.Mode]!;
-                        return new ShipMode(ship.Name, mode)
-                        {
-                            PremiumXp = Counter(record, "premium_exp"), MaxBaseXp = Counter(record, "max_exp")
-                        };
-                    }));
-
-        internal static AccountMode[] SumShipModes(ShipMode[] ships) => RandomModes.Select(mode =>
-        {
-            var rows = ships.Where(ship => ship.Stats.Mode == mode).Select(ship => ship.Stats).ToArray();
-            long? Sum(Func<AccountMode, long?> metric) => rows.All(row => metric(row).HasValue)
-                ? rows.Sum(row => metric(row)!.Value) : null;
-            return new AccountMode(mode, rows.Sum(row => row.Battles), rows.Sum(row => row.Wins),
-                Sum(row => row.Damage), Sum(row => row.Frags), Sum(row => row.Xp), Sum(row => row.Planes));
-        }).ToArray();
-
-        internal static AccountMode[] FillBaseExperience(AccountMode[] modes, ShipMode[] ships)
-        {
-            if (modes.All(mode => mode.Xp.HasValue || mode.Battles == 0)) return modes;
-            var totals = SumShipModes(ships).ToDictionary(mode => mode.Mode);
-            return modes.Select(mode => mode.Xp == null && totals.TryGetValue(mode.Mode, out var sum) &&
-                sum.Battles == mode.Battles && sum.Wins == mode.Wins && sum.Xp.HasValue ? mode with { Xp = sum.Xp } : mode).ToArray();
         }
 
         private static string? ReadEmblem(JToken? account) =>
             WoWsNumbers.UInt32Id((string?)account?["dog_tag"]?["symbol_id"]);
-
-        private static IEnumerable<AccountMode> ReadModes(JObject stats)
-        {
-            foreach (string mode in RandomModes)
-            {
-                if (stats[mode] is not JObject row) continue;
-                if (row.Count == 0)
-                {
-                    yield return new AccountMode(mode, 0, 0, null, null, null, null);
-                    continue;
-                }
-                var battles = Counter(row, "battles_count");
-                var wins = Counter(row, "wins");
-                if (battles == null || wins == null || wins > battles) continue;
-                yield return new AccountMode(mode, battles.Value, wins.Value, Counter(row, "damage_dealt"),
-                    Counter(row, "frags"), Counter(row, "original_exp"), Counter(row, "planes_killed"));
-            }
-        }
-
-        private static long? Counter(JObject row, string key) =>
-            row[key] is JValue { Type: JTokenType.Integer } value &&
-            long.TryParse(value.ToString(CultureInfo.InvariantCulture), NumberStyles.None, CultureInfo.InvariantCulture, out long count)
-                ? count : null;
 
         private async Task<string?> FindAccount(string root, string name, CancellationToken token, bool background,
             Action<string, double, double>? preview = null)
@@ -393,7 +292,9 @@ namespace WaterQuality.Utils
             IProgress<(int Index, Player Player)>? progress = null)
         {
             token.ThrowIfCancellationRequested();
-            var result = await Task.WhenAll(vehicles.OfType<JObject>().Select(async (vehicle, index) =>
+            var plan = NativeStatistics.ProjectOpeningRoster(vehicles) ?? throw new HttpRequestException("HttpRequestFailed");
+            var weights = NativeStatistics.OpeningWeights.Current;
+            var result = await Task.WhenAll(plan.Select(async (vehicle, index) =>
             {
                 var row = await Resolve(vehicle, index).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
@@ -402,11 +303,11 @@ namespace WaterQuality.Utils
             })).ConfigureAwait(false);
             return new RosterResult(result.Select(row => row.Player).ToList(), result.All(row => row.Complete));
 
-            async Task<(Player Player, bool Complete)> Resolve(JObject vehicle, int index)
+            async Task<(Player Player, bool Complete)> Resolve(NativeStatistics.OpeningRow vehicle, int index)
             {
-                var player = RosterPlayer(vehicle, primary, secondary);
+                var player = new Player(vehicle.Name, vehicle.Secondary ? secondary ?? primary : primary, vehicle.Relation, vehicle.Ship);
                 var (name, server, shipId) = (player.Name, player.Server, player.ShipID);
-                if (!WoWsNumbers.IsPlayer(name) || (int?)vehicle["id"] is <= 30) return (player, true);
+                if (!vehicle.Lookup) return (player, true);
 
                 bool complete = true;
                 async Task<JToken?> Optional(string url)
@@ -438,25 +339,21 @@ namespace WaterQuality.Utils
                 player.ID = id;
                 var fields = await Task.WhenAll(Optional($"{root}{id}/"), Optional($"{root}{id}/clans/"),
                     includeShipStats ? Optional($"{root}{id}/ships/{shipId}/pvp/") : Task.FromResult<JToken?>(null)).ConfigureAwait(false);
-                var account = (fields[0] as JObject)?[id] as JObject;
-                var clan = (fields[1] as JObject)?["clan"] as JObject;
-                var ship = (fields[2] as JObject)?[id] as JObject;
-                if ((string?)clan?["tag"] is { Length: > 0 } tag)
+                var projected = NativeStatistics.ProjectOpeningStats(fields[0], fields[1], fields[2], id, shipId, includeShipStats, weights);
+                if (projected == null) return (player, false);
+                if (projected.Clan is { } tag)
                 {
                     player.ClanTag = $"[{tag}]";
-                    player.ClanID = ReadClanId(fields[1] as JObject) ?? player.ClanID;
-                    player.ClanColor = ClanColors.Read(clan?["color"]);
+                    player.ClanID = projected.ClanId ?? player.ClanID;
+                    player.ClanColor = projected.Color;
                     // The live window already fills missing colors after the roster is displayed.
                     if (player.ClanColor == null && background)
                         player.ClanColor = await ClanColors.QueryAsync(server, tag).ConfigureAwait(false);
                 }
 
-                player.IsHidden = account?["hidden_profile"] is JValue { Value: true };
+                player.IsHidden = projected.Hidden;
                 if (player.IsHidden) return (player, complete);
-                if (includeShipStats && fields[2] != null && ship?["statistics"] is not JObject) complete = false;
-                var stats = account?["statistics"] as JObject;
-                var shipStats = ((ship?["statistics"] as JObject)?[shipId] as JObject)?["pvp"] as JObject;
-                var counters = NativeStatistics.AccountRoster(stats, shipStats) ?? ReadRosterCountersManaged(stats, shipStats);
+                if (projected.Counters is not { } counters) return (player, false);
                 player.Karma = counters.Karma;
                 player.Battles = counters.Overall.Battles;
                 player.Wins = counters.Overall.Wins;
@@ -477,33 +374,12 @@ namespace WaterQuality.Utils
                 player.AccountWinrate_Solo = counters.Solo.WinRate;
                 player.AccountWinrate_Div2 = counters.Duo.WinRate;
                 player.AccountWinrate_Div3 = counters.Trio.WinRate;
-                player.WeightedWinrate = ApiUtils.CalcWeightedWinrate(player.AccountWinrate_Solo, player.Battles_Solo,
-                    player.AccountWinrate_Div2, player.Battles_Div2, player.AccountWinrate_Div3, player.Battles_Div3,
-                    player.ShipWinrate, player.ShipBattles);
-                return (player, complete && player.HasAccountStatistics);
+                player.WeightedWinrate = projected.Weighted;
+                return (player, complete && projected.Complete);
             }
         }
 
         private static string Root(Server server) => $"https://vortex.{ServerExt.GetFullUrlStringByServer(server)}/api/accounts/";
         private static bool IsLookupFailure(Exception ex) => ex is HttpRequestException or TaskCanceledException or Newtonsoft.Json.JsonException or JsonException;
-        internal static NativeStatistics.RosterCounters ReadRosterCountersManaged(JObject? stats, JObject? ship)
-        {
-            static NativeStatistics.RosterMode Read(JObject? row)
-            {
-                double battles = BattleCount(row);
-                return new(battles, battles == 0 ? 0 : Metric(row, "wins"),
-                    battles == 0 ? 0 : Metric(row, "damage_dealt"), battles == 0 ? 0 : Metric(row, "original_exp"),
-                    Average(row, "wins", battles), Average(row, "damage_dealt", battles),
-                    Average(row, "original_exp", battles));
-            }
-            return new(Metric(stats?["basic"] as JObject, "karma"), Read(stats?["pvp"] as JObject), Read(ship),
-                Read(stats?["pvp_solo"] as JObject), Read(stats?["pvp_div2"] as JObject), Read(stats?["pvp_div3"] as JObject));
-        }
-
-        private static double BattleCount(JObject? row) => row is { Count: 0 } ? 0 : Metric(row, "battles_count");
-        private static double Metric(JObject? row, string key) =>
-            row?[key] is JValue { Type: JTokenType.Integer or JTokenType.Float } value ? value.Value<double>() : -1;
-        private static double Average(JObject? stats, string key, double battles) =>
-            battles == 0 ? 0 : battles > 0 && Metric(stats, key) is double count && count >= 0 ? count / battles : -1;
     }
 }

@@ -194,7 +194,7 @@ internal static partial class Program
             {
                 string raw = request[2]!.ToString(Newtonsoft.Json.Formatting.None);
                 var native = NativeFleet.Parse(raw,id);
-                Check(native != null && native.SequenceEqual(ReplayStatsClient.ParseFleetManaged(raw,id)),
+                Check(native != null && native.SequenceEqual(NativeStatistics.DecodeCareerFleet(raw,id)!),
                     "Live fleet must use Rust without losing any per-ship record");
             }
             var ships = request[2]?["data"]?[id]?["statistics"] as JObject;

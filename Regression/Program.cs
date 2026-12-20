@@ -22,6 +22,60 @@ internal static partial class Program
     private static void Main(string[] args)
     {
         if (RunWindowsIntegration(args)) return;
+        if (args is ["--verify-player-statistics" or "--verify-player-statistics-live"])
+        {
+            VerifyPlayerStatistics(args[0].EndsWith("-live", StringComparison.Ordinal)).GetAwaiter().GetResult();
+            VerifyCareerLayout();
+            return;
+        }
+        if (args is ["--verify-player-snapshots"] or ["--verify-player-snapshots", _])
+        {
+            var report = VerifyPlayerSnapshots(args.ElementAtOrDefault(1));
+            VerifySnapshotReportLayout(report, tableCount: 2);
+            return;
+        }
+        if (args is ["--verify-shared-history" or "--verify-shared-history-live"])
+        {
+            var report = VerifySharedRecent(args[0].EndsWith("-live", StringComparison.Ordinal)).GetAwaiter().GetResult();
+            VerifySnapshotReportLayout(report);
+            return;
+        }
+        if (args is ["--verify-yuyuko" or "--verify-yuyuko-live"])
+        {
+            VerifyYuyuko(args[0].EndsWith("-live", StringComparison.Ordinal)).GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--verify-recent-fetch"])
+        {
+            VerifyRecentFetch().GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--verify-recent-report"])
+        {
+            VerifyRecentReport();
+            return;
+        }
+        if (args is ["--verify-battle-intel-parser"])
+        {
+            VerifyBattleIntelParser().GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--verify-rust-recent-enrichment"])
+        {
+            VerifyRustRecentEnrichment();
+            return;
+        }
+        if (args is ["--verify-rust-replay-recent"] or ["--verify-rust-replay-recent", _])
+        {
+            VerifyRustRecentReplays(args.ElementAtOrDefault(1));
+            return;
+        }
+        if (args is ["--verify-rust-recent" or "--verify-rust-recent-live"])
+        {
+            var recent = VerifyRustRecent(args[0].EndsWith("-live", StringComparison.Ordinal)).GetAwaiter().GetResult();
+            if (recent != null) VerifyRecentReportLayout(recent);
+            return;
+        }
         if (args is ["--verify-analysis-window", _] or
             ["--verify-analysis-window", _, "light" or "dark"])
         {
@@ -774,9 +828,9 @@ internal static partial class Program
         PlayerReports.Capture(Server.ASIA, savedPlayer, start, playersDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer, start, playersDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer, start.AddDays(1), playersDb);
-        if (NativeCounterDelta.TryCompare(currentPlayer, savedPlayer, out var nativeComparison))
-            Check(JToken.DeepEquals(JToken.FromObject(nativeComparison!), JToken.FromObject(
-                PlayerReports.CompareCountersManaged(currentPlayer, savedPlayer)!)), "Native recent counter comparison matches C#");
+        Check(NativeStatistics.TryComparePlayerSnapshot(currentPlayer, savedPlayer, out var nativeComparison) &&
+            nativeComparison?.Modes.Single() is { Battles: 2, Wins: 1, Damage: 140, Xp: 50 },
+            "Native recent counter comparison preserves the verified difference");
         var recentPlayer = PlayerReports.Compare(Server.ASIA, currentPlayer, start.AddDays(1), 7, playersDb);
         Check(recentPlayer?.Totals.Modes.Single() is { Battles: 2, Wins: 1, Damage: 140, Xp: 50, Planes: null } &&
             recentPlayer.Totals.Ships.Single().Stats.Battles == 2,
@@ -805,7 +859,7 @@ internal static partial class Program
             { Battles: 2, Xp: 50, Planes: 3, Frags: 3 }, "Vortex Recent compares the preceding 24 hours with imported ship counters");
         var missingXp = livePlayer with { Modes = [livePlayer.Modes[0] with { Xp = null }] };
         Check(PlayerReports.Compare(Server.ASIA, missingXp, observed, 1, importedDb)?.Totals.Modes.Single().Xp == 50 &&
-            ReplayStatsClient.FillBaseExperience(missingXp.Modes, []).Single().Xp == null,
+            NativeStatistics.ProjectCareerFleet(missingXp.Modes, [])?.Modes.Single() is { Xp: null },
             "Recent restores missing account XP from matching ship counters only");
         bool wrongRegion = false;
         try { PlayerReports.ImportIsac(exportPath, Server.EU, livePlayer, observed, importedDb); }
@@ -956,9 +1010,9 @@ internal static partial class Program
               "103":{"pvp":{"battles_count":"2","wins":1}}
             }}}}
             """;
-        var classicFleet = ReplayStatsClient.ReadShipModes((JObject)JObject.Parse(fleetResponse)["data"]!["1"]!["statistics"]!).ToArray();
+        var classicFleet = NativeStatistics.DecodeCareerFleet(fleetResponse, "1");
         var projected = ReplayStatsClient.ParseFleet(fleetResponse, "1");
-        Check(projected.Length == 3 && projected.SequenceEqual(classicFleet) &&
+        Check(projected.Length == 3 && classicFleet != null && projected.SequenceEqual(classicFleet) &&
             ReplayStatsClient.CalculateCareerRating(classicFleet, benchmarks, 9) ==
             ReplayStatsClient.CalculateCareerRating(projected, benchmarks, 9), "Fleet projection preserves counters and PR");
         Check(ReplayStatsClient.ParseFleet(fleetResponse, "2").Length == 0 &&
@@ -2670,18 +2724,18 @@ internal static partial class Program
               "pvp_solo":{},"pvp_div2":{"unrecognized":5},
               "pvp_div3":{"battles_count":1,"wins":1,"damage_dealt":5.5}}}
             """);
-        var managed = ReplayStatsClient.ReadAccountTotalsManaged(account);
         var native = NativeStatistics.AccountTotals(account);
-        Check(native is { Hidden: false, Karma: 10 } && native.Modes.SequenceEqual(managed.Modes) &&
-            native.Modes[0].Damage == 9007199254740993, "Native account modes preserve integer counters and zero battles");
+        Check(native is { Hidden: false, Karma: 10, Modes: [{ Damage: 9007199254740993, Xp: 0 },
+            { Mode: "pvp_solo", Battles: 0 }, { Mode: "pvp_div3", Damage: null }] },
+            "Native account modes preserve integer counters and zero battles");
         Check(NativeStatistics.AccountTotals(JObject.Parse("""{"hidden_profile":true}"""))
             is { Hidden: true, Modes.Length: 0, Karma: null }, "Hidden account has no published counters");
-        Check(NativeStatistics.AccountTotals(JObject.Parse("""{"hidden_profile":"true"}""")) == null,
-            "Non-boolean account flag reaches the managed converter");
+        Check(NativeStatistics.AccountTotals(JObject.Parse("""{"hidden_profile":"true"}""")) is { Hidden: true },
+            "Native account parsing respects the string form of the hidden profile flag");
         var stats = (JObject)account["statistics"]!;
         var ship = JObject.Parse("""{"battles_count":2.5,"wins":1,"damage_dealt":1800,"original_exp":null}""");
         var roster = NativeStatistics.AccountRoster(stats, ship);
-        Check(roster != null && roster == ReplayStatsClient.ReadRosterCountersManaged(stats, ship) &&
+        Check(roster != null &&
             roster.Solo.Battles == 0 && roster.Duo.Battles == -1 && roster.Ship.WinRate == .4 &&
             roster.Ship.MeanXp == -1, "Live roster keeps permissive counters and distinguishes empty rows from missing stats");
 
@@ -2715,15 +2769,15 @@ internal static partial class Program
             [0, 1, 1, 1, 60, 2, 90, 0],
             [4179539152, 1, 1, 1, 60, 1, 90, 0]
         ];
-        var expected = SharedHistory.ProjectRowsManaged(snapshot);
         var projected = NativeStatistics.ProjectSharedHistory(snapshot);
-        Check(projected != null && expected != null && projected.Modes.SequenceEqual(expected.Modes) &&
-            projected.Ships.SequenceEqual(expected.Ships) && projected.Modes[0].Frags == 9,
+        Check(projected is { Modes: [{ Mode: "pvp", Battles: 2, Wins: 1, Damage: 80, Frags: 9, Xp: 100, Planes: 0 },
+            { Mode: "pvp_solo", Battles: 1, Frags: 2 }, { Battles: 0 }, { Battles: 0 }],
+            Ships: [{ ShipId: "4179539152", Stats.Frags: 3 }, { Stats.Frags: 1 }] },
             "Shared snapshot validates totals and keeps legacy account frag counts");
         Check(NativeStatistics.ProjectSharedHistory([.. snapshot, snapshot[1]]) == null,
             "Shared snapshot rejects duplicate ship/mode pairs");
         snapshot[1][4] = 81;
-        Check(NativeStatistics.ProjectSharedHistory(snapshot) == null && SharedHistory.ProjectRowsManaged(snapshot) == null,
+        Check(NativeStatistics.ProjectSharedHistory(snapshot) == null,
             "Shared snapshot rejects account/ship totals that disagree");
         string[][] csvRows = [["資料", "", "含\"雙引號", "含\n換行"], ["\r首字元", "\u00a0=1+2", " -42", "＠全形"], ["@A1", "+5", "  文字", "NDA"]];
         string expectedCsv = string.Concat(csvRows.Select(row => string.Join(",", row.Select(HistoryStore.CsvCell)) + "\r\n"));
@@ -2767,10 +2821,10 @@ internal static partial class Program
             """;
         var nativeFleet = NativeFleet.Parse(fleet, "123");
         Check(nativeFleet != null && nativeFleet.Length == 3 &&
-            nativeFleet.SequenceEqual(ReplayStatsClient.ParseFleetManaged(fleet, "123")), "Native fleet field and source order parity");
+            nativeFleet.SequenceEqual(NativeStatistics.DecodeCareerFleet(fleet, "123")!), "Native fleet field and source order parity");
         const string duplicate = """{"status":"ok","data":{"123":{"statistics":{"1":{"pvp":{"battles_count":1,"wins":1}},"1":{"pvp":{"battles_count":2,"wins":1}}}}}}""";
         Check(NativeFleet.Parse(duplicate, "123") == null && ReplayStatsClient.ParseFleet(duplicate, "123").Single().Stats.Battles == 2,
-            "Duplicate ship entries retain the .NET fallback");
+            "The complete Rust parser keeps the last duplicate ship entry");
         Check(NativeFleet.Parse("""{"status":"ok","data":{"123":{"hidden_profile":true,"statistics":{"1":{"pvp":{"battles_count":1,"wins":1}}}}}}""", "123")
             is { Length: 0 }, "The native fleet projection honors account privacy");
 

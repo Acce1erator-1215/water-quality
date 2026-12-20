@@ -4,7 +4,11 @@ use serde::{
     Deserialize, Deserializer, Serialize,
 };
 use serde_json::{from_str, value::RawValue as Raw};
-use std::{collections::HashSet, fmt};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt,
+    io::Write,
+};
 
 #[derive(Deserialize)]
 struct Response<'a> {
@@ -22,7 +26,7 @@ struct Account<'a> {
 }
 
 // Keep the JSON property order and detect duplicates for the managed fallback.
-struct Fields<'a>(Vec<(String, &'a Raw)>);
+pub(super) struct Fields<'a>(pub(super) Vec<(String, &'a Raw)>);
 
 impl<'de> Deserialize<'de> for Fields<'de> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -48,7 +52,7 @@ impl<'de> Deserialize<'de> for Fields<'de> {
 }
 
 impl<'a> Fields<'a> {
-    fn field(&self, key: &str) -> Option<&'a Raw> {
+    pub(super) fn field(&self, key: &str) -> Option<&'a Raw> {
         // System.Text.Json's property lookup is last-wins.
         self.0
             .iter()
@@ -79,11 +83,15 @@ struct Stats {
     planes: Option<i64>,
 }
 
-fn project(input: &str, account_id: &str, output: &mut [u8]) -> Option<usize> {
+fn project(
+    input: &str,
+    account_id: &str,
+    writer: impl Write,
+    allow_duplicates: bool,
+) -> Option<()> {
     let root: Response<'_> = from_str(input).ok()?;
-    let mut writer = std::io::Cursor::new(output);
     use serde::ser::SerializeSeq;
-    let mut serializer = serde_json::Serializer::new(&mut writer);
+    let mut serializer = serde_json::Serializer::new(writer);
     let mut sequence = serde::Serializer::serialize_seq(&mut serializer, None).ok()?;
     match root.status {
         "ok" => {
@@ -99,6 +107,10 @@ fn project(input: &str, account_id: &str, output: &mut [u8]) -> Option<usize> {
                         .filter(|value| value.get().starts_with('{'))
                     {
                         let ships: Fields<'_> = from_str(stats.get()).ok()?;
+                        let mut last = HashMap::new();
+                        if allow_duplicates {
+                            last.extend(ships.0.iter().map(|(id, value)| (id.as_str(), *value)));
+                        }
                         let mut seen = HashSet::new();
                         for (id, ship) in &ships.0 {
                             if !id.bytes().all(|byte| byte.is_ascii_digit())
@@ -107,8 +119,13 @@ fn project(input: &str, account_id: &str, output: &mut [u8]) -> Option<usize> {
                                 continue;
                             }
                             if !seen.insert(id) {
-                                return None;
+                                if allow_duplicates {
+                                    continue;
+                                } else {
+                                    return None;
+                                }
                             }
+                            let ship = last.get(id.as_str()).copied().unwrap_or(*ship);
                             if !ship.get().starts_with('{') {
                                 continue;
                             }
@@ -159,7 +176,7 @@ fn project(input: &str, account_id: &str, output: &mut [u8]) -> Option<usize> {
         _ => return None,
     }
     sequence.end().ok()?;
-    Some(writer.position() as usize)
+    Some(())
 }
 
 #[no_mangle]
@@ -192,13 +209,22 @@ unsafe extern "C" fn water_fleet_projection_v2(
     }
     // The caller supplies distinct buffers valid for the duration of this call.
     std::panic::catch_unwind(|| {
+        let mut out = std::io::Cursor::new(std::slice::from_raw_parts_mut(output, capacity));
         project(
             std::str::from_utf8(std::slice::from_raw_parts(input, length)).ok()?,
             &id.to_string(),
-            std::slice::from_raw_parts_mut(output, capacity),
-        )
+            &mut out,
+            false,
+        )?;
+        Some(out.position() as usize)
     })
     .ok()
     .flatten()
     .map_or(-1, |n| n as i32)
+}
+
+pub(super) fn complete(input: &str, account: &str) -> Option<Vec<u8>> {
+    let mut output = Vec::new();
+    project(input, account, &mut output, true)?;
+    Some(output)
 }
