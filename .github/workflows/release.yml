@@ -10,16 +10,27 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      RELEASE_DOTNET_SDK: '10.0.404'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '${{ env.RELEASE_DOTNET_SDK }}'
       - name: Test and package
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') {
             throw 'A release tag must use vMAJOR.MINOR.PATCH'
+          }
+          if (Test-Path -LiteralPath 'global.json') {
+            throw 'The release SDK pin must match the repository global.json.'
+          }
+          # The pinned SDK must match the runtime and ILLink in the locked Windows restore.
+          @{ sdk = @{ version = $env:RELEASE_DOTNET_SDK; rollForward = 'disable' } } | ConvertTo-Json -Depth 3 |
+            Set-Content -LiteralPath 'global.json' -Encoding utf8NoBOM
+          if ((dotnet --version) -ne $env:RELEASE_DOTNET_SDK -or $LASTEXITCODE -ne 0) {
+            throw 'The locked release SDK was not selected.'
           }
           .\Publish.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'water-quality-release') -Version ($env:GITHUB_REF_NAME.Substring(1)) -GitHubAssets
       - name: Publish GitHub Release
