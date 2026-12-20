@@ -23,7 +23,7 @@ namespace WaterQuality.Utils
 
         internal static async Task<Period[]> Load(Server server, string id, CancellationToken token)
         {
-            if (!WoWsNumbers.IsSupported(server) || WoWsNumbers.AccountId(id) != id) return [];
+            if (!WoWsNumbers.IsSupported(server) || WoWsNumbers.UInt32Id(id) != id) return [];
             var region = server.ToString().ToLowerInvariant();
             const string root = "https://v3-api.wows.shinoaki.com/public/wows/account/day/";
             foreach (string endpoint in new[] { "list/info", "info" })
@@ -65,7 +65,7 @@ namespace WaterQuality.Utils
                 foreach (var entry in ships.OfType<JObject>())
                 {
                     if (entry["shipInfo"] is not JObject info || entry["typeInfo"] is not JObject modes ||
-                        WoWsNumbers.AccountId((string?)info["shipId"]) is not string shipId) continue;
+                        WoWsNumbers.UInt32Id((string?)info["shipId"]) is not string shipId) continue;
                     foreach (string mode in new[] { "pvp_solo", "pvp_div2", "pvp_div3" })
                         if (Read(modes, mode) is { } stats)
                             rows.Add(new ShipMode(shipId, stats)

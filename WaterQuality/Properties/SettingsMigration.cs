@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Xml;
 using System.Xml.Linq;
+using WaterQuality.Utils;
 
 namespace WaterQuality.Properties;
 
@@ -45,18 +46,33 @@ internal static class SettingsMigration
         if (group == null || group.Element(current) != null) return false;
 
         // A user.config contains only overrides. Preserve every value, including explicit opt-outs.
-        var previous = group.Elements().Where(e => e.Name.Namespace == XNamespace.None &&
-            e.Name.LocalName.EndsWith(".Properties.Settings", StringComparison.Ordinal) &&
-            e.Elements("setting").Any(s => (string?)s.Attribute("name") is
-                nameof(Settings.SettingsUpgradeDone) or nameof(Settings.GamePath) or nameof(Settings.RecordEncounters)))
-            .Take(2).ToArray();
-        if (previous.Length != 1) return false;
-        var oldName = previous[0].Name.LocalName;
-        previous[0].Name = current;
+        var previous = FindLegacySection(group);
+        if (previous == null) return false;
+        var oldName = previous.Name.LocalName;
+        previous.Name = current;
         var declaration = doc.Root?.Element("configSections")?.Elements("sectionGroup")
             .FirstOrDefault(g => (string?)g.Attribute("name") == "userSettings");
         declaration?.Elements("section").FirstOrDefault(s => (string?)s.Attribute("name") == oldName)
             ?.SetAttributeValue("name", current);
         return true;
+    }
+
+    private static XElement? FindLegacySection(XElement group)
+    {
+        var sections = group.Elements().Take(129).ToArray();
+        if (sections.Length <= 128)
+        {
+            var options = sections.Select(e => new NativeStatistics.SettingsSection(e.Name.LocalName,
+                e.Name.Namespace == XNamespace.None, e.Elements("setting").Select(s => (string?)s.Attribute("name"))
+                    .OfType<string>().Take(513).ToArray())).ToArray();
+            if (NativeStatistics.SelectSettingsSection(options) is { } selected)
+                return selected.Index is int i ? sections[i] : null;
+        }
+        var candidates = group.Elements().Where(e => e.Name.Namespace == XNamespace.None &&
+            e.Name.LocalName.EndsWith(".Properties.Settings", StringComparison.Ordinal) &&
+            e.Elements("setting").Any(s => (string?)s.Attribute("name") is
+                nameof(Settings.SettingsUpgradeDone) or nameof(Settings.GamePath) or nameof(Settings.RecordEncounters)))
+            .Take(2).ToArray();
+        return candidates is [var legacy] ? legacy : null;
     }
 }

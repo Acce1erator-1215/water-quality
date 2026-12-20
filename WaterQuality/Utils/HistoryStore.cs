@@ -36,6 +36,25 @@ namespace WaterQuality.Utils
         {
             var reports = new Dictionary<ReportKey, CachedReport>();
             if (!File.Exists(path)) return reports;
+            var stored = new List<(ReportKey Key, string Revision, string Json)>(NativeStatistics.CachedReportBatchSize);
+
+            void FlushReports()
+            {
+                if (stored.Count == 0) return;
+                var native = NativeStatistics.DecodeCachedReports(stored.Select(row => row.Json).ToArray());
+                for (int i = 0; i < stored.Count; i++)
+                {
+                    var row = stored[i];
+                    try
+                    {
+                        var report = native?[i] ?? JsonConvert.DeserializeObject<ReplayPostBattle.Result>(row.Json);
+                        if (report != null) reports[row.Key] = new CachedReport(row.Key, row.Revision, report);
+                    }
+                    catch (JsonException ex) { LogUtils.WriteError("Read saved battle report", ex); }
+                }
+                stored.Clear();
+            }
+
             try
             {
                 using var db = Open(path, true);
@@ -46,17 +65,14 @@ namespace WaterQuality.Utils
                 using var reader = query.ExecuteReader();
                 while (reader.Read())
                 {
-                    try
-                    {
-                        if (JsonConvert.DeserializeObject<ReplayPostBattle.Result>(reader.GetString(4)) is not { } report) continue;
-                        var key = new ReportKey(reader.GetString(0), reader.GetString(1), reader.GetString(2));
-                        reports[key] = new CachedReport(key, reader.GetString(3), report);
-                    }
-                    catch (JsonException ex) { LogUtils.WriteError("Read saved battle report", ex); }
+                    var key = new ReportKey(reader.GetString(0), reader.GetString(1), reader.GetString(2));
+                    stored.Add((key, reader.GetString(3), reader.GetString(4)));
+                    if (stored.Count == NativeStatistics.CachedReportBatchSize) FlushReports();
                 }
             }
             catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
             { LogUtils.WriteError("Read battle reports", ex); }
+            FlushReports();
             return reports;
         }
 
@@ -92,7 +108,7 @@ namespace WaterQuality.Utils
                     region.Value = row.Key.Region;
                     revision.Value = row.Revision;
                     data.Value = JsonConvert.SerializeObject(row.Report);
-                    cmd.ExecuteNonQuery();
+                    cmd.ExecuteWrite();
                 }
                 transaction.Commit();
             }
@@ -101,7 +117,7 @@ namespace WaterQuality.Utils
         internal readonly record struct EmptyReplay(string Path, string Revision, string Player, string Ship);
 
         // Derived metadata only. Reject entries from another parser build and fall back to real files.
-        internal static T? ReadScanCache<T>(string path, string key) where T : class
+        internal static T? ReadScanCache<T>(string path, string key, Func<string, T?>? project = null) where T : class
         {
             if (!File.Exists(path)) return null;
             try
@@ -113,7 +129,7 @@ namespace WaterQuality.Utils
                 cmd.CommandText = "SELECT data FROM replay_scan_cache WHERE name=$name AND build=$build";
                 cmd.Parameters.AddWithValue("$name", key);
                 cmd.Parameters.AddWithValue("$build", typeof(ReplayPostBattle).Module.ModuleVersionId.ToString());
-                return cmd.ExecuteScalar() is string data ? JsonConvert.DeserializeObject<T>(data) : null;
+                return cmd.ExecuteScalar() is string data ? project?.Invoke(data) ?? JsonConvert.DeserializeObject<T>(data) : null;
             }
             catch (Exception ex) when (ex is SqliteException or JsonException or IOException or UnauthorizedAccessException)
             {
@@ -131,12 +147,13 @@ namespace WaterQuality.Utils
                 cmd.CommandText = """
                     CREATE TABLE IF NOT EXISTS replay_scan_cache (
                         name TEXT PRIMARY KEY, build TEXT NOT NULL, data TEXT NOT NULL);
-                    INSERT OR REPLACE INTO replay_scan_cache(name,build,data) VALUES($name,$build,$data);
                     """;
+                cmd.ExecuteNonQuery();
+                cmd.CommandText = "INSERT OR REPLACE INTO replay_scan_cache(name,build,data) VALUES($name,$build,$data)";
                 cmd.Parameters.AddWithValue("$name", key);
                 cmd.Parameters.AddWithValue("$build", typeof(ReplayPostBattle).Module.ModuleVersionId.ToString());
                 cmd.Parameters.AddWithValue("$data", JsonConvert.SerializeObject(rows));
-                cmd.ExecuteNonQuery();
+                cmd.ExecuteWrite();
             }
             catch (Exception ex) when (ex is SqliteException or JsonException or IOException or UnauthorizedAccessException)
             { LogUtils.WriteError("Save replay scan cache", ex); }
@@ -163,13 +180,16 @@ namespace WaterQuality.Utils
                 cmd.Parameters.AddWithValue("$m", record.Map);
                 cmd.Parameters.AddWithValue("$s", record.Ship);
                 cmd.Parameters.AddWithValue("$d", Encode(record.Rows, record.MatchGroup));
-                cmd.ExecuteNonQuery();
+                cmd.ExecuteWrite();
             }
         }
 
+        internal static bool CsvPrefixRequired(string value) =>
+            value.Length > 0 && (char.IsControl(value[0]) || value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@');
+
         public static string CsvCell(string value)
         {
-            if (value.Length > 0 && (char.IsControl(value[0]) || value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@'))
+            if (CsvPrefixRequired(value))
                 value = "'" + value;
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
@@ -178,7 +198,10 @@ namespace WaterQuality.Utils
         public static string Encode(string[][][] rows, string? matchGroup = null) =>
             JsonConvert.SerializeObject(new StoredBattle(2, rows.Select(team => team.Select(HistoryRow.FromCells).ToArray()).ToArray(), matchGroup));
 
-        public static string[][][] Decode(string raw)
+        public static string[][][] Decode(string raw) =>
+            NativeHistoryRows.TryDecode(raw, out var rows) ? rows : DecodeManaged(raw);
+
+        internal static string[][][] DecodeManaged(string raw)
         {
             if (raw.TrimStart().StartsWith("{", StringComparison.Ordinal)) return ReadVersioned(raw);
             var rows = JsonConvert.DeserializeObject<string[][][]>(raw);

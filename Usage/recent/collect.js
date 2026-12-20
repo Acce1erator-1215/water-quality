@@ -44,7 +44,7 @@ async function load(root, suffix, id, get) {
   return player.statistics;
 }
 
-export async function collect(region, id, needSnapshot, previous, get=fetchJson) {
+export async function collect(region, id, needSnapshot, previous, get=fetchJson, math=null) {
   const root = "https://vortex.worldofwarships." + realms[region][0] + "/api/accounts/" + id + "/";
   const current = await load(root, "", id, get);
   if (!current) return null;
@@ -65,24 +65,29 @@ export async function collect(region, id, needSnapshot, previous, get=fetchJson)
     const ships = await load(root, "ships/" + mode + "/", id, get);
     if (ships === null) return null;
     const rows = [];
-    const totals = keys.map(() => 0);
     for (const [ship, entry] of Object.entries(ships)) {
       const stats = entry[mode];
       if (!stats?.battles_count) continue;
       if (!idPattern.test(ship) || Number(ship) > 4294967295) throw Error("ship");
-      const values = keys.map((key, k) => {
+      const values = keys.map(key => {
         const value = stats[key];
         if (!Number.isSafeInteger(value) || value < 0) throw Error("counter " + key);
-        totals[k] += value;
         return value;
       });
       rows.push([Number(ship),index,...values]);
     }
     // A fight may finish during collection. Never save a split baseline.
-    if (keys.some((key,k) => key !== "frags" && totals[k] !== expected[key])) throw Error("inconsistent " + mode);
+    const counters = keys.map(key => expected[key]);
+    let matches = math?.matchesShipCounters(rows,counters);
+    if (matches == null) {
+      const totals = keys.map(() => 0);
+      for (const row of rows) for (let k = 0; k < totals.length; k++) totals[k] += row[k+2];
+      matches = keys.every((key,k) => key === "frags" || totals[k] === counters[k]);
+    }
+    if (!matches) throw Error("inconsistent " + mode);
     // Some legacy accounts have a different net frag count in their account totals.
     if (!Number.isSafeInteger(expected.frags)) throw Error("counter frags");
-    rows.unshift([0,index,...keys.map(key => expected[key])]);
+    rows.unshift([0,index,...counters]);
     return rows;
   });
   if(get===fetchJson){

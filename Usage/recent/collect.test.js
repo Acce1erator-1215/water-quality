@@ -1,16 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { parseRequest, boundary, day } from "./collect.js";
 
 // Run the same fetch/alarm methods against an in-memory SQLite store and a controlled clock.
-const hooks = registerHooks({resolve(specifier,context,next) {
-  return specifier === "cloudflare:workers"
-    ? {shortCircuit:true,url:"data:text/javascript,export class DurableObject {}"}
-    : next(specifier,context);
-}});
+const hooks = registerHooks({
+  resolve(specifier,context,next) {
+    return specifier === "cloudflare:workers"
+      ? {shortCircuit:true,url:"data:text/javascript,export class DurableObject {}"}
+      : next(specifier,context);
+  },
+  load(url, context, next) {
+    if (url !== new URL("../metrics/peaks.wasm", import.meta.url).href) return next(url, context);
+    const payload = readFileSync(new URL(url)).toString("base64");
+    return { shortCircuit: true, format: "module",
+      source: `export default new WebAssembly.Module(Buffer.from(${JSON.stringify(payload)}, "base64"))` };
+  },
+});
 const {PlayerHistory,Groups,default:worker} = await import("./worker.js");
+const {Usage,default:dashboard}=await import("../worker.js");
 const {Population,target,apiQueue} = await import("./population.js");
 hooks.deregister();
 
@@ -151,10 +161,10 @@ test("Roster timeout rotates the clan without dropping pending candidates",async
 });
 
 test("A slow clan search retries smaller pages without skipping the cursor",async ()=>{
-  const s={queue:[],clans:[],failures:2,offset:3400};
+  const s={queue:[],clans:[],rosterFailures:2,offset:3400};
   const api={get:async(url,ms)=>{
-    assert.equal(ms,20000);
-    assert.match(url,/limit=25.*offset=3400/);
+    assert.equal(ms,12000);
+    assert.match(url,/limit=2.*offset=3400/);
     throw new DOMException("timeout","TimeoutError");
   }};
   await assert.rejects(Population.prototype.fillQueue(s,100,api),{name:"TimeoutError"});
@@ -167,6 +177,7 @@ function memory(t){
   const db=new DatabaseSync(":memory:");
   t.after(()=>db.close());
   return {db,sql:{exec(query,...args){
+    if(query.trim().startsWith("CREATE") && !args.length)return db.exec(query);
     const values=db.prepare(query).all(...args.map(v=>v instanceof ArrayBuffer?new Uint8Array(v):v));
     return {one:()=>values[0],toArray:()=>values};
   }},transactionSync(fn){
@@ -194,6 +205,8 @@ function mockNetwork(t,control){
       const statistics=mode ? {[id+500]:{[mode]:pvp}} : {pvp,pvp_solo:pvp,pvp_div2:{},pvp_div3:{}};
       return Response.json({status:"ok",data:{[id]:{statistics}}});
     }
+    if(control.roster)await control.roster(url);
+    if(control.rosterLimit)return new Response(null,{status:429});
     return Response.json(url.includes("search") ?
       {clans:[{id:11,is_hidden_by_account:false,table_fields:{average_battles_daily:4}}]} :
       {status:"ok",items:Array.from({length:40},(_,i)=>({id:101+i,is_hidden_statistics:false,battles_count:10,last_battle_time:Date.now()/1000-10}))});
@@ -300,9 +313,9 @@ test("Legacy migration, verified routing, recovery after a lost acknowledgement,
   assert.equal(runner.status().pausedUntil,(Math.floor(now/day)+1)*day);
   now+=day;await runner.alarm();
   assert.equal(runner.status().refreshed,8);
-  assert.deepEqual(runner.status().limits,{writes:90000,requests:90000,gbSeconds:11700});
+  assert.deepEqual(runner.status().limits,{reads:4500000,writes:90000,requests:90000,gbSeconds:11700});
   for(const [key,value] of Object.entries(runner.status().limits)){
-    store.db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.pausedUntil',null,'$.budget.writes',0,'$.budget.requests',0,'$.budget.gbSeconds',0,?,?)").run("$.budget."+key,value-1);
+    store.db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.pausedUntil',null,'$.budget.reads',0,'$.budget.writes',0,'$.budget.requests',0,'$.budget.gbSeconds',0,?,?)").run("$.budget."+key,value-1);
     now+=60;await runner.alarm();
     assert.equal(runner.status().refreshed,8);
     assert.ok(runner.status().pausedUntil>now);
@@ -328,6 +341,7 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
   const net={n:2};
   mockNetwork(t,net);
   const runner=new Population({storage:store},{HISTORY:{getByName:()=>null},GROUPS:{getByName:()=>g}});
+  runner.envRef.QUOTA_PROTECTION="on";
   // Establish the directory as a full cohort. Exercise the real scheduler,
   // SQLite writes, gzip, digests, daily rollover and all account lookups.
   const add=store.db.prepare("INSERT INTO members VALUES(?,?)");
@@ -346,11 +360,22 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
     now=start+cycle*day;
     net.n=cycle+2;
     for(let i=1;i<=12500;i++){
+      if((i-1)%36===0){
+        const prev=budgets.get(400+cycle);
+        // The two days exercise over- and underestimation respectively.
+        const usage=Object.fromEntries(Object.keys(free).map(k=>[k,Math.ceil((prev?.[k]??0)*(cycle?1.15:0.65))]));
+        await runner.receiveReport({at:now,through:now,usage});
+      }
       await runner.alarm();
       // Release mock Response bodies and captured stacks, retaining the entire SQLite cohort.
       if(i%50===0){globalThis.fetch.mock.resetCalls();Date.now.mock.resetCalls();}
       const status=i%250===0 ? runner.status() : JSON.parse(store.db.prepare("SELECT cursor FROM progress").get().cursor);
-      if(i%250===0)assert.equal(status.daily.done,i*8);
+      if(i%250===0){
+        assert.equal(status.daily.done,i*8);
+        for(const key in free)assert.ok(status.quota.effective[key]<=free[key]*.9);
+        if(i===12500)assert.ok(cycle?status.quota.effective.writes>status.budget.writes:
+          status.quota.effective.writes<status.budget.writes);
+      }
       if(status.pausedUntil){
         assert.equal(status.pausedUntil%day,0);
         assert.ok(status.pausedUntil-now<=45);
@@ -360,6 +385,7 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       assert.equal(status.refreshed,i*8);
       assert.equal(status.failures,0);
       const b=status.budget;
+      assert.ok(b.reads<=4500000);
       budgets.set(b.date,b);
       now=Math.max(now+5,Math.floor(store.alarm/1000));
     }
@@ -377,7 +403,7 @@ test("100,000 accounts: two complete snapshot cycles, with a daily quota reset",
       assert.deepEqual(select(players[id],start-day).rows,rowsFor(id,1));
     }
   }
-  assert.equal(Array.from(budgets.values()).reduce((a,b)=>a+b.writes,0),125000);
+  assert.equal(Array.from(budgets.values()).reduce((a,b)=>a+b.writes,0),125002);
   console.log("Simulated UTC budgets (mock network, no real duration):",Array.from(budgets.values()));
 });
 
@@ -564,7 +590,7 @@ test("05:00 Asia queries and new enrollments precede 08:00 refresh without dupli
   assert.equal(runner.status().daily.deadline,now+64800);
   assert.equal(runner.status().daily.cycle,now-10800);
   assert.equal(runner.status().budget.date,401);
-  assert.equal(runner.status().budget.writes,5);
+  assert.equal(runner.status().budget.writes,6); // Includes the durable daily order.
   const after=await g.read(1);
   assert.deepEqual(after.players[101],early);
   assert.deepEqual(after.players[102].rows,rowsFor(102,3));
@@ -587,11 +613,22 @@ test("Mixed sweep preserves pending vacancies across restart and separates both 
     store.db.prepare("INSERT INTO members VALUES(?,?)").run(id,id);
     runner.stamp(id,now-day,[ts]);
   }
-  store.db.prepare("UPDATE progress SET size=4,cursor=?").run(JSON.stringify({grouped:true,nextSlot:5,indexReady:true,free:[2]}));
+  // The old raw guard would halt both operations for the rest of the day.
+  now+=7200;
+  env.QUOTA_PROTECTION="on";
+  store.db.prepare("UPDATE progress SET size=4,cursor=?").run(JSON.stringify({grouped:true,nextSlot:5,indexReady:true,free:[2],clans:[11],
+    budget:{date:400,reads:4700000,writes:92000,requests:0,gbSeconds:0},
+    quotaTrail:[[now-240,{reads:4699000,writes:91950,requests:0,gbSeconds:0}]]}));
+  await runner.receiveReport(sampleAt(now,{reads:1800000,writes:64000}));
   await runner.alarm();
   now+=15;await runner.alarm();
   assert.equal(runner.status().enrolled,12);
   assert.equal(runner.status().daily.remaining,3);
+  const run=store.sql.exec.bind(store.sql);
+  store.sql.exec=(q,...args)=>{
+    assert.ok(!q.includes("SELECT DISTINCT slot"),"cold alarm rescanned the directory");
+    return run(q,...args);
+  };
   runner=new Population({storage:store},env);
   now+=15;await runner.alarm();
   assert.equal(runner.status().speed,960);
@@ -623,6 +660,356 @@ test("Tight write budget permits refresh but no interleaved enrollment",async t=
   const status=runner.status();
   assert.equal(status.daily.done,3);
   assert.equal(status.enrolled,3);
-  assert.equal(status.budget.writes,89950);
+  assert.equal(status.budget.writes,89951);
   assert.equal(status.pausedUntil,401*day);
+});
+
+test("Dashboard reuses history, updates live peaks and rolls over across ranges",async t=>{
+  const store=memory(t);
+  let now=400*day*1000;
+  t.mock.method(Date,"now",()=>now);
+  const usage=new Usage({storage:store},{});
+  assert.equal(usage.summary("24h").points.at(-1),null);
+  await usage.record("one");
+  assert.equal(usage.summary("24h").points.at(-1),1);
+  await usage.record("two");
+  assert.equal(usage.summary("24h").points.at(-1),2);
+  now+=300000;
+  await usage.record("one");
+  assert.deepEqual(usage.summary("24h").points.slice(-2),[2,1]);
+  for(const range of ["7d","30d"])assert.equal(usage.summary(range).points.at(-1),2);
+  const result=await dashboard.fetch(new Request("https://example.org/api/stats"),{
+    USAGE:{getByName:()=>({summary:async()=>{throw Error("unavailable");}})}
+  });
+  assert.equal(result.status,503);
+  assert.equal(result.headers.get("Cache-Control"),"no-store");
+});
+
+test("Read reserve stops a cold scheduler before it scans members or touches a bundle",async t=>{
+  const store=memory(t);
+  const now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  const runner=new Population({storage:store},{});
+  store.db.prepare("UPDATE progress SET size=100000,cursor=?").run(JSON.stringify({
+    grouped:true,budget:{date:400,reads:4300000,writes:0,requests:0,gbSeconds:0}
+  }));
+  await runner.alarm();
+  assert.equal(runner.status().pausedUntil,401*day);
+  assert.equal(runner.status().budget.requests,0);
+  assert.equal(store.db.prepare("SELECT count(*) AS n FROM sweep").get().n,0);
+  assert.equal(runner.status().enrolled,100000);
+});
+
+test("Roster timeouts, cold restart and a roster 429 do not stop or miscount the daily sweep",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{}),start=400*day;
+  let now=start;
+  t.mock.method(Date,"now",()=>now*1000);
+  const attempts=[];
+  const net={n:2,roster:async url=>{
+    attempts.push(new URL(url).searchParams);
+    if(attempts.length<=2)throw new DOMException("slow search","TimeoutError");
+  }};
+  mockNetwork(t,net);
+  const env={GROUPS:{getByName:()=>g},HISTORY:{getByName:()=>({exportLegacy:async()=>null})}};
+  let runner=new Population({storage:store},env);
+  for(let id=1;id<=12;id++){
+    await g.apply(id,[{id,base:null,ts:now-day,rows:rowsFor(id,1)}]);
+    store.db.prepare("INSERT INTO members VALUES(?,?)").run(id,id);
+    runner.stamp(id,now-day,[now-day]);
+  }
+  store.db.prepare("UPDATE progress SET size=12,cursor=?").run(JSON.stringify({grouped:true,nextSlot:13,indexReady:true,offset:3400}));
+  const tick=async()=>{await runner.alarm();now=store.alarm/1000;return runner.status();};
+  const first=await tick();
+  assert.equal(first.daily.done,1);
+  assert.equal(first.rosterReason,"roster timeout");
+  assert.equal(first.pausedUntil,null);
+  assert.equal(first.interval,3);
+  runner=new Population({storage:store},env);
+  assert.equal((await tick()).daily.done,2);
+  assert.equal(attempts.length,1);
+  assert.equal((await tick()).rosterFailures,2);
+  assert.deepEqual(attempts.map(q=>q.get("limit")),["10","5"]);
+  assert.ok(attempts.every(q=>q.get("offset")==="3400"));
+  now+=11;
+  net.rosterLimit=true;
+  const limited=await tick();
+  assert.equal(limited.daily.done,4);
+  assert.equal(limited.rosterReason,"roster HTTP 429");
+  assert.equal(limited.api.limited,1);
+  assert.equal(limited.pausedUntil,null);
+  assert.equal((await tick()).daily.done,5);
+  net.rosterLimit=false;
+  now=limited.rosterRetry;
+  assert.equal((await tick()).daily.done,6);
+  assert.equal((await tick()).queued,40);
+  const mixed=await tick();
+  assert.equal(mixed.daily.done,15);
+  assert.equal(mixed.enrolled,20);
+  assert.equal(mixed.refreshed,7);
+  assert.equal(mixed.rosterFailures,0);
+  assert.equal(runner.route(101),13);
+  for(let id=1;id<=7;id++){
+    const player=(await g.read(id)).players[id];
+    assert.deepEqual(player.rows,rowsFor(id,2));
+    assert.deepEqual((await import("./archive.js")).select(player,start-day).rows,rowsFor(id,1));
+  }
+});
+
+test("Foreground query completes while public clan search is waiting, then same account commits once",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{}),now=400*day;
+  t.mock.method(Date,"now",()=>now*1000);
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  mockNetwork(t,{n:2,roster:()=>{started.resolve();return release.promise;}});
+  const env={QUERIES:{limit:()=>({success:true})},GROUPS:{getByName:()=>g},HISTORY:{getByName:()=>null}};
+  const runner=new Population({storage:store},env);
+  env.POPULATION={getByName:()=>runner};
+  await g.apply(1,[{id:1,base:null,ts:now-day,rows:rowsFor(1,1)}]);
+  store.db.exec("INSERT INTO members VALUES(1,1)");
+  store.db.prepare("UPDATE progress SET size=1,cursor=?").run(JSON.stringify({grouped:true,nextSlot:2,indexReady:true}));
+  runner.stamp(1,now-day,[now-day]);
+  const background=runner.alarm();
+  await started.promise;
+  const response=await worker.fetch(request("asia/1?days=7"),env);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).rows,rowsFor(1,1));
+  release.resolve();
+  await background;
+  const player=(await g.read(1)).players[1];
+  assert.equal(player.previous.length,1);
+  assert.deepEqual(player.rows,rowsFor(1,2));
+});
+
+test("Mixed imports fill an empty slot then a partial one without stamping the oldest pending vacancy",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{}),start=400*day;
+  let now=start;
+  t.mock.method(Date,"now",()=>now*1000);
+  mockNetwork(t,{n:2});
+  const env={GROUPS:{getByName:()=>g},HISTORY:{getByName:()=>({exportLegacy:async()=>null})}};
+  let runner=new Population({storage:store},env);
+  for(let id=1;id<=6;id++){
+    await g.apply(id,[{id,base:null,ts:start-36000+id,rows:rowsFor(id,1)}]);
+    store.db.prepare("INSERT INTO members VALUES(?,?)").run(id,id);
+    runner.stamp(id,start-day,[start-36000+id]);
+  }
+  const save=store.db.prepare("UPDATE progress SET size=6,cursor=?");
+  const state={grouped:true,nextSlot:8,indexReady:true,free:[6,7],queue:[[201,start]],rosterRetry:start+600};
+  save.run(JSON.stringify(state));
+  await runner.alarm();
+  now+=10;await runner.alarm();
+  assert.equal(runner.route(201),7);
+  assert.equal(runner.status().daily.done,2);
+  now+=10;
+  runner=new Population({storage:store},env);
+  store.db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.queue',json(?))").run(JSON.stringify([[202,start]]));
+  await runner.alarm();
+  now+=10;await runner.alarm();
+  assert.equal(runner.route(202),7);
+  assert.equal(runner.status().daily.done,4);
+  assert.equal(runner.status().daily.pendingSlots,4);
+  assert.equal((await g.read(6)).players[6].captured,start-36000+6);
+  assert.equal((await g.read(8)).rev,0);
+});
+
+import {protection,recordReport,parseReport,fetchReport,free} from "./quota.js";
+const zero={reads:0,writes:0,requests:0,gbSeconds:0};
+const sampleAt=(at,usage={})=>({at,through:at,usage:{...zero,...usage}});
+
+test("Guard uses all four dimensions, including delayed spend without adding the day twice",()=>{
+  const t=400*day+3600;
+  for(const key in free){
+    for(const tier of [70,80,85,90]){
+      const report=recordReport(null,sampleAt(t,{[key]:tier/100*free[key]}),t);
+      const q=protection({},report,t);
+      assert.equal(q.tier,tier);
+      assert.equal(q.allowNew,tier<80);
+      assert.equal(q.stopped,tier>=90);
+      assert.equal(protection({budget:{date:400,[key]:tier/100*free[key]}},recordReport(null,sampleAt(t),t),t).tier,tier);
+    }
+  }
+  const s={budget:{date:400,writes:40000},quotaTrail:[[t-180,{writes:39500}],[t,{writes:40000}]]};
+  const r=recordReport(null,sampleAt(t,{writes:65000}),t,s);
+  assert.equal(protection(s,r,t).effective.writes,65000+500+650);
+  const lower=recordReport(r,sampleAt(t+10,{writes:50000}),t+10);
+  assert.equal(lower.high.writes,65000);
+  assert.equal(recordReport(lower,sampleAt(t),t+10),null);
+  assert.equal(recordReport(null,sampleAt(t,{reads:-5}),t),null);
+  assert.equal(protection(s,r,t+601).allowNew,false);
+  assert.equal(protection(s,r,t+1801).stopped,true);
+  assert.equal(protection(s,r,401*day).actual,null);
+  assert.equal(protection(s,r,401*day).estimated.writes,0);
+});
+
+test("Cloudflare meter refuses redirects without forwarding the token",async t=>{
+  const mock=t.mock.method(globalThis,"fetch",async()=>Response.redirect("https://example.invalid/",307));
+  await assert.rejects(fetchReport("a".repeat(32),"test",400*day+1800),/HTTP 307/);
+  assert.equal(mock.mock.callCount(),1);
+});
+
+test("Cloudflare response validated, empty or incomplete counts never become zero",async t=>{
+  const now=400*day+1800;
+  const result={p:[{sum:{rowsRead:123,rowsWritten:456,duration:78.2}}],i:[{sum:{requests:1234}}],
+    last:[{dimensions:{datetimeMinute:new Date((now-180)*1000).toISOString()}}]};
+  const json={data:{viewer:{accounts:[result]}}};
+  t.mock.method(globalThis,"fetch",async(url,init)=>{
+    assert.equal(url,"https://api.cloudflare.com/client/v4/graphql");
+    assert.equal(init.headers.Authorization,"Bearer test");
+    assert.equal(init.redirect,"manual");
+    assert.ok(JSON.parse(init.body).query.includes(new Date(400*day*1000).toISOString()));
+    return Response.json(json);
+  });
+  const data=await fetchReport("a".repeat(32),"test",now);
+  assert.deepEqual(data.usage,{reads:123,writes:456,gbSeconds:78.2,requests:1234});
+  assert.equal(data.through,now-120);
+  assert.throws(()=>parseReport({...json,errors:[{}]},now));
+  result.i=[];
+  assert.throws(()=>parseReport(json,now));
+});
+
+test("Missing or expired analytics stops background only, valid samples wake it and caps survive restart",async t=>{
+  let now=400*day+3000;
+  t.mock.method(Date,"now",()=>now*1000);
+  const store=memory(t),env={QUOTA_PROTECTION:"on"};
+  let runner=new Population({storage:store},env);
+  store.db.prepare("UPDATE progress SET cursor=?").run(JSON.stringify({grouped:true,indexReady:true,nextSlot:2}));
+  await runner.alarm();
+  assert.equal(runner.status().reason,"analytics stale");
+  assert.equal(runner.route(12),0);
+  env.POPULATION={getByName:()=>runner};
+  env.QUOTA_FEED={get:async()=>sampleAt(now,{writes:80000})};
+  await worker.scheduled({cron:"*/3 * * * *"},env);
+  assert.equal(runner.status().pausedUntil,null);
+  now+=5;await runner.alarm();
+  assert.equal(runner.status().reason,"reserve for queries");
+  now=401*day;
+  await runner.receiveReport(sampleAt(now,{reads:4500000}));
+  runner=new Population({storage:store},env);
+  await runner.alarm();
+  assert.equal(runner.status().reason,"account quota");
+  assert.equal(runner.status().pausedUntil,402*day);
+  assert.equal(runner.route(12),0);
+});
+
+test("85% processes overdue slots only, never fresh accounts or a second snapshot",async t=>{
+  let now=400*day+7200;
+  t.mock.method(Date,"now",()=>now*1000);
+  const store=memory(t),g=new Groups({storage:memory(t)},{});
+  mockNetwork(t,{n:2});
+  const runner=new Population({storage:store},{QUOTA_PROTECTION:"on",HISTORY:{getByName:()=>({})},GROUPS:{getByName:()=>g}});
+  for(let id=1;id<=2;id++){
+    const ts=now-(id===1?day+5:36000);
+    await g.apply(id,[{id,base:null,ts,rows:rowsFor(id,1)}]);
+    store.db.prepare("INSERT INTO members VALUES(?,?)").run(id,id);
+    runner.stamp(id,now-day,[ts]);
+  }
+  store.db.prepare("UPDATE progress SET size=2,cursor=?").run(JSON.stringify({grouped:true,indexReady:true,nextSlot:3,queue:[[30,now]]}));
+  await runner.receiveReport(sampleAt(now,{writes:85000}));
+  await runner.alarm();
+  now+=5;await runner.alarm();
+  assert.equal(runner.status().reason,"overdue only");
+  assert.equal(runner.status().daily.done,1);
+  assert.deepEqual((await g.read(2)).players[2].rows,rowsFor(2,1));
+  assert.equal(runner.status().enrolled,2);
+});
+
+test("Cloud-sourced alarm at the reserve stops before a batch but allows a normal player lookup",async t=>{
+  const store=memory(t),g=new Groups({storage:memory(t)},{}),now=400*day+3600;
+  t.mock.method(Date,"now",()=>now*1000);
+  const env={QUOTA_PROTECTION:"on",CF_ANALYTICS_TOKEN:"test",CF_ANALYTICS_ACCOUNT:"b".repeat(32),
+    QUERIES:{limit:()=>({success:true})},GROUPS:{getByName:()=>g},HISTORY:{getByName:()=>null}};
+  const runner=new Population({storage:store},env);
+  env.POPULATION={getByName:()=>runner};
+  await g.apply(1,[{id:1,base:null,ts:now-day,rows:rowsFor(1,1)}]);
+  store.db.exec("INSERT INTO members VALUES(1,1)");
+  store.db.prepare("UPDATE progress SET size=1,cursor=?").run(JSON.stringify({grouped:true,nextSlot:2,indexReady:true}));
+  runner.stamp(1,now-day,[now-day]);
+  t.mock.method(globalThis,"fetch",async()=>Response.json({data:{viewer:{accounts:[{
+    p:[{sum:{rowsRead:1,rowsWritten:90000,duration:1}}],i:[{sum:{requests:200}}],
+    last:[{dimensions:{datetimeMinute:new Date(now*1000).toISOString()}}]
+  }]}}}));
+  await runner.alarm();
+  assert.equal(runner.status().quota.source,"cloud");
+  assert.equal(runner.status().reason,"account quota");
+  assert.equal(runner.status().daily.done,0);
+  assert.equal(globalThis.fetch.mock.callCount(),1);
+  t.mock.restoreAll();
+  t.mock.method(Date,"now",()=>now*1000);
+  mockNetwork(t,{n:2});
+  const result=await worker.fetch(request("asia/1?days=7"),env);
+  assert.equal(result.status,200);
+  assert.deepEqual((await result.json()).rows,rowsFor(1,1));
+  assert.deepEqual((await g.read(1)).players[1].rows,rowsFor(1,2));
+});
+
+test("Corrections settle only matched raw work and never lower the observed high or use tomorrow's credit",()=>{
+  const t=400*day+7200;
+  const spent={reads:4700000,writes:97000,requests:96000,gbSeconds:12100};
+  const measured={reads:1100000,writes:49000,requests:51000,gbSeconds:7400};
+  const recent={reads:1600,writes:100,requests:60,gbSeconds:20};
+  const s={budget:{date:400,...spent},quotaTrail:[[t-200,Object.fromEntries(
+    Object.keys(free).map(k=>[k,spent[k]-recent[k]]))],[t,spent]]};
+  const r=recordReport(null,sampleAt(t,measured),t,s);
+  const q=protection(s,JSON.parse(JSON.stringify(r)),t);
+  assert.equal(q.tier,0);
+  assert.equal(q.allowNew,true);
+  assert.deepEqual(q.pending,recent);
+  assert.equal(q.effective.writes,49750);
+  for(const k in free){
+    assert.ok(q.effective[k]>=measured[k] && q.limits[k]>spent[k]);
+    assert.ok(q.remaining[k]+q.effective[k]<=free[k]*.9);
+  }
+  const later={...s,quotaTrail:[...s.quotaTrail,[t+180,spent]]};
+  const same=recordReport(r,sampleAt(t+180,{...measured,writes:48000}),t+180,later);
+  assert.deepEqual(protection(later,same,t+180).pending,recent);
+  assert.equal(recordReport(r,{...sampleAt(t+1,measured),through:t-1},t+1,later),null);
+  assert.equal(protection(s,r,t+601).stopped,true);
+  const newDay=401*day+30;
+  const reset=recordReport(r,sampleAt(newDay,{writes:10}),newDay,s);
+  assert.equal(protection(s,reset,newDay).effective.writes,660);
+  assert.equal(reset.settled.writes,0);
+});
+
+test("Recent underestimation raises both pending charges and the cost of the next batch",()=>{
+  const t=400*day+5000;
+  const s={budget:{date:400,writes:15000},quotaTrail:[]};
+  let r;
+  for(let i=0;i<=3;i++){
+    const at=t+i*180;
+    s.quotaTrail.push([at,{...zero,writes:12000+1000*i}]);
+    r=recordReport(r,sampleAt(at,{writes:80000+i*2000}),at,s);
+  }
+  const q=protection(s,r,t+540);
+  assert.equal(q.factor.writes,2.2);
+  assert.equal(q.pending.writes,2200);
+  assert.equal(q.effective.writes,88850);
+  assert.ok(Math.abs(q.remaining.writes-1150/2.2)<0.001);
+  assert.equal(q.allowNew,false);
+  s.budget.writes+=523;
+  assert.equal(protection(s,r,t+550).stopped,true);
+});
+
+test("A settled report reopens a raw-budget pause, enrolls new players and preserves upstream backoff",async t=>{
+  let now=400*day+24000;
+  t.mock.method(Date,"now",()=>now*1000);
+  const store=memory(t),g=new Groups({storage:memory(t)},{});
+  const env={QUOTA_PROTECTION:"on",HISTORY:{getByName:()=>({exportLegacy:async()=>null})},GROUPS:{getByName:()=>g}};
+  mockNetwork(t,{n:2});
+  const runner=new Population({storage:store},env);
+  const raw={...zero,writes:94500};
+  const set=store.db.prepare("UPDATE progress SET cursor=?");
+  const s={grouped:true,indexReady:true,nextSlot:1,budget:{date:400,...raw},
+    quotaTrail:[[now-240,{...zero,writes:94300}]],reason:"account quota",pausedUntil:401*day};
+  set.run(JSON.stringify(s));
+  await runner.receiveReport(sampleAt(now,{writes:52100}));
+  assert.equal(runner.status().pausedUntil,null);
+  now+=5;
+  await runner.alarm();
+  assert.equal(runner.status().enrolled,8);
+  assert.ok(runner.status().budget.writes>90000);
+  assert.equal(runner.status().quota.allowNew,true);
+  assert.deepEqual((await g.read(1)).players[101].rows,rowsFor(101,2));
+  const retry=now+1500;
+  store.db.prepare("UPDATE progress SET cursor=json_set(cursor,'$.pausedUntil',?,'$.reason','upstream')").run(retry);
+  now+=180;
+  await runner.receiveReport(sampleAt(now,{writes:52200}));
+  assert.equal(runner.status().pausedUntil,retry);
 });

@@ -26,23 +26,21 @@ namespace WaterQuality.Utils
         internal static async Task<bool> Watch(Server server, string id, CancellationToken token)
         {
             if (!Properties.Settings.Default.RecordEncounters || !WoWsNumbers.IsSupported(server) ||
-                string.IsNullOrEmpty(id) || WoWsNumbers.AccountId(id) != id) return false;
-            using var response = await Client.PostAsync($"{Service}/{server.ToString().ToLowerInvariant()}/{id}?days=30&watch=1",
-                null, token).ConfigureAwait(false);
+                string.IsNullOrEmpty(id) || WoWsNumbers.UInt32Id(id) != id) return false;
+            using var response = await Query($"{Service}/{server.ToString().ToLowerInvariant()}/{id}?days=30&watch=1", token)
+                .ConfigureAwait(false);
             return response.IsSuccessStatusCode || response.StatusCode == System.Net.HttpStatusCode.NotFound;
         }
 
         internal static async Task<Result?> Load(Server server, AccountTotals account, DateTimeOffset observed,
             int days, CancellationToken token)
         {
-            if (account.Hidden || !WoWsNumbers.IsSupported(server) || WoWsNumbers.AccountId(account.Id) != account.Id ||
+            if (account.Hidden || !WoWsNumbers.IsSupported(server) || WoWsNumbers.UInt32Id(account.Id) != account.Id ||
                 string.IsNullOrEmpty(account.Id) || days is < 0 or > 30) return null;
             try
             {
                 var region = server.ToString().ToLowerInvariant();
-                using var response = await Client.PostAsync(
-                    $"{Service}/{region}/{account.Id}?days={days}",
-                    null, token).ConfigureAwait(false);
+                using var response = await Query($"{Service}/{region}/{account.Id}?days={days}", token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode) return null;
                 var payload = await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
                 return Parse(JsonSerializer.Deserialize<Snapshot>(payload), server, account, observed, days);
@@ -50,6 +48,10 @@ namespace WaterQuality.Utils
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
             { return null; }
         }
+
+        private static async Task<HttpResponseMessage> Query(string url, CancellationToken token) =>
+            await NativeStatsHttp.Request(url, NativeStatsHttp.Service.SharedHistory, "", token).ConfigureAwait(false)
+            ?? await Client.PostAsync(url, null, token).ConfigureAwait(false);
 
         internal static Result? Parse(Snapshot? snapshot, Server server, AccountTotals account, DateTimeOffset observed, int days)
         {
@@ -59,10 +61,19 @@ namespace WaterQuality.Utils
                 ts < observed.AddDays(days == 0 ? -30 : -days).ToUnixTimeSeconds() ||
                 ts > observed.AddMinutes(2).ToUnixTimeSeconds()) return null;
             var baseline = DateTimeOffset.FromUnixTimeSeconds(ts).ToLocalTime();
+            var projection = NativeStatistics.ProjectSharedHistory(snapshot.rows) ?? ProjectRowsManaged(snapshot.rows);
+            if (projection == null) return null;
+            if (baseline >= observed) return new(baseline, null);
+            var delta = PlayerReports.CompareCounters(account, account with { Modes = projection.Modes, Ships = projection.Ships });
+            return delta == null ? null : new(baseline, new(baseline, observed, delta, true, true));
+        }
+
+        internal static NativeStatistics.SharedSnapshot? ProjectRowsManaged(long[][] source)
+        {
             var ships = new List<ShipMode>();
             var headers = new Dictionary<string, AccountMode>();
             var seen = new HashSet<(long, long)>();
-            foreach (var row in snapshot.rows)
+            foreach (var row in source)
             {
                 if (row is not { Length: 8 } || row[0] is < 0 or > uint.MaxValue || row[1] is < 0 or > 3 ||
                     row[2] is <= 0 or > 10000000 || row[3] > row[2] ||
@@ -86,9 +97,7 @@ namespace WaterQuality.Utils
                 if ((sum with { Frags = header.Frags }) != header) return null;
                 modes[i] = header;
             }
-            if (baseline >= observed) return new(baseline, null);
-            var delta = PlayerReports.CompareCounters(account, account with { Modes = modes, Ships = rows });
-            return delta == null ? null : new(baseline, new(baseline, observed, delta, true, true));
+            return new(modes, rows);
         }
     }
 }

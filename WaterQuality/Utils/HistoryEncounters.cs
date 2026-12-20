@@ -134,10 +134,33 @@ namespace WaterQuality.Utils
 
         private static Summary[] Summarize(List<Appearance> appearances)
         {
+            if (appearances.Count is > 0 and <= 16000)
+            {
+                var rows = appearances.Select(a => new NativeStatistics.EncounterRow((int)a.Server,
+                    a.Label.ToUpperInvariant(), a.Id, a.Time?.Ticks, a.BattleIndex,
+                    !string.IsNullOrWhiteSpace(a.ClanTag))).ToArray();
+                var groups = NativeStatistics.Encounters(rows);
+                if (groups is { Length: > 0 } && groups.Length <= rows.Length && groups.All(g => g != null &&
+                    (uint)g.Source < rows.Length && g.Times is { Length: > 0 } && g.Times.Length <= rows.Length &&
+                    g.Times.All(i => (uint)i < rows.Length && rows[i].Server == rows[g.Source].Server)))
+                {
+                    return Sort(groups.Select(g =>
+                    {
+                        var a = appearances[g.Source];
+                        return new Summary(a.Label, a.ClanTag, a.Server, g.Id,
+                            g.Times.Select(i => appearances[i].Time).ToArray());
+                    }));
+                }
+            }
+            return SummarizeManaged(appearances);
+        }
+
+        private static Summary[] SummarizeManaged(List<Appearance> appearances)
+        {
             var knownIds = appearances.Where(appearance => appearance.Id != null)
                 .GroupBy(appearance => (appearance.Server, appearance.Label.ToUpperInvariant()), appearance => appearance.Id)
                 .ToDictionary(group => group.Key, group => group.Distinct().Take(2).ToArray() is [var unique] ? unique : null);
-            return appearances.GroupBy(appearance =>
+            return Sort(appearances.GroupBy(appearance =>
                 {
                     var label = appearance.Label.ToUpperInvariant();
                     string? id = appearance.Id ?? knownIds.GetValueOrDefault((appearance.Server, label));
@@ -156,9 +179,11 @@ namespace WaterQuality.Utils
                     var times = group.DistinctBy(appearance => (appearance.Time,
                         UndatedIndex: appearance.Time == null ? appearance.BattleIndex : 0)).Select(appearance => appearance.Time).ToArray();
                     return new Summary(latest.Label, latest.ClanTag, group.Key.Server, group.Key.Id, times);
-                })
-                .OrderByDescending(row => row.Count).ThenByDescending(row => row.LastSeen)
-                .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+                }));
         }
+
+        private static Summary[] Sort(IEnumerable<Summary> summaries) => summaries
+            .OrderByDescending(row => row.Count).ThenByDescending(row => row.LastSeen)
+            .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

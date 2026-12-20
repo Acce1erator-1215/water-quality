@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Text.Json;
 using System.Globalization;
@@ -13,7 +14,10 @@ namespace WaterQuality.Utils
 {
     static internal class ShipInfoUtils
     {
-        private sealed record Catalog(JObject? Ships, JObject Traditional);
+        private sealed record Catalog(JObject? Ships, JObject Traditional)
+        {
+            public ConcurrentDictionary<Language, Lazy<Dictionary<string, (string? Full, string? Short)>?>> DisplayNames { get; } = new();
+        }
         private static Lazy<Catalog> catalog = new(() => Load(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json")));
         private static JObject? ShipInfo => catalog.Value.Ships;
         private static JObject traditionalNames => catalog.Value.Traditional;
@@ -68,19 +72,87 @@ namespace WaterQuality.Utils
         }
 
         internal static string DisplayName(string ID, Language language, bool useShortName,
-            string? originalName = null)
+            string? originalName = null, bool useNative = true)
         {
+            var current = catalog.Value;
             string fallback = HasRecordedName(originalName) ? originalName! : ID is "" or "-1" ? "—" : $"ID {ID}";
-            if (ShipInfo?["ships"]?[ID] is not JObject ship)
+            if (current.Ships?["ships"]?[ID] is not JObject ship)
                 return !HasRecordedName(originalName) && TestShips.Current.Ships.TryGetValue(ID, out var live)
                     ? live.Name : fallback;
 
+            var names = useNative ? NativeDisplayNames(current, language) : null;
+            return names != null && names.TryGetValue(ID, out var native)
+                ? (useShortName ? native.Short : native.Full) ?? fallback
+                : DisplayNameManaged(ID, ship, current.Traditional, language, useShortName, fallback);
+        }
+
+        internal static bool HasNativeDisplayNames(Language language) => NativeDisplayNames(catalog.Value, language) != null;
+
+        private static Dictionary<string, (string? Full, string? Short)>? NativeDisplayNames(Catalog current, Language language) =>
+            current.DisplayNames.GetOrAdd(language,
+                lang => new Lazy<Dictionary<string, (string? Full, string? Short)>?>(() => BuildNativeDisplayNames(current, lang))).Value;
+
+        private static Dictionary<string, (string? Full, string? Short)>? BuildNativeDisplayNames(Catalog current, Language language)
+        {
+            if (current.Ships?["ships"] is not JObject ships || ships.Count > 10000 ||
+                !Names.TryGetValue(language == Language.ZH_TW ? Language.ZH_CN : language, out var lazy))
+                return null;
+
+            var localized = lazy.Value;
+            var ids = new string[ships.Count];
+            var originals = new string?[ids.Length];
+            var candidates = new NativeStatistics.ShipNames[ids.Length];
+            int i = 0;
+            foreach (var entry in ships.Properties())
+            {
+                if (entry.Value is not JObject ship) return null;
+                ids[i] = entry.Name;
+                originals[i] = (string?)ship["name_en-us"];
+                localized.TryGetValue(entry.Name, out var pair);
+                candidates[i] = new NativeStatistics.ShipNames(
+                    language == Language.ZH_TW ? (string?)ship["name_zh-tw"] ?? (string?)current.Traditional[entry.Name] : null,
+                    (string?)ship["name_zh-cn"], pair?.ElementAtOrDefault(0), pair?.ElementAtOrDefault(1));
+                i++;
+            }
+            var choices = NativeStatistics.SelectShipNames(language == Language.ZH_TW, language == Language.ZH_CN, candidates);
+            if (choices == null || choices.Length != ids.Length) return null;
+            var result = new Dictionary<string, (string?, string?)>(ids.Length, StringComparer.Ordinal);
+            for (i = 0; i < ids.Length; i++)
+            {
+                if (choices[i] is not { Length: 2 } pair ||
+                    !PickName(pair[0], out string? full) || !PickName(pair[1], out string? shortName)) return null;
+                result.Add(ids[i], (full, shortName));
+            }
+            return result;
+
+            bool PickName(int choice, out string? name)
+            {
+                var candidate = candidates[i];
+                name = choice switch
+                {
+                    0 => originals[i],
+                    1 or 9 => candidate.Full,
+                    2 or 10 => candidate.Short,
+                    3 => candidate.Local,
+                    4 or 12 => candidate.Simplified,
+                    _ => null
+                };
+                if (choice == 0) return true;
+                if (name == null) return false;
+                if (choice >= 8) name = ToTraditionalChinese(name);
+                return true;
+            }
+        }
+
+        private static string DisplayNameManaged(string ID, JObject ship, JObject traditional, Language language,
+            bool useShortName, string fallback)
+        {
             string original = (string?)ship["name_en-us"] ?? fallback;
             string? simplified = (string?)ship["name_zh-cn"];
             if (language == Language.ZH_TW)
             {
                 // The game's TW catalog often contains the English spelling, even for Yamato.
-                string? local = (string?)ship["name_zh-tw"] ?? (string?)traditionalNames[ID];
+                string? local = (string?)ship["name_zh-tw"] ?? (string?)traditional[ID];
                 if (Names[Language.ZH_CN].Value.TryGetValue(ID, out var chinese))
                 {
                     if (useShortName && chinese[1] != chinese[0] && chinese[1].Any(c => c is >= '一' and <= '鿿'))

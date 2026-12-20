@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "build:metrics": "rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=s -C panic=abort -C strip=symbols -C link-arg=-zstack-size=65536 metrics/peaks.rs -o metrics/peaks.wasm",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

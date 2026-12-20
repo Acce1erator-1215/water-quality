@@ -71,6 +71,14 @@ namespace WaterQuality.Utils
         public static Rating? Calculate(IEnumerable<ShipResult> ships, JObject? expected, long? total = null)
         {
             if (expected == null) return null;
+            var rows = ships as IReadOnlyList<ShipResult> ?? new List<ShipResult>(ships);
+            return NativeStatistics.TryRating(rows, expected, total, out var result)
+                ? result : CalculateManaged(rows, expected, total);
+        }
+
+        internal static Rating? CalculateManaged(IEnumerable<ShipResult> ships, JObject? expected, long? total = null)
+        {
+            if (expected == null) return null;
             long rated = 0, all = 0;
             double damage = 0, frags = 0, wins = 0, expectedDamage = 0, expectedFrags = 0, expectedWins = 0;
             foreach (var ship in ships)

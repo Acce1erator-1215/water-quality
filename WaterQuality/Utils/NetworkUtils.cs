@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using System;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -38,7 +39,9 @@ namespace WaterQuality.Utils
                     // Large career fleets can take longer than the 12 s request timeout to transfer.
                     // Keep the original deadline for headers and all normal roster requests.
                     var completion = fleet ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead;
-                    using var response = await Client.GetAsync(url, completion, token).ConfigureAwait(false);
+                    long started = Stopwatch.GetTimestamp();
+                    var native = await NativeStatsHttp.Get(url, fleet, Client.DefaultRequestHeaders.Contains("X-Requested-With"), token).ConfigureAwait(false);
+                    using var response = await NativeStatsHttp.CompleteGet(Client, url, completion, native, started, token).ConfigureAwait(false);
                     if (response.StatusCode == HttpStatusCode.NotFound)
                         return "{\"status\":\"not_found\",\"data\":{}}";
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)

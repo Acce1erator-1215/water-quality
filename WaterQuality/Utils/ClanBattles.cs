@@ -135,6 +135,17 @@ namespace WaterQuality.Utils
         // season_id identifies the latest season even when the requested counts are for its predecessor.
         internal static bool Collect(JObject data, int latest, HashSet<string> participants, HashSet<string>? observed = null)
         {
+            if (NativeClanSeason.Read(data, latest) is not { } result)
+                return CollectManaged(data, latest, participants, observed);
+            // Apply only after validating the whole native reply. A valid empty
+            // page still cannot clear existing stars.
+            participants.UnionWith(result.Participants.Select(NativeClanSeason.Season.Id));
+            observed?.UnionWith(result.Observed.Select(NativeClanSeason.Season.Id));
+            return result.Observed.Length != 0;
+        }
+
+        internal static bool CollectManaged(JObject data, int latest, HashSet<string> participants, HashSet<string>? observed = null)
+        {
             bool valid = false;
             foreach (var member in Members(data))
             {

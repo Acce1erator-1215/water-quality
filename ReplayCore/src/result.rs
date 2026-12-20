@@ -82,6 +82,8 @@ struct Report<'a> {
     players: Vec<Player<'a>>,
     divisions: Vec<Option<i64>>,
     economy: Option<&'a [&'a Raw]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    net_credits: Option<i64>,
 }
 
 fn scalar(v: &Raw) -> &str {
@@ -216,16 +218,22 @@ pub fn project(body: &[u8], id: i64, out: &mut [u8]) -> Option<usize> {
         Some(data) if data.get().starts_with('[') => Some(from_str(data.get()).ok()?),
         _ => None,
     };
-    let report = Report {
+    let economy = economy.as_ref().and_then(|fields| fields.get(..10));
+    let mut report = Report {
         arena: id,
         owner,
         winner,
         players,
         divisions,
-        economy: economy.as_ref().and_then(|fields| fields.get(..10)),
+        economy,
+        net_credits: economy.and_then(crate::economy::net_credits),
     };
     let mut writer = std::io::Cursor::new(out);
-    serde_json::to_writer(&mut writer, &report).ok()?;
+    if serde_json::to_writer(&mut writer, &report).is_err() {
+        report.net_credits.take()?;
+        writer.set_position(0);
+        serde_json::to_writer(&mut writer, &report).ok()?;
+    }
     Some(writer.position() as usize)
 }
 

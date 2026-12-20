@@ -130,8 +130,8 @@ namespace WaterQuality
 
         private void SwitchWinrateChartType(int chartType)
         {
-            if (AnalysisView.Visibility != Visibility.Visible || DataContext is not Battlefield battlefield) return;
-            RefreshBattleAnalysis(battlefield, chartType);
+            if (AnalysisView.Visibility == Visibility.Visible)
+                RefreshBattleAnalysis(DataContext as Battlefield, chartType);
         }
 
         private void RefreshDataGridColumns(bool mirrored)
@@ -194,7 +194,9 @@ namespace WaterQuality
             settings.EncounterDefaultApplied = true;
         }
 
-        public MainWindow()
+        public MainWindow() : this(isolatedPreview: false) { }
+
+        internal MainWindow(bool isolatedPreview)
         {
             InitializeComponent();
             SourceInitialized += (_, _) => App.ThemeCaption(this);
@@ -219,14 +221,14 @@ namespace WaterQuality
                 LogUtils.WriteInfo($"OS is Windows 7 or earlier. Some emoji chars may be displayed incorrectly.");
             }
 
-            if (!Properties.Settings.Default.SettingsUpgradeDone)
+            if (!isolatedPreview && !Properties.Settings.Default.SettingsUpgradeDone)
             {
                 LogUtils.WriteInfo($"Settings Upgrade Done");
                 Properties.Settings.Default.Upgrade();
                 Properties.Settings.Default.SettingsUpgradeDone = true;
             }
 
-            ApplyEncounterDefault(Properties.Settings.Default);
+            if (!isolatedPreview) ApplyEncounterDefault(Properties.Settings.Default);
 
             //solve old version settings migration problem
             try
@@ -265,9 +267,11 @@ namespace WaterQuality
                 Properties.Settings.Default.SecondaryServer = ServerExt.GetNameByServer(Server.RU);
             }
 
-            Properties.Settings.Default.Save();
-
-            ((App)Application.Current).WindowPlace.Register(this);
+            if (!isolatedPreview)
+            {
+                Properties.Settings.Default.Save();
+                ((App)Application.Current).WindowPlace.Register(this);
+            }
 
             NotificationMessageUtils.InitializeNotificationMessageDataGrid(DataGridNotificationMessages);
             NotificationMessageUtils.NotificationMessageCollection.CollectionChanged += (_, _) =>
@@ -284,9 +288,15 @@ namespace WaterQuality
             DataContextChanged += (_, args) =>
             {
                 RefreshCurrentReplaySummary(reset: true);
-                _ = LoadCareerRatings(args.NewValue as Battlefield);
-                _ = LoadClanBattleStars(args.NewValue as Battlefield);
+                SwitchWinrateChartType(Properties.Settings.Default.WinrateChartType);
+                if (!isolatedPreview)
+                {
+                    _ = LoadCareerRatings(args.NewValue as Battlefield);
+                    _ = LoadClanBattleStars(args.NewValue as Battlefield);
+                }
             };
+            if (isolatedPreview) return;
+
             var args = Environment.GetCommandLineArgs();
             if (args.Length == 2 && File.Exists(args[1]) &&
                 (Path.GetExtension(args[1]).Equals(".wowsreplay", StringComparison.OrdinalIgnoreCase) ||
@@ -464,8 +474,8 @@ namespace WaterQuality
                 bool useWg = server is not (Server.RU or Server.CN) && secondary is not (Server.RU or Server.CN) &&
                     (apiType == APIType.WG_PUBLIC_WITH_YUYUKO_PROXY ||
                      apiType == APIType.WG_PUBLIC && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WATER_QUALITY_WG_APP_ID")));
-                List<Player> players;
-                bool complete;
+                List<Player>? players = null;
+                bool complete = false;
                 if (useWg)
                 {
                     bool proxy = apiType == APIType.WG_PUBLIC_WITH_YUYUKO_PROXY;
@@ -474,12 +484,17 @@ namespace WaterQuality
                     var sides = secondary is Server other
                         ? await Task.WhenAll(primary, ApiUtils.WgPublicApiGetPlayersStatistics(roster.Count, 2, arena, other, proxy, token))
                         : new[] { await primary };
-                    players = sides.SelectMany(side => side).ToList();
-                    complete = players.All(player => !WoWsNumbers.IsPlayer(player.Name) || player.IsHidden ||
-                        player.HasAccountStatistics && player.ShipBattles >= 0);
+                    if (sides.All(side => side != null))
+                    {
+                        players = sides.SelectMany(side => side!).ToList();
+                        complete = players.All(player => !WoWsNumbers.IsPlayer(player.Name) || player.IsHidden ||
+                            player.HasAccountStatistics && player.ShipBattles >= 0);
+                    }
+                    else LogUtils.WriteInfo($"Roster provider unavailable ({apiType}); trying Vortex.");
                 }
-                else
+                if (players == null)
                 {
+                    useWg = false;
                     var result = live && activeArchive == null
                         ? await QueryLiveRoster(roster, server, secondary, matchGroup, start, token)
                         : await replayLookupClient.QueryRoster(roster, server, secondary, includeShipStats: true, token);

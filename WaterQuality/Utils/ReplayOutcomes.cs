@@ -95,29 +95,56 @@ namespace WaterQuality.Utils
         private static Dictionary<string, BattleResult> ReadLog(string file)
         {
             var results = new Dictionary<string, BattleResult>();
+            var lines = new List<string>(64);
             using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+
+            void Flush()
+            {
+                if (lines.Count == 0) return;
+                var native = NativeStatistics.ReadGameLog(lines.ToArray());
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    var row = native == null ? DecodeLogLineManaged(lines[i]) : native[i];
+                    if (row != null) results[row.Arena] = new BattleResult(row.Outcome, row.Damage, row.Frags);
+                }
+                lines.Clear();
+            }
+
             while (reader.ReadLine() is string line)
             {
-                if (!line.Contains("[SysMessagesFactory] Got message:") || !line.Contains("'winnerTeamId'")) continue;
-                string? arena = null, winner = null, team = null;
-                long? damage = null;
-                int? frags = null;
-                foreach (Match match in ResultField.Matches(line))
-                {
-                    string value = match.Groups["value"].Value;
-                    switch (match.Groups["field"].Value)
-                    {
-                        case "arenaUniqueID": arena = value; break;
-                        case "winnerTeamId": winner = value; break;
-                        case "teamId": team = value; break;
-                        case "damage" when long.TryParse(value, out long dealt) && dealt >= 0: damage = dealt; break;
-                        case "shipsKilled" when int.TryParse(value, out int killed) && killed >= 0: frags = killed; break;
-                    }
-                }
-                if (arena != null && team is "0" or "1" && winner is "-1" or "0" or "1")
-                    results[arena] = new BattleResult(winner == "-1" ? "draw" : winner == team ? "win" : "loss", damage, frags);
+                if (!IsResultLine(line)) continue;
+                lines.Add(line);
+                if (lines.Count == 64) Flush();
             }
+            Flush();
             return results;
+        }
+
+        private static bool IsResultLine(string line) =>
+            line.Contains("[SysMessagesFactory] Got message:", StringComparison.Ordinal) &&
+            line.Contains("'winnerTeamId'", StringComparison.Ordinal);
+
+        internal static NativeStatistics.LogResult? DecodeLogLineManaged(string line)
+        {
+            if (!IsResultLine(line)) return null;
+            string? arena = null, winner = null, team = null;
+            long? damage = null;
+            int? frags = null;
+            foreach (Match match in ResultField.Matches(line))
+            {
+                string value = match.Groups["value"].Value;
+                switch (match.Groups["field"].Value)
+                {
+                    case "arenaUniqueID": arena = value; break;
+                    case "winnerTeamId": winner = value; break;
+                    case "teamId": team = value; break;
+                    case "damage" when long.TryParse(value, out long dealt) && dealt >= 0: damage = dealt; break;
+                    case "shipsKilled" when int.TryParse(value, out int killed) && killed >= 0: frags = killed; break;
+                }
+            }
+            return arena != null && team is "0" or "1" && winner is "-1" or "0" or "1"
+                ? new(arena, winner == "-1" ? "draw" : winner == team ? "win" : "loss", damage, frags)
+                : null;
         }
     }
 }

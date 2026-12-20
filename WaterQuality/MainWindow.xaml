@@ -600,9 +600,9 @@
                 <Button x:Name="BtnConfig" Style="{StaticResource NavAction}" Click="BtnConfig_Click"
                         Content="{DynamicResource BtnConfig}" Tag="&#xE713;"/>
                 <WrapPanel x:Name="ZoomBar" HorizontalAlignment="Center">
-                    <Button x:Name="ZoomOut" Tag="-1" Content="−" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomOutHint}"/>
-                    <Button x:Name="ZoomReset" Tag="0" Content="100%" Click="Zoom_Click" MinWidth="42" Height="26" Padding="1,0" ToolTip="{DynamicResource ZoomResetHint}"/>
-                    <Button x:Name="ZoomIn" Tag="1" Content="+" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomInHint}"/>
+                    <Button x:Name="ZoomOut" Tag="-1" Content="−" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomOutHint}" AutomationProperties.Name="{DynamicResource ZoomOutHint}"/>
+                    <Button x:Name="ZoomReset" Tag="0" Content="100%" Click="Zoom_Click" MinWidth="42" Height="26" Padding="1,0" ToolTip="{DynamicResource ZoomResetHint}" AutomationProperties.Name="{DynamicResource ZoomResetHint}"/>
+                    <Button x:Name="ZoomIn" Tag="1" Content="+" Click="Zoom_Click" Width="24" Height="26" Padding="0" ToolTip="{DynamicResource ZoomInHint}" AutomationProperties.Name="{DynamicResource ZoomInHint}"/>
                 </WrapPanel>
             </StackPanel></ScrollViewer>
         </Border>
@@ -694,7 +694,7 @@
                     <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelPlayerListSortBy}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxSortBy" Width="175" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxSortBy_SelectionChanged"/></StackPanel>
                     <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelDisplayStyle}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxMirrored" Width="120" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxMirrored_SelectionChanged"/></StackPanel>
                     <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelPlayerNames}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxPlayerNamesVisibility" Width="105" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxPlayerNamesVisibility_SelectionChanged"/></StackPanel>
-                    <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelChartType}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxChartType" Width="210" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxChartType_SelectionChanged"/></StackPanel>
+                    <StackPanel Margin="0,8,12,0"><TextBlock Text="{DynamicResource LabelChartType}" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/><ComboBox x:Name="ComboBoxChartType" AutomationProperties.Name="{DynamicResource LabelChartType}" Width="210" DisplayMemberPath="Content" SelectedValuePath="Value" SelectionChanged="ComboBoxChartType_SelectionChanged"/></StackPanel>
                 </WrapPanel>
                 <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
                     <Grid Margin="0,0,12,0" Background="{DynamicResource Surface}">

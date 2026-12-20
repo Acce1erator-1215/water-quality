@@ -16,11 +16,28 @@ using WaterQuality.Models;
 using WaterQuality.Utils;
 using Newtonsoft.Json.Linq;
 
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static void Main(string[] args)
     {
+        if (RunWindowsIntegration(args)) return;
+        if (args is ["--verify-analysis-window", _] or
+            ["--verify-analysis-window", _, "light" or "dark"])
+        {
+            VerifyAnalysisWindow(args[1], args.Length == 3 ? args[2] == "dark" : null);
+            return;
+        }
+        if (args is ["--verify-wg-direct"])
+        {
+            Environment.ExitCode = VerifyWgDirect().GetAwaiter().GetResult() ? 0 : 1;
+            return;
+        }
+        if (args is ["--verify-legacy-stats"])
+        {
+            VerifyLegacyStats(live: true).GetAwaiter().GetResult();
+            return;
+        }
         if (args is ["--bench-roster", string arenaFile])
         {
             VerifyLiveRoster(FileUtils.ReadTempArenaInfoFile(arenaFile));
@@ -50,6 +67,36 @@ internal static class Program
             VerifyLanguages();
             return;
         }
+        if (args is ["--native-stats-http"])
+        {
+            VerifyNativeStatsHttp().GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--native-public-transport" or "--native-public-vortex"])
+        {
+            Environment.ExitCode = VerifyPublicStatsTransport(args[0] == "--native-public-vortex").GetAwaiter().GetResult() ? 0 : 1;
+            return;
+        }
+        if (args is ["--native-sqlite-writes"])
+        {
+            VerifyNativeSqliteWrites();
+            return;
+        }
+        if (args is ["--native-team-analysis"])
+        {
+            VerifyNativeTeamAnalysis();
+            return;
+        }
+        const string cnPublicId = "4294967301";
+        var cnClient = new ReplayStatsClient((_, _) => Task.FromResult(new JObject
+        {
+            ["status"] = "ok", ["data"] = new JArray(new JObject { ["name"] = "CN sample", ["spa_id"] = cnPublicId })
+        }));
+        Check(cnClient.LookupAccountId(Server.CN, "CN sample", CancellationToken.None).GetAwaiter().GetResult() == cnPublicId,
+            "The original account path keeps wide CN IDs even without new native symbols");
+
+        VerifyLegacyStats(live: false).GetAwaiter().GetResult();
+
         var clanSample = JObject.Parse(@"{'status':'ok','is_hidden_statistics':false,'items':[
             {'id':1,'season_id':36,'battles_count':12,'is_hidden_statistics':false},
             {'id':2,'season_id':36,'battles_count':0,'is_hidden_statistics':false},
@@ -57,6 +104,14 @@ internal static class Program
             {'id':4,'season_id':35,'battles_count':6,'is_hidden_statistics':false},
             {'id':5,'season_id':36,'is_hidden_statistics':false}]}");
         var participants = new HashSet<string>();
+        if (NativeClanSeason.Read(clanSample, 36) is { } nativeSeason)
+        {
+            var expectedParticipants = new HashSet<string>();
+            var expectedObserved = new HashSet<string>();
+            Check(ClanBattles.CollectManaged(clanSample, 36, expectedParticipants, expectedObserved) &&
+                expectedParticipants.SetEquals(nativeSeason.Participants.Select(NativeClanSeason.Season.Id)) &&
+                expectedObserved.SetEquals(nativeSeason.Observed.Select(NativeClanSeason.Season.Id)), "Native clan season preserves privacy and coverage");
+        }
         Check(ClanBattles.Collect(clanSample, 36, participants) && participants.SetEquals(["1"]), "Clan season and privacy");
         clanSample["items"]![1]!["battles_count"] = 1;
         ClanBattles.Collect(clanSample, 36, participants);
@@ -80,6 +135,71 @@ internal static class Program
             ReplayParity.VerifySaved(savedRoot, int.Parse(countText));
             return;
         }
+        if (args is ["--native-identity-reports"])
+        {
+            VerifyNativeIdentityReports();
+            return;
+        }
+        if (args is ["--native-account-history"])
+        {
+            VerifyNativeAccountHistory();
+            return;
+        }
+        if (args is ["--native-continuation"])
+        {
+            VerifyNativeContinuation();
+            return;
+        }
+        if (args is ["--native-windows-update"])
+        {
+            VerifyNativeWindowsUpdate();
+            return;
+        }
+        if (args is ["--native-replay-policy"])
+        {
+            VerifyNativeReplayPolicy();
+            return;
+        }
+        if (args is ["--native-replay-headers", string catalogGamePath])
+        {
+            int indexed = 0, native = 0;
+            foreach (var item in ReplayCatalog.Scan(catalogGamePath))
+            {
+                var reference = FileUtils.ReadCatalogHeader(item.Path, out var referenceArena, useNative: false);
+                var rustHeader = FileUtils.ReadCatalogHeader(item.Path, out var projectedArena);
+                Check((rustHeader with { CatalogStamp = null, CatalogGroup = null }) == reference &&
+                    projectedArena == referenceArena, "Catalog metadata and log key match C#");
+                Check(DateTime.TryParseExact(reference.DateTime, "dd.MM.yyyy HH:mm:ss",
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var stamp) &&
+                    item.Stamp == stamp.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) &&
+                    item.MatchGroup == ReplayCatalog.MatchGroup(reference.MatchGroup?.Trim(), reference.GameType?.Trim(), reference.Scenario, "") &&
+                    (rustHeader.CatalogStamp == null || rustHeader.CatalogStamp == item.Stamp) &&
+                    (rustHeader.CatalogGroup == null || rustHeader.CatalogGroup == item.MatchGroup),
+                    "Rust preserves the chronological index and battle mode");
+                using var file = new BinaryReader(File.OpenRead(item.Path));
+                file.BaseStream.Position = 8;
+                int size = file.ReadInt32();
+                Check(size is > 0 and <= FileUtils.MaxArenaBytes, "Indexed metadata size");
+                if (NativeStatistics.ReplayMetadata(file.ReadBytes(size)) != null) native++;
+                indexed++;
+            }
+            Check(indexed > 0 && native > 0, "Replay index header parity exercised the native path");
+            Console.WriteLine($"Compared {indexed} indexed replay headers, Rust={native}");
+            return;
+        }
+        if (args is ["--native-replay-metadata", string replayPathForMetadata])
+        {
+            VerifyNativeReplayMetadata(replayPathForMetadata);
+            return;
+        }
+        if (args is ["--chat-parity", string replayPath])
+        {
+            var native = ReplayChat.Read(replayPath, default);
+            var managed = ReplayChat.Read(replayPath, default, useNativeFields: false);
+            Check(native.Messages.Count > 0 && native.Messages.SequenceEqual(managed.Messages), "Replay chat parity");
+            Console.WriteLine($"Compared {native.Messages.Count} replay chat messages");
+            return;
+        }
         if (args is ["--replay-parity", string parityRoot, ..])
         {
             ReplayParity.Run(parityRoot, args.Length > 2 ? int.Parse(args[2]) : null);
@@ -88,6 +208,11 @@ internal static class Program
         if (args is ["--open-replay", string uiReplay])
         {
             VerifyReplayWindow(uiReplay);
+            return;
+        }
+        if (args is ["--verify-replay-window", string previewPath, string previewLanguage])
+        {
+            VerifyReplayWindow(previewPath, previewLanguage, capture: false, cycles: 20);
             return;
         }
         if (args is ["--slow-fleet"])
@@ -101,9 +226,9 @@ internal static class Program
                 ? new Player(args[4], Server.ASIA, "2", "-1") { ID = args[3] } : null);
             return;
         }
-        if (args is ["--catalog", string gameDir, string older, string newer])
+        if (args is ["--catalog" or "--catalog-native", string gameDir, string older, string newer])
         {
-            VerifyInstalledCatalog(gameDir, older, newer);
+            VerifyInstalledCatalog(gameDir, older, newer, verifyDiskCache: args[0] == "--catalog");
             return;
         }
         if (args is ["--test-ship-reports", string list, ..])
@@ -497,8 +622,11 @@ internal static class Program
         string raw = Path.Combine(root, "arena.json");
         File.WriteAllText(raw, "  " + valid, new UTF8Encoding(true));
         Check(FileUtils.ReadTempArenaInfoFile(raw)["vehicles"]?.Count() == 1, "Accept ordinary UTF-8/BOM JSON");
+        FileUtils.ValidateTempArenaInfoFile(raw); // Legacy BOM may use the managed fallback.
+        FileUtils.ValidateTempArenaInfoFile(normal);
         File.WriteAllText(raw, valid.Replace("3539940816", "{}"));
         Reject(() => FileUtils.ReadTempArenaInfoFile(raw));
+        Reject(() => FileUtils.ValidateTempArenaInfoFile(raw));
         File.WriteAllText(raw, valid.Replace("\"Map\"", "{}"));
         Reject(() => FileUtils.ReadTempArenaInfoFile(raw));
         using (var large = File.Create(raw)) large.SetLength(FileUtils.MaxArenaBytes + 1);
@@ -646,6 +774,9 @@ internal static class Program
         PlayerReports.Capture(Server.ASIA, savedPlayer, start, playersDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer, start, playersDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer, start.AddDays(1), playersDb);
+        if (NativeCounterDelta.TryCompare(currentPlayer, savedPlayer, out var nativeComparison))
+            Check(JToken.DeepEquals(JToken.FromObject(nativeComparison!), JToken.FromObject(
+                PlayerReports.CompareCountersManaged(currentPlayer, savedPlayer)!)), "Native recent counter comparison matches C#");
         var recentPlayer = PlayerReports.Compare(Server.ASIA, currentPlayer, start.AddDays(1), 7, playersDb);
         Check(recentPlayer?.Totals.Modes.Single() is { Battles: 2, Wins: 1, Damage: 140, Xp: 50, Planes: null } &&
             recentPlayer.Totals.Ships.Single().Stats.Battles == 2,
@@ -1090,7 +1221,7 @@ internal static class Program
         Check(ReplayPostBattle.ReadNetCredits(report) == null, "Missing economics is not a zero balance");
     }
 
-    private static void VerifyReplayWindow(string path)
+    private static void VerifyReplayWindow(string path, string? language = null, bool capture = true, int cycles = 1)
     {
         var arena = FileUtils.ReadReplayArenaInfo(path);
         var board = ReplayPostBattle.ReadScoreboard(path) ?? throw new InvalidOperationException("Missing real replay scoreboard.");
@@ -1118,12 +1249,22 @@ internal static class Program
                 "Imported replay supplies exact BXP and duplicate file content is stored only once");
         }
         string? originalGamePath = null;
-        var app = new WaterQuality.App();
+        if (language != null)
+        {
+            WaterQuality.Properties.Settings.Default.Language = language;
+            WaterQuality.Properties.Settings.Default.ShipNameLanguage = language;
+        }
+        var app = new WaterQuality.App(isolatedPreview: true);
         app.InitializeComponent();
         bool observed = false;
         bool mainSummary = false;
         bool clicked = false;
-        int grids = 0;
+        int grids = 0, completed = 0;
+        var samples = new List<long>(cycles);
+        var closedReports = new List<WeakReference<Window>>(cycles);
+        long managedAfterFirst = 0, managedAfterLast = 0, privateAfterCollection = 0;
+        int reportsStillAlive = 0;
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
         string? mc = owner.Contribution?.ToString("N0");
         Color? summaryMcColor = null;
         TextBlock? McCard(WrapPanel panel) => panel.Children.OfType<Border>().Select(card => card.Child)
@@ -1143,14 +1284,41 @@ internal static class Program
                 if (!clicked && main.FindName("CurrentReplayMetrics") is WrapPanel mainMetrics &&
                     labels.All(value => HasVisibleCell(mainMetrics, value)))
                 {
-                    if (main.FindName("CurrentReplayBanner") is FrameworkElement header)
+                    if (capture && main.FindName("CurrentReplayBanner") is FrameworkElement header)
                         SavePreview(header, "water-quality-summary.png");
                     summaryMcColor = (McCard(mainMetrics)?.Foreground as SolidColorBrush)?.Color;
                     mainSummary = clicked = true;
                     app.Dispatcher.BeginInvoke(() =>
                     {
-                        ((Button)main.FindName("OpenCurrentReplayButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        app.Shutdown(observed && grids == board.Players.Length ? 0 : 1);
+                        var open = (Button)main.FindName("OpenCurrentReplayButton");
+                        for (int i = 0; i < cycles; i++)
+                        {
+                            observed = false;
+                            grids = 0;
+                            deadline.Restart();
+                            timer.Start();
+                            open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            if (!observed || grids != board.Players.Length) break;
+                            completed++;
+                            process.Refresh();
+                            samples.Add(process.PrivateMemorySize64);
+                            if (i == 0 && cycles > 1)
+                                managedAfterFirst = app.Dispatcher.Invoke(() => GC.GetTotalMemory(true),
+                                    System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                        }
+                        app.Dispatcher.BeginInvoke(() =>
+                        {
+                            if (cycles > 1)
+                            {
+                                managedAfterLast = GC.GetTotalMemory(true);
+                                GC.WaitForPendingFinalizers();
+                                managedAfterLast = GC.GetTotalMemory(true);
+                                reportsStillAlive = closedReports.Count(reference => reference.TryGetTarget(out _));
+                                process.Refresh();
+                                privateAfterCollection = process.PrivateMemorySize64;
+                            }
+                            app.Shutdown(completed == cycles ? 0 : 1);
+                        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                     });
                 }
                 var dialog = app.Windows.OfType<Window>().FirstOrDefault(window => window.Owner == main && window.IsVisible);
@@ -1168,12 +1336,16 @@ internal static class Program
                             mcInk.Color == summaryMcColor && tables.Any(table => HasVisibleCell(table, mc, mcInk.Color));
                     }
                     grids = tables.Sum(grid => grid.Items.Count);
-                    if (observed && grids == board.Players.Length)
+                    if (capture && observed && grids == board.Players.Length)
                         SaveReportPreview(dialog);
                 }
                 if ((!observed || grids != board.Players.Length) && deadline.Elapsed < TimeSpan.FromSeconds(20)) return;
                 timer.Stop();
-                dialog?.Close();
+                if (dialog != null)
+                {
+                    closedReports.Add(new WeakReference<Window>(dialog));
+                    dialog.Close();
+                }
                 if (!clicked) app.Shutdown(1);
             };
             timer.Start();
@@ -1184,6 +1356,8 @@ internal static class Program
             Check(code == 0 && mainSummary, $"The main window and linked battle report both show damage, BXP, PR and all {grids} rows");
             Console.WriteLine($"Main summary and automatically linked report, {grids} rows. Damage {labels[0]}, BXP {labels[1]}, PR {labels[2]}, credits {labels[3]}, kills {labels[4]}.");
             if (mc != null) Console.WriteLine($"MC {mc} uses {summaryMcColor} in both cards and the table.");
+            if (cycles > 1)
+                Console.WriteLine($"Report open/close cycles={completed}; private bytes after first={samples[0]}, last={samples[^1]}, peak={samples.Max()}, after collection={privateAfterCollection}; managed after first/last={managedAfterFirst}/{managedAfterLast}; closed windows still alive={reportsStillAlive}");
         }
         finally
         {
@@ -1331,7 +1505,7 @@ internal static class Program
         static string Digest(string[][][] rows) => Convert.ToHexString(SHA256.HashData(
             Encoding.UTF8.GetBytes(Newtonsoft.Json.JsonConvert.SerializeObject(rows))));
         using var reader = query.ExecuteReader();
-        int battles = 0, players = 0;
+        int battles = 0, players = 0, nativeHits = 0;
         while (reader.Read())
         {
             var raw = reader.GetString(0);
@@ -1341,6 +1515,12 @@ internal static class Program
                 : token.ToObject<string[][][]>()!;
             var expected = original.Select(team => team.Select(row => HistoryRow.FromCells(row).Cells()).ToArray()).ToArray();
             var loaded = HistoryStore.Decode(raw);
+            if (NativeHistoryRows.TryDecode(raw, out var nativeRows))
+            {
+                nativeHits++;
+                Check(JToken.DeepEquals(JToken.FromObject(nativeRows), JToken.FromObject(HistoryStore.DecodeManaged(raw))),
+                    "Native history cells changed");
+            }
             Check(JToken.DeepEquals(JToken.FromObject(expected), JToken.FromObject(loaded)), "Snapshot cells changed");
             hashes.Add(reader.GetString(1), Digest(expected));
             battles++;
@@ -1355,7 +1535,8 @@ internal static class Program
             Check(snapshot != null && hashes.Remove(path, out var expectedHash) && Digest(snapshot.Rows) == expectedHash,
                 "Tracker snapshot changed");
         Check(hashes.Count == 0, "Missing tracker snapshots");
-        Console.WriteLine($"Matched snapshots={battles} player rows={players}");
+        Check(nativeHits > 0, "No native history snapshot was compared");
+        Console.WriteLine($"Matched snapshots={battles} player rows={players}, Rust={nativeHits}");
     }
 
     private static void VerifyEncounterHistory()
@@ -1447,8 +1628,16 @@ internal static class Program
             "Decode the clock, player, ship, side, channel and Unicode text independently");
         Check(ReplayChat.Decode(float.NaN, payload, names) == null &&
             ReplayChat.Decode(10, payload.AsSpan(..^1), names) == null, "Reject invalid timestamps and incomplete replay payloads");
-        payload[17] = (byte)'x';
-        Check(ReplayChat.Decode(10, payload, names) == null, "Ignore unrelated replay entity messages");
+        var ignored = (byte[])payload.Clone();
+        ignored[17] = (byte)'x';
+        if (NativeChatFields.TryRead([new(8, 82.5f, payload), new(8, float.NaN, payload),
+            new(8, 10, ignored)], out var fields))
+        {
+            Check(fields is [{ Index: 0, Sender: 42, Channel: ReplayChat.Channel.Team } parsed] &&
+                body.AsSpan().SequenceEqual(payload.AsSpan(parsed.Offset, parsed.Length)),
+                "Native chat keeps the exact payload, filtering malformed messages in order");
+        }
+        Check(ReplayChat.Decode(10, ignored, names) == null, "Ignore unrelated replay entity messages");
     }
 
     private static void VerifyAdaptiveDownload(string root)
@@ -1831,9 +2020,18 @@ internal static class Program
         Check(TestShips.ReadCache(file) == null, "Ignore corrupt catalog");
     }
 
-    private static void VerifyInstalledCatalog(string folder, string older, string newer)
+    private static void VerifyInstalledCatalog(string folder, string older, string newer, bool verifyDiskCache)
     {
         var empty = TestShips.Bundled with { Ids = System.Collections.Frozen.FrozenSet<string>.Empty };
+        foreach (string build in new[] { older, newer })
+        {
+            var managed = GameShipCatalog.ReadManaged(folder, build);
+            Check(NativeShipCatalog.TryRead(folder, build, out var rust) && rust != null &&
+                managed.Count == rust.Count && managed.All(row => rust.TryGetValue(row.Key, out var ship) &&
+                    row.Value == (ship with { NativeDisposition = null }) &&
+                    ship.NativeDisposition == TestShips.ManagedDisposition(row.Key, row.Value)),
+                $"Rust and C# installed ship catalogs match for {build}");
+        }
         var before = TestShips.Merge(empty, older, GameShipCatalog.Read(folder, older));
         var after = TestShips.Update(folder, before);
         Check(after.Stamp.StartsWith(newer + "-"), "Detect installed update");
@@ -1848,6 +2046,7 @@ internal static class Program
                 released.ToHashSet().SetEquals(["3539940816", "3518969840", "3542070992", "3529455312", "3539908432", "3543054320"]) &&
                 after.Mask("3488528080", false), "15.10 to 15.11 transitions");
         }
+        if (!verifyDiskCache) return;
         var timer = System.Diagnostics.Stopwatch.StartNew();
         TestShips.RefreshAsync(folder).GetAwaiter().GetResult();
         var loaded = TestShips.Current;
@@ -1863,6 +2062,735 @@ internal static class Program
         TestShips.RefreshAsync(folder).GetAwaiter().GetResult();
         Check(loaded.Ids.SetEquals(TestShips.Current.Ids) && loaded.Stamp == TestShips.Current.Stamp, "Reload disk cache");
         Console.WriteLine($"Reload {timer.Elapsed.TotalMilliseconds:F2} ms");
+    }
+
+    private static async Task<bool> VerifyPublicStatsTransport(bool vortex)
+    {
+        Environment.SetEnvironmentVariable("WATER_QUALITY_NATIVE_HTTP", null);
+        Check(!NativeStatsHttp.IsVerifiedPublicRoute(new Uri("https://clans.worldofwarships.asia:444/api/search/autocomplete/")) &&
+            !NativeStatsHttp.IsVerifiedPublicRoute(new Uri("https://clans.worldofwarships.asia/api/other/1/")) &&
+            !NativeStatsHttp.IsVerifiedPublicRoute(new Uri("https://vortex.worldofwarships.asia/api/accounts/1/private/")),
+            "Other services and ports remain on the existing default transport");
+        using var managed = new HttpClient { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 8_000_000 };
+        managed.DefaultRequestHeaders.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
+        var outcomes = await Task.WhenAll(new[] {Server.ASIA, Server.EU, Server.NA, Server.CN, Server.RU}.Select(async region =>
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(26));
+            string host = ServerExt.GetFullUrlStringByServer(region);
+            string url = vortex ? $"https://vortex.{host}/api/accounts/search/WQProbe91"
+                : $"https://clans.{host}/api/search/autocomplete/?search=test&type=clans";
+            Check(NativeStatsHttp.IsVerifiedPublicRoute(new Uri(url)), "Public regional route is enabled for direct Rust requests");
+            async Task<(int? Code, JTokenType? Shape, string? Issue)> Read(bool native)
+            {
+                try
+                {
+                    using var response = native
+                        ? await NativeStatsHttp.Get(url, false, true, timeout.Token)
+                        : await managed.GetAsync(url, timeout.Token);
+                    if (response == null) return (null, null, "managed route");
+                    var shape = response.IsSuccessStatusCode
+                        ? (JTokenType?)JToken.Parse(await response.Content.ReadAsStringAsync(timeout.Token)).Type : null;
+                    return ((int)response.StatusCode, shape, null);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException)
+                {
+                    return (null, null, ex.GetType().Name);
+                }
+            }
+            var reference = await Read(false);
+            var migrated = await Read(true);
+            bool matched = reference.Code == 200 && migrated == reference && reference.Shape != null;
+            return (region, reference, migrated, matched);
+        }));
+        foreach (var result in outcomes)
+            Console.WriteLine($"{result.region}: managed={result.reference}, Rust={result.migrated}, matched={result.matched}");
+        return outcomes.All(result => result.matched);
+    }
+
+    private static async Task VerifyNativeStatsHttp()
+    {
+        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(35));
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        string url = $"http://{listener.LocalEndpoint}";
+        var attempts = new Dictionary<string, int>();
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = Task.Run(async () =>
+        {
+            while (!budget.IsCancellationRequested)
+            {
+                using var peer = await listener.AcceptTcpClientAsync(budget.Token);
+                using var stream = peer.GetStream();
+                using var reader = new StreamReader(stream);
+                string? request = await reader.ReadLineAsync(budget.Token);
+                if (request == null) continue;
+                string path = request.Split(' ')[1];
+                bool ajax = false, agent = false;
+                while (await reader.ReadLineAsync(budget.Token) is { Length: > 0 } header)
+                {
+                    ajax |= header.Equals("X-Requested-With: XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
+                    agent |= header.Equals("User-Agent: WaterQuality/Test", StringComparison.OrdinalIgnoreCase);
+                }
+                attempts[path] = attempts.GetValueOrDefault(path) + 1;
+                const string payload = "{\"message\":\"戰績\"}";
+                var body = Encoding.UTF8.GetBytes(payload);
+                string status, headers = "";
+                switch (path)
+                {
+                    case "/shared":
+                        status = request.StartsWith("POST ", StringComparison.Ordinal) ? "302 Found" : "405 Method Not Allowed";
+                        headers = "Location: /result\r\n";
+                        break;
+                    case "/shared-ok":
+                        status = request.StartsWith("POST ", StringComparison.Ordinal) ? "200 OK" : "405 Method Not Allowed";
+                        break;
+                    case "/shared-empty":
+                        Check(request.StartsWith("POST ", StringComparison.Ordinal), "Shared-history watch uses POST");
+                        await stream.WriteAsync("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"u8.ToArray(), budget.Token);
+                        continue;
+                    case "/intel":
+                        status = agent && request.StartsWith("GET ", StringComparison.Ordinal) ? "200 OK" : "400 Bad Request";
+                        break;
+                    case "/cancel":
+                        // The client cancels an already active transfer.
+                        var probe = new byte[1];
+                        Check(await stream.ReadAsync(probe, budget.Token) == 0, "Cancel closes the active request");
+                        disconnected.SetResult();
+                        continue;
+                    case "/missing":
+                        status = "404 Not Found";
+                        break;
+                    case "/busy" when attempts[path] == 1:
+                        status = "503 Service Unavailable";
+                        break;
+                    case "/limit":
+                        status = "429 Too Many Requests";
+                        headers = "Retry-After: 31\r\n";
+                        break;
+                    case "/redirect":
+                        status = "302 Found";
+                        headers = "Location: /result\r\n";
+                        break;
+                    case "/handoff":
+                        status = "302 Found";
+                        // Same local listener, distinct origin. The managed transport owns the next hop.
+                        headers = $"Location: http://localhost:{((IPEndPoint)listener.LocalEndpoint).Port}/handoff-target\r\n";
+                        break;
+                    case "/large":
+                        await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                            "HTTP/1.1 200 OK\r\nContent-Length: 8000001\r\nConnection: close\r\n\r\n"), budget.Token);
+                        continue;
+                    default:
+                        status = ajax ? "200 OK" : "400 Bad Request";
+                        break;
+                }
+                await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\n{headers}" +
+                    $"Content-Type: application/json; charset=UTF-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"),
+                    budget.Token);
+                await stream.WriteAsync(body, budget.Token);
+            }
+        });
+        NetworkUtils.InitializeHttpClient();
+        try
+        {
+            Environment.SetEnvironmentVariable("WATER_QUALITY_NATIVE_HTTP", null);
+            const string expected = "{\"message\":\"戰績\"}";
+            Check(await NetworkUtils.HttpGet(url + "/result", budget.Token) == expected, "Managed baseline decodes UTF-8");
+            Environment.SetEnvironmentVariable("WATER_QUALITY_NATIVE_HTTP", "1");
+            var originalProxy = HttpClient.DefaultProxy;
+            try
+            {
+                HttpClient.DefaultProxy = new WebProxy(url);
+                Check(await NativeStatsHttp.Get("https://192.0.2.1/roster", false, true, budget.Token) == null,
+                    "Proxy routes remain with the original transport before anything is sent");
+            }
+            finally { HttpClient.DefaultProxy = originalProxy; }
+            using var native = await NativeStatsHttp.Get(url + "/result", false, true, budget.Token);
+            Check(native?.StatusCode == HttpStatusCode.OK && await native.Content.ReadAsStringAsync(budget.Token) == expected,
+                $"Actual native transport carries the existing AJAX header and UTF-8 response (status {native?.StatusCode})");
+            Check(await NetworkUtils.HttpGet(url + "/redirect", budget.Token) == expected &&
+                await NetworkUtils.HttpGet(url + "/handoff", budget.Token) == expected &&
+                await NetworkUtils.HttpGet(url + "/busy", budget.Token) == expected &&
+                (await NetworkUtils.GetJson(url + "/missing", budget.Token)).Value<string>("status") == "not_found",
+                "Original query path preserves redirects, retry and missing-account status");
+            try
+            {
+                await NetworkUtils.HttpGet(url + "/limit", budget.Token);
+                throw new Exception("Ignored Retry-After");
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.ServiceUnavailable) { }
+            try
+            {
+                using var tooLarge = await NativeStatsHttp.Get(url + "/large", false, true, budget.Token);
+                throw new Exception("Accepted an oversized response");
+            }
+            catch (HttpRequestException ex) when (ex.Message.Contains("buffer limit", StringComparison.Ordinal)) { }
+            using (var shared = await NativeStatsHttp.Request(url + "/shared", NativeStatsHttp.Service.SharedHistory, "", budget.Token))
+                Check(shared?.StatusCode == HttpStatusCode.Found, "Shared history POST was sent once and did not follow redirects");
+            using (var shared = await NativeStatsHttp.Request(url + "/shared-ok", NativeStatsHttp.Service.SharedHistory, "", budget.Token))
+                Check(shared?.StatusCode == HttpStatusCode.OK && await shared.Content.ReadAsStringAsync(budget.Token) == expected,
+                    "Shared-history load preserves the POST response body");
+            using (var shared = await NativeStatsHttp.Request(url + "/shared-empty", NativeStatsHttp.Service.SharedHistory, "", budget.Token))
+                Check(shared?.StatusCode == HttpStatusCode.NoContent, "Shared-history watch preserves an empty successful reply");
+            Check(NativeStatsHttp.IsVerifiedRoute(new Uri("https://water-quality-recent.water-quality-usage.workers.dev/v1/asia/1?days=30&watch=1"),
+                NativeStatsHttp.Service.SharedHistory, false) &&
+                NativeStatsHttp.IsVerifiedRoute(new Uri("https://api.battleintel.net/GlobalReports/Player/1/Month/2026-12"),
+                NativeStatsHttp.Service.OnlineRecent, false), "Verified service paths are selected by default");
+            using (var intel = await NativeStatsHttp.Request(url + "/intel", NativeStatsHttp.Service.OnlineRecent, "WaterQuality/Test", budget.Token))
+                Check(intel?.StatusCode == HttpStatusCode.OK && await intel.Content.ReadAsStringAsync(budget.Token) == expected,
+                    "Recent-history GET carries the original application user-agent");
+            using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(budget.Token);
+            cancelled.CancelAfter(250);
+            try
+            {
+                await NetworkUtils.HttpGet(url + "/cancel", cancelled.Token);
+                throw new Exception("Ignored caller cancellation");
+            }
+            catch (OperationCanceledException) when (cancelled.IsCancellationRequested) { }
+            await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(3), budget.Token);
+        }
+        finally
+        {
+            budget.Cancel();
+            try { await server; }
+            catch (OperationCanceledException) when (budget.IsCancellationRequested) { }
+        }
+        Check(attempts.GetValueOrDefault("/limit") == 1 && attempts.GetValueOrDefault("/busy") == 2 &&
+              attempts.GetValueOrDefault("/cancel") == 1 && attempts.GetValueOrDefault("/shared") == 1 &&
+              attempts.GetValueOrDefault("/result") == 3 && attempts.GetValueOrDefault("/handoff") == 1 &&
+              attempts.GetValueOrDefault("/handoff-target") == 1 && attempts.GetValueOrDefault("/shared-ok") == 1 &&
+              attempts.GetValueOrDefault("/shared-empty") == 1, "Single request owner and expected retry count");
+        await VerifySlowFleet();
+        Console.WriteLine("Native HTTP passed: roster and fleet, shared-history POST, recent-history GET, redirects, failures and cancellation");
+    }
+
+    private static void VerifyNativeSqliteWrites()
+    {
+        var root = Directory.CreateTempSubdirectory("water-sql-write-");
+        try
+        {
+            string file = Path.Combine(root.FullName, "test.db");
+            using var db = HistoryStore.Open(file, false);
+            using var command = db.CreateCommand();
+            command.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE data(name TEXT PRIMARY KEY COLLATE NOCASE, count INTEGER CHECK(count>=0), note TEXT)";
+            command.ExecuteNonQuery();
+            using var transaction = db.BeginTransaction();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT INTO data VALUES($name,$count,$note)";
+            command.Parameters.AddWithValue("$note", "艦艇🚢\0尾端");
+            command.Parameters.AddWithValue("$count", 9_007_199_254_740_993L);
+            command.Parameters.AddWithValue("$name", "First");
+            Check(NativeSqlite.TryWrite(command) == 1, "Rust wrote on the existing SQLite transaction");
+            command.Parameters["$name"].Value = "Abort";
+            command.Parameters["$count"].Value = -1L;
+            try
+            {
+                NativeSqlite.TryWrite(command);
+                throw new Exception("Rust accepted an invalid value");
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19) { }
+            transaction.Rollback();
+            command.Transaction = null;
+            command.Parameters.Clear();
+            command.CommandText = "SELECT count(*) FROM data";
+            Check((long)command.ExecuteScalar()! == 0, "Host rollback discards native writes");
+
+            command.CommandText = "INSERT OR IGNORE INTO data VALUES($name,$count,$note)";
+            command.Parameters.AddWithValue("$note", "艦艇🚢\0尾端");
+            command.Parameters.AddWithValue("$count", 9_007_199_254_740_993L);
+            command.Parameters.AddWithValue("$name", "First");
+            Check(NativeSqlite.TryWrite(command) == 1, "Rust committed a text and integer row");
+            command.Parameters["$name"].Value = "first";
+            Check(NativeSqlite.TryWrite(command) == 0, "NOCASE conflict uses the existing SQLite index");
+            command.Parameters["$name"].Value = "Second";
+            command.Parameters["$note"].Value = DBNull.Value;
+            Check(NativeSqlite.TryWrite(command) == 1, "Rust writes null as SQL NULL");
+            using var read = HistoryStore.Open(file, true);
+            using var query = read.CreateCommand();
+            query.CommandText = "SELECT count, note FROM data ORDER BY name";
+            using var reader = query.ExecuteReader();
+            Check(reader.Read() && reader.GetInt64(0) == 9_007_199_254_740_993L && reader.GetString(1) == "艦艇🚢\0尾端"
+                && reader.Read() && reader.IsDBNull(1) && !reader.Read(), "Existing C# reader sees identical data in WAL");
+            using var readOnly = read.CreateCommand();
+            readOnly.CommandText = "DELETE FROM data WHERE name=$name";
+            readOnly.Parameters.AddWithValue("$name", "First");
+            try
+            {
+                NativeSqlite.TryWrite(readOnly);
+                throw new Exception("Rust ignored the read-only connection");
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 8) { }
+            using var writer = HistoryStore.Open(file, false);
+            using var writerLock = writer.BeginTransaction();
+            Check(NativeSqlite.TryWrite(command) == null, "Contention returns to managed lock wait");
+            writerLock.Rollback();
+
+            using var full = db.CreateCommand();
+            full.CommandText = "PRAGMA page_count";
+            long pages = (long)full.ExecuteScalar()!;
+            full.CommandText = $"PRAGMA max_page_count={pages}";
+            Check((long)full.ExecuteScalar()! == pages, "Simulated disk capacity");
+            command.Parameters["$name"].Value = "DiskFull";
+            command.Parameters["$note"].Value = new string('x', 1_000_000);
+            try
+            {
+                NativeSqlite.TryWrite(command);
+                throw new Exception("Rust accepted a write beyond disk capacity");
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 13) { }
+            full.CommandText = "SELECT count(*) FROM data";
+            Check((long)full.ExecuteScalar()! == 2, "Disk full preserves committed data");
+        }
+        finally { root.Delete(recursive: true); }
+        Console.WriteLine("Native SQLite writes: shared transaction, rollback, WAL, exact values, constraints, read-only, lock fallback and disk-full passed");
+    }
+
+    private static void VerifyNativeTeamAnalysis()
+    {
+        static Player Row(string name, double rate, double battles, string relation = "1") =>
+            new(name, Server.ASIA, relation, "-1") { AccountWinrate = rate, WeightedWinrate = rate, Battles = battles };
+        var battle = new Battlefield("history", DateTimeOffset.UtcNow,
+            [Row("Boundary", 0, 4), Row("Alpha", 0.56, 10), Row("Bravo", 0.61, 11),
+                Row("Unrated", 0.72, 0), Row(":bot:", 0.88, 10, "2")], archived: true);
+        double[] rates = battle.Allies.Select(Battlefield.ChartWinrate).Where(rate => rate >= 0).ToArray();
+        Check(rates.Length == 3 && rates.Contains(0), "Valid zero and prior chart coverage");
+        const double sigma = 0.025;
+        var grid = new double[100];
+        for (int i = 1; i < grid.Length; i++) grid[i] = grid[i - 1] + 0.01;
+        var native = new double[grid.Length];
+        Check(NativeStatistics.TryWinrateDensity(rates, grid, sigma, native), "Rust density export");
+        var curves = battle.GetPlayersKDEForPlot(0, 1);
+        Check(curves[0].Length == grid.Length && curves[1].Length == 0, "Chart keeps missing teams empty");
+        double normal = 1.0 / Math.Sqrt(2 * Math.PI * sigma * sigma);
+        for (int i = 0; i < grid.Length; i++)
+        {
+            double expected = rates.Sum(rate =>
+            {
+                double delta = rate - grid[i];
+                return 1.0 / rates.Length * normal * Math.Exp(-delta * delta / (2 * sigma * sigma));
+            });
+            Check(Math.Abs(native[i] - expected) < 1e-12 && curves[0][i].X == grid[i] &&
+                curves[0][i].Y is double density && Math.Abs(density - expected) < 1e-12, "Chart density point parity");
+        }
+        Check(!NativeStatistics.TryWinrateDensity([double.NaN], grid, sigma, native), "Invalid rates fall back");
+        Check(NativeStatistics.AnalysisTeam([0.8, 0, 0.2, 0.4], [0, 40000]) is
+            { Mean: 0.35000000000000003, Median: 0.30000000000000004, MeanDamage: 20000 },
+            "Rust team summary sorts rates and preserves zero damage");
+        Check(NativeStatistics.AnalysisTeam([], [20]) is { Mean: null, Median: null, MeanDamage: 20 } &&
+            NativeStatistics.AnalysisTeam([], []) is { Mean: null, Median: null, MeanDamage: null } &&
+            NativeStatistics.AnalysisTeam([double.NaN], []) == null, "Team summary distinguishes missing and invalid values");
+        Check(Battlefield.AnalyzeTeam(battle.Allies) is { Players: 4, Rated: 3, Median: 0.56, MeanDamage: null },
+            "Battle summary excludes unavailable ratings through the original chart entry");
+        Check(NativeStatistics.WinratePositions([1, 0, 1, 0, 1], 7, true) is { } ranked &&
+            ranked.SequenceEqual([0d, -1d, 3.5d, -1d, 7d]), "Position ranked players across the host chart");
+        Check(NativeStatistics.WinratePositions([0, 1, 0], 7, true) is { } single &&
+            single.SequenceEqual([-1d, 3.5d, -1d]), "A single visible player stays centered");
+        Check(NativeStatistics.WinratePositions([1, 0, 1], 7, false) is { } fixedSlots &&
+            fixedSlots.SequenceEqual([0d, -1d, 2d]), "Class-group positions retain unavailable rows as gaps");
+        Check(battle.GetPlayersForPlot(5)[0].Count == rates.Length &&
+            battle.GetPlayersForPlot(3)[0].Count == battle.Allies.Count, "Existing chart entry preserves ranked and fixed slot lengths");
+        Check(NativeStatistics.TrySnapshotDate("2024-02-29", out var leap) && leap == new DateOnly(2024, 2, 29) &&
+            NativeStatistics.TrySnapshotDate("1900-02-29", out var invalid) && invalid == null &&
+            NativeStatistics.SnapshotWindow(10, 100, 10, false) == 2 &&
+            NativeStatistics.SnapshotWindow(10, 100, 10, true) == 1,
+            "Legacy date and partial-window decisions use Rust");
+        Console.WriteLine("Rust chart density, positions, team summaries and snapshot windows matched the managed calculations");
+    }
+
+    private static void VerifyNativeWindowsUpdate()
+    {
+        string releaseTag = "v2.6.0";
+        string digest = "sha256:" + new string('a', 64);
+        string asset = $"https://github.com/{ApplicationUpdate.Repository}/releases/download/{releaseTag}/water-quality-windows-x64.zip";
+        var release = new JObject
+        {
+            ["tag_name"] = releaseTag,
+            ["draft"] = false,
+            ["assets"] = new JArray(new JObject
+            {
+                ["name"] = "water-quality-windows-x64.zip",
+                ["digest"] = digest,
+                ["size"] = 1200,
+                ["browser_download_url"] = asset
+            })
+        };
+        var projection = NativeStatistics.UpdateManifest(release.ToString());
+        var current = new Version(2, 5, 18);
+        Check(projection != null && ApplicationUpdate.Select(projection, current, false) is { Bytes: 1200 } &&
+            ApplicationUpdate.Select(projection, current, false) == ApplicationUpdate.Select(release, current, false),
+            "Native update metadata works through the original package selector");
+        Check(NativeStatistics.UpdateManifest("""{"tag_name":"v2.6.0","assets":[{"size":"1200"}]}""") == null,
+            "Nonstandard size tokens fall back to the existing metadata reader");
+        var invalid = (JObject)projection!.DeepClone();
+        ((JArray)invalid["assets"]!)[0]!["browser_download_url"] = "https://example.invalid/package.zip";
+        bool rejected = false;
+        try { ApplicationUpdate.Select(invalid, current, false); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected, "Package URLs still require the original validation");
+
+        var plan = NativeStatistics.UpdateRanges(50, 351, 3);
+        Check(plan != null && plan.SequenceEqual(new NativeStatistics.UpdateRange[] { new(50,149), new(150,249), new(250,350) }),
+            "Uneven parallel ranges preserve both endpoints");
+        long[] sizes = [100, 13, 101];
+        Check(NativeStatistics.UpdatePrefix(50, 351, 100, sizes) == ApplicationUpdate.ContiguousPrefix(50, 100, sizes)
+            && NativeStatistics.UpdatePrefix(50, 351, 100, [0, 100, 101]) == 50,
+            "Resume only from contiguous bytes when segments finish out of order");
+        foreach (bool running in new[] { false, true })
+        foreach (bool seen in new[] { false, true })
+        foreach (int stopped in new[] { 0, 1, 2 })
+            Check(NativeWindowsStartup.Watch(running, seen, stopped) == GameStartup.DecideWatchStepManaged(running, seen, stopped),
+                "Native game watcher transition matches the managed fallback");
+        Check(NativeWindowsStartup.Launcher(true, false, true) == NativeWindowsStartup.ReplayLauncher.RecordedBuild &&
+            NativeWindowsStartup.Launcher(true, false, false) == NativeWindowsStartup.ReplayLauncher.Root &&
+            NativeWindowsStartup.Launcher(false, true, false) == NativeWindowsStartup.ReplayLauncher.MissingBuild &&
+            NativeWindowsStartup.Launcher(false, false, false) == NativeWindowsStartup.ReplayLauncher.Root,
+            "The replay launcher requires the recorded build when other numbered builds exist");
+        Console.WriteLine("Native update manifest, segmented download plan and Windows startup policy matched");
+    }
+
+    private static void VerifyNativeReplayPolicy()
+    {
+        long ticks = new DateTime(2026, 12, 16, 7, 0, 0, DateTimeKind.Utc).Ticks;
+        var changes = new NativeReplayPolicy.Observation[]
+        {
+            new(500, ticks, 500, ticks),
+            new(501, ticks, 500, ticks),
+            new(500, ticks + 1, 500, ticks),
+            new(500, ticks, -1, -1)
+        };
+        var reuse = new byte[changes.Length];
+        Check(NativeReplayPolicy.TryReuse(changes, changes.Length, reuse) &&
+            reuse.SequenceEqual(new byte[] { 1, 0, 0, 0 }), "Native index compares lengths and ticks exactly");
+        Check(NativeReplayPolicy.ParseRevision(changes[0].Revision) == (500, ticks) &&
+            NativeReplayPolicy.ParseRevision(changes[0].Revision.ToLowerInvariant()) == (-1, -1),
+            "Persisted revision strings retain the old canonical format");
+
+        long normal = ticks + 45 * TimeSpan.TicksPerSecond, shortRetry = ticks + 2 * TimeSpan.TicksPerSecond;
+        long? Poll(long deadline, bool changed) => NativeReplayPolicy.Arena(NativeReplayPolicy.ArenaAction.Poll, ticks, deadline, changed);
+        long? Inspect(bool onlyNew, bool same) => NativeReplayPolicy.Arena(NativeReplayPolicy.ArenaAction.Inspect, 0, 0, onlyNew, same);
+        long? Retry(bool onlyNew, bool same) => NativeReplayPolicy.Arena(NativeReplayPolicy.ArenaAction.Retry, ticks, 0, onlyNew, same);
+        Check(Poll(normal, false) == 0 && Poll(normal, true) == normal && Poll(ticks, false) == normal,
+            "Replay changes wake polling before the 45-second deadline");
+        Check(Inspect(true, true) == 0 && Inspect(true, false) == 1 && Inspect(false, true) == 1 &&
+            Retry(true, false) == shortRetry && Retry(true, true) == 0 && Retry(false, false) == 0,
+            "Previously accepted stamps are skipped only for automatic lookup, and an incomplete write gets one short retry");
+        var timestamps = Enumerable.Range(0, 520).Select(i => (long)(i * 11 % 23)).ToArray();
+        foreach (int limit in new[] { 8, 64 })
+            Check(NativeStatistics.ExpiringQueries(timestamps, limit) is { } expires &&
+                expires.SequenceEqual(Enumerable.Range(0, timestamps.Length).OrderBy(i => timestamps[i]).Take(limit)),
+                "The earliest fleet or account query deadlines preserve order when expiries tie");
+
+        string temp = Directory.CreateTempSubdirectory("water-replay-index-").FullName;
+        var replayDirectory = Directory.CreateDirectory(Path.Combine(temp, "replays"));
+        string one = Path.Combine(replayDirectory.FullName, "one.wowsreplay");
+        string two = Path.Combine(replayDirectory.FullName, "two.wowsreplay");
+        string bad = Path.Combine(replayDirectory.FullName, "bad.wowsreplay");
+        string db = Path.Combine(temp, "cache.db");
+        string alternate = Directory.CreateDirectory(Path.Combine(temp, "alternate", "replays")).Parent!.FullName;
+        const string header = """
+            {"dateTime":"03.12.2026 22:02:00","playerName":"PlayerOne","mapDisplayName":"Map","vehicles":[{"id":271,"shipId":3539940816,"relation":0,"name":"PlayerOne"}]}
+            """;
+        try
+        {
+            WriteReplay(one, header);
+            WriteReplay(two, header.Replace("PlayerOne", "PlayerTwo"));
+            WriteReplay(bad, "{}");
+            var baseline = ReplayCatalog.Scan(temp, db);
+            Check(baseline.Count == 2 && ReplayCatalog.Scan(temp, db).SequenceEqual(baseline), "Cold and warm scans preserve replay results");
+            var restored = NativeStatistics.PersistedReplayHeaders(Newtonsoft.Json.JsonConvert.SerializeObject(baseline));
+            Check(restored != null && restored.SequenceEqual(baseline), "Stored replay headers round-trip through Rust");
+            ReplayCatalog.Scan(alternate);
+            Check(ReplayCatalog.Scan(temp, db).SequenceEqual(baseline), "SQLite cache reload works after switching replay roots");
+            File.Delete(two);
+            WriteReplay(one, header.Replace("\"Map\"", "\"NewMap\"", StringComparison.Ordinal));
+            WriteReplay(bad, header.Replace("PlayerOne", "PlayerThree"));
+            var refreshed = ReplayCatalog.Scan(temp, db);
+            Check(refreshed.Count == 2 && refreshed.Any(row => row.Path == one && row.Map == "NewMap") &&
+                refreshed.Any(row => row.Path == bad && row.Player == "PlayerThree") &&
+                refreshed.All(row => row.Path != two), "Changed, removed and repaired replays refresh correctly");
+        }
+        finally { Directory.Delete(temp, recursive: true); }
+        var oldSection = new NativeStatistics.SettingsSection("Legacy.Properties.Settings", true, ["RecordEncounters"]);
+        Check(NativeStatistics.SelectSettingsSection([new("Unrelated.Properties.Settings", true, ["Language"]),
+                oldSection with { InDefaultNamespace = false }, oldSection]) is { Index: 2 } &&
+            NativeStatistics.SelectSettingsSection([oldSection, oldSection with { Name = "Other.Properties.Settings" }]) is { Index: null },
+            "Native settings detection identifies one legacy section and rejects ambiguity");
+        Console.WriteLine("Native replay index, arena scheduling, query expiry and settings selection matched");
+    }
+
+    private static void VerifyNativeReplayMetadata(string path)
+    {
+        using var file = new BinaryReader(File.OpenRead(path));
+        Check(file.ReadUInt32() == 0x11343212 && file.ReadUInt32() > 0, "Replay metadata fixture framing");
+        int length = file.ReadInt32();
+        Check(length is > 0 and <= FileUtils.MaxArenaBytes, "Replay metadata fixture size");
+        var header = NativeStatistics.ReplayMetadata(file.ReadBytes(length));
+        var managed = FileUtils.ReadCatalogHeader(path, out var managedArenaId, useNative: false);
+        var indexed = FileUtils.ReadCatalogHeader(path, out var indexedArenaId);
+        Check(header != null && header == managed && indexed == managed && indexedArenaId == managedArenaId,
+            "Native replay metadata matches the original catalog and preserves the game log lookup key");
+        var vehicles = (JArray)FileUtils.ReadReplayArenaInfo(path)["vehicles"]!;
+        var speakers = ReplayChat.TryReadSpeakers(vehicles);
+        Check(speakers != null && speakers.SequenceEqual(ReplayChat.ReadSpeakersManaged(vehicles)), "Native speaker map matches the replay roster");
+
+        var duplicates = JArray.Parse("""
+            [{"id":100,"name":"Self","shipId":18,"relation":0},{"id":100,"name":"Duplicate","shipId":19,"relation":2},
+            {"id":101,"name":"小隊","shipId":"022","relation":1},{"id":102,"name":"Unknown","relation":9},{"name":"Missing ID","relation":1}]
+            """);
+        Check(ReplayChat.TryReadSpeakers(duplicates) is { Count: 3 } mapped &&
+            mapped.SequenceEqual(ReplayChat.ReadSpeakersManaged(duplicates)) &&
+            mapped[100].Side == ReplayChat.Side.Self && mapped[102].Side == ReplayChat.Side.Unknown,
+            "Native speakers preserve the first ID, relation and recorded ship ID");
+
+        static JArray Row(string id, string name, int team, long primary, long fallback)
+        {
+            var fields = new JArray(Enumerable.Repeat(JValue.CreateNull(), 550));
+            fields[0] = id; fields[1] = name; fields[6] = team; fields[7] = "18"; fields[8] = fallback; fields[14] = primary;
+            return fields;
+        }
+        var platoon = new JObject
+        {
+            ["accountDBID"] = 10,
+            ["playersPublicInfo"] = new JObject
+            {
+                ["10"] = Row("10", "Ålice", 0, 8, 0),
+                ["11"] = Row("11", "Wing", 0, -1, 8),
+                ["12"] = Row("12", "wing", 0, 8, 0),
+                ["13"] = Row("13", "Enemy", 1, 8, 0),
+                ["14"] = Row("14", "Solo", 0, 0, 8)
+            }
+        };
+        var own = new ReplayChat.Speaker("ålice", "18", ReplayChat.Side.Self);
+        var members = ReplayChat.TryDivisionMembers(platoon, own);
+        Check(members != null && members.SequenceEqual(new[] { "Ålice", "Wing" }) &&
+            members.SequenceEqual(ReplayChat.DivisionMembersManaged(platoon, own)),
+            "Native platoon honors ordinal ignore-case, first group field and distinct ally names");
+        ((JArray)platoon["playersPublicInfo"]!["13"]!)[6] = "0";
+        Check(ReplayChat.TryDivisionMembers(platoon, own) == null &&
+            ReplayChat.DivisionMembers(platoon, own).SequenceEqual(members!), "Malformed team tokens retain C# comparison");
+
+        var transcript = ReplayChat.Read(path, default);
+        var reference = ReplayChat.Read(path, default, useNativeFields: false);
+        Check(transcript.Messages.Count > 0 && transcript.Messages.SequenceEqual(reference.Messages),
+            "Native speaker and platoon projection preserves the full transcript");
+        Console.WriteLine($"Replay header, {speakers!.Count} speakers and {transcript.Messages.Count} messages match C#");
+    }
+
+    private static void VerifyNativeIdentityReports()
+    {
+        var search = JArray.Parse("""
+            [{"name":"Captain2","spa_id":7},
+             {"name":"CAPTAIN","spa_id":"00042","hidden":false,"statistics":{"pvp":{"battles_count":15.5,"wins":6}}},
+             {"name":"Captain","spa_id":"13","hidden":true}]
+            """);
+        Check(NativeStatistics.TryAccountSearch(search, "Captain", out var found) &&
+            JToken.DeepEquals(found, ReplayStatsClient.ReadAccountSearchManaged(search, "Captain")) &&
+            (string?)found?["id"] == "42" && (double?)found?["battles"] == 15.5, "Exact search selects the first case-insensitive match");
+        ((JObject)search[1]!)["hidden"] = true;
+        Check(NativeStatistics.TryAccountSearch(search, "Captain", out var hidden) &&
+            (string?)hidden?["id"] == "42" && hidden?["battles"] == null, "Hidden search hits keep the ID and suppress the preview");
+        ((JObject)search[1]!)["spa_id"] = 0;
+        Check(NativeStatistics.TryAccountSearch(search, "Captain", out var noId) && noId == null,
+            "The second exact row cannot override an invalid first ID");
+        Check(NativeStatistics.TryAccountSearch(search, "No result", out var missing) && missing == null,
+            "A valid no-hit response does not require a second lookup");
+        var unicode = JArray.Parse("""[{"name":"Победа","spa_id":99}]""");
+        Check(!NativeStatistics.TryAccountSearch(unicode, "ПОБЕДА", out _) &&
+            (string?)ReplayStatsClient.ReadAccountSearchManaged(unicode, "ПОБЕДА")?["id"] == "99",
+            "Non-ASCII identity uses the original ordinal comparison");
+
+        var original = new NativeStatistics.ReportFields(1, 100.5, 2, 1500, null, 3);
+        var saved = new NativeStatistics.ReportFields(2, 0, null, null, 7, 1);
+        var unknown = saved with { Outcome = 0 };
+        var requests = new NativeStatistics.ReportSource[]
+        {
+            new(original, saved, true, true, true),
+            new(original, saved, true, true, false),
+            new(original with { Outcome = 0 }, unknown, true, true, true),
+            new(original, unknown, true, true, true),
+            new(original, saved, true, false, false),
+            new(original, null, true, true, false),
+            new(original, null, false, true, false)
+        };
+        var outcomes = NativeStatistics.ApplyCachedReports(requests);
+        Check(outcomes is { Length: 7 } && outcomes[0].Fields == new NativeStatistics.ReportFields(2, 0, 2, 1500, 7, 1) &&
+            outcomes[1].Fields == outcomes[0].Fields && outcomes[2].Fields.Outcome == 0 && outcomes[3].Fields.Outcome == 1 &&
+            outcomes[5].Fields == original, "Cached report projection preserves numeric and outcome precedence");
+        Check(outcomes!.Select(row => row.NeedsReplay).SequenceEqual(new[] { false, true, true, false, false, true, false }),
+            "Fresh, stale, missing revision and missing path use the original replay retry rules");
+
+        string[] payloads =
+        [
+            """{"Outcome":"draw","Damage":0,"Frags":null,"Experience":1200,"Planes":1,"Division":2}""",
+            """{"outcome":"win","Damage":"3"}""",
+            """{"Outcome":"loss","Damage":3.5}""",
+            """{"Outcome":"unknown"}"""
+        ];
+        var decoded = NativeStatistics.DecodeCachedReports(payloads);
+        Check(decoded is [{ Outcome: "draw", Damage: 0, Frags: null, Experience: 1200, Planes: 1, Division: 2 },
+            null, null, { Outcome: "unknown", Damage: null }] &&
+            Newtonsoft.Json.JsonConvert.DeserializeObject<ReplayPostBattle.Result>(payloads[1]) is { Outcome: "win", Damage: 3 },
+            "Cached report decoding preserves exact fields and defers older JSON to C#");
+        const string prefix = "[SysMessagesFactory] Got message: ";
+        string[] logs =
+        [
+            prefix + "{'arenaUniqueID': 00123, 'winnerTeamId': -1, 'teamId': 0, 'damage': 8, 'damage': -2, 'shipsKilled': 0}",
+            prefix + "{'arenaUniqueID':\u00a0456, 'winnerTeamId': 0, 'teamId': 1, 'damage': 9223372036854775808, 'shipsKilled': 2}",
+            prefix + "{'arenaUniqueID': 789, 'winnerTeamId': 1, 'teamId': 1, 'shipsKilled': 2147483648}",
+            prefix + "{'arenaUniqueID': 42, 'winnerTeamId': 3, 'teamId': 1}",
+            "another message: {'arenaUniqueID': 1, 'winnerTeamId': 1, 'teamId': 1}"
+        ];
+        var logRows = NativeStatistics.ReadGameLog(logs);
+        Check(logRows != null && logRows.SequenceEqual(logs.Select(ReplayOutcomes.DecodeLogLineManaged)) &&
+            logRows[0] is { Arena: "00123", Outcome: "draw", Damage: 8, Frags: 0 } &&
+            logRows[1] is { Outcome: "loss", Damage: null, Frags: 2 } &&
+            logRows[2] is { Outcome: "win", Frags: null } && logRows[3] == null && logRows[4] == null,
+            "Game-log result fields match the managed parser for draws, Unicode whitespace and invalid counters");
+        const string wideId = "4294967301";
+        var wideSearch = new JArray(new JObject { ["name"] = "Wide", ["spa_id"] = wideId });
+        Check(WoWsNumbers.UInt32Id(wideId) == null && WoWsNumbers.AccountId(wideId) == wideId &&
+            WoWsNumbers.AccountId("9007199254740992") == null &&
+            NativeStatistics.TryAccountSearch(wideSearch, "Wide", out var wide) && (string?)wide?["id"] == wideId,
+            "Wide account identities keep exact digits without widening ship identifiers");
+        var wideClan = JObject.Parse("""
+            {"status":"ok","is_hidden_statistics":false,"items":[{"id":4294967301,"season_id":12,
+             "is_hidden_statistics":false,"battles_count":1}]}
+            """);
+        Check(NativeClanSeason.Read(wideClan,12) is { } season &&
+            season.Participants.Select(NativeClanSeason.Season.Id).SequenceEqual([wideId]),
+            "Rust clan projection preserves wide player identities");
+        Console.WriteLine("Native account identity, cached report merge, stored report and game log comparisons passed");
+    }
+
+    private static void VerifyNativeAccountHistory()
+    {
+        var account = JObject.Parse("""
+            {"hidden_profile":false,"statistics":{"basic":{"karma":10},"pvp":{
+              "battles_count":3,"wins":2,"damage_dealt":9007199254740993,"original_exp":0},
+              "pvp_solo":{},"pvp_div2":{"unrecognized":5},
+              "pvp_div3":{"battles_count":1,"wins":1,"damage_dealt":5.5}}}
+            """);
+        var managed = ReplayStatsClient.ReadAccountTotalsManaged(account);
+        var native = NativeStatistics.AccountTotals(account);
+        Check(native is { Hidden: false, Karma: 10 } && native.Modes.SequenceEqual(managed.Modes) &&
+            native.Modes[0].Damage == 9007199254740993, "Native account modes preserve integer counters and zero battles");
+        Check(NativeStatistics.AccountTotals(JObject.Parse("""{"hidden_profile":true}"""))
+            is { Hidden: true, Modes.Length: 0, Karma: null }, "Hidden account has no published counters");
+        Check(NativeStatistics.AccountTotals(JObject.Parse("""{"hidden_profile":"true"}""")) == null,
+            "Non-boolean account flag reaches the managed converter");
+        var stats = (JObject)account["statistics"]!;
+        var ship = JObject.Parse("""{"battles_count":2.5,"wins":1,"damage_dealt":1800,"original_exp":null}""");
+        var roster = NativeStatistics.AccountRoster(stats, ship);
+        Check(roster != null && roster == ReplayStatsClient.ReadRosterCountersManaged(stats, ship) &&
+            roster.Solo.Battles == 0 && roster.Duo.Battles == -1 && roster.Ship.WinRate == .4 &&
+            roster.Ship.MeanXp == -1, "Live roster keeps permissive counters and distinguishes empty rows from missing stats");
+
+        var rows = new NativeStatistics.HistoryOutcomeRow[]
+        {
+            new(0, true, true, 0, 0, new(2, 8, 2)),
+            new(0, true, false, null, null, new(2, 8, 2)),
+            new(0, true, false, null, 0, new(2, 8, 2)),
+            new(1, false, false, null, null, null),
+            new(2, true, false, 100, 1, null),
+            new(3, true, false, 100, 0, new(3, 8, 2)),
+            new(4, true, false, 10.5, null, new(1, 11, 3))
+        };
+        var result = NativeStatistics.ResolveHistory(rows, selectLogs: true);
+        Check(result != null && result.Wanted.SequenceEqual(new[] { 1, 4, 6 }),
+            "Only the first eligible row for each replay key requests a log");
+        Check(result!.Merged[0] is { Outcome: null, Damage: 0, Frags: 0 } &&
+            result.Merged[1] is { Outcome: 2, Damage: 8, Frags: 2 } &&
+            result.Merged[2] is { Outcome: 2, Damage: 8, Frags: 0 } &&
+            result.Merged[3] is { Outcome: null, Damage: null, Frags: null } &&
+            result.Merged[5] is { Outcome: 3, Damage: 100, Frags: 0 } &&
+            result.Merged[6] is { Outcome: 1, Damage: 10.5, Frags: 3 },
+            "Known outcomes, draw, existing zero, and missing counters keep their precedence");
+        Check(NativeStatistics.ResolveHistory(rows, selectLogs: false) is { Wanted.Length: 0 } merged &&
+            merged.Merged.SequenceEqual(result.Merged), "After log discovery, merge without a new lookup");
+
+        long[][] snapshot =
+        [
+            [0, 0, 2, 1, 80, 9, 100, 0],
+            [4179539152, 0, 2, 1, 80, 3, 100, 0],
+            [0, 1, 1, 1, 60, 2, 90, 0],
+            [4179539152, 1, 1, 1, 60, 1, 90, 0]
+        ];
+        var expected = SharedHistory.ProjectRowsManaged(snapshot);
+        var projected = NativeStatistics.ProjectSharedHistory(snapshot);
+        Check(projected != null && expected != null && projected.Modes.SequenceEqual(expected.Modes) &&
+            projected.Ships.SequenceEqual(expected.Ships) && projected.Modes[0].Frags == 9,
+            "Shared snapshot validates totals and keeps legacy account frag counts");
+        Check(NativeStatistics.ProjectSharedHistory([.. snapshot, snapshot[1]]) == null,
+            "Shared snapshot rejects duplicate ship/mode pairs");
+        snapshot[1][4] = 81;
+        Check(NativeStatistics.ProjectSharedHistory(snapshot) == null && SharedHistory.ProjectRowsManaged(snapshot) == null,
+            "Shared snapshot rejects account/ship totals that disagree");
+        string[][] csvRows = [["資料", "", "含\"雙引號", "含\n換行"], ["\r首字元", "\u00a0=1+2", " -42", "＠全形"], ["@A1", "+5", "  文字", "NDA"]];
+        string expectedCsv = string.Concat(csvRows.Select(row => string.Join(",", row.Select(HistoryStore.CsvCell)) + "\r\n"));
+        Check(HistoryCsvWriter.FormatNative(csvRows, "\r\n") == expectedCsv,
+            "Native CSV preserves quoting, spreadsheet formula protection and Windows line endings");
+        using var csvOutput = new StringWriter { NewLine = "\r\n" };
+        var csv = new HistoryCsvWriter(csvOutput);
+        for (int i = 0; i < 25; i++) foreach (var row in csvRows) csv.Row(row);
+        csv.Flush();
+        Check(csvOutput.ToString() == string.Concat(Enumerable.Repeat(expectedCsv, 25)),
+            "CSV exports preserve input order across batch boundaries");
+        Console.WriteLine("Native account, roster, history outcome, shared snapshot and CSV comparisons passed");
+    }
+
+    private static void VerifyNativeContinuation()
+    {
+        var rows = new NativeStatistics.HistorySource[]
+        {
+            new(0, true, false, 219),  // InferredWin, Outcome, Frags, Planes, Division, MatchGroup.
+            new(1, false, true, 0),
+            new(0, false, true, 14),  // Outcome, Damage, Frags.
+            new(0, false, false, 36), // Damage and Experience take precedence from local row.
+            new(1, false, false, 2)
+        };
+        var merged = NativeStatistics.MergeHistory(rows);
+        Check(merged is [{ First: 3 }, { First: 4 }], "History native merge entry point");
+        Check(merged![0].Sources.SequenceEqual(new int?[] { 0, 0, 3, 0, 0, 3, 0, 0 }), "History field precedence");
+        Check(merged[1].Sources.SequenceEqual(new int?[] { null, 4, null, null, null, null, null, null }),
+            "Distinct compound history key");
+        var links = NativeStatistics.LinkHistory([0, 0, 1, 4], [2, 0, 3, 0, 2, 1]);
+        Check(links != null && links.Matched.SequenceEqual(new int?[] { 1, 1, 5, null }) &&
+            links.Unmatched.SequenceEqual(new[] { 0, 2 }), "First replay wins while missing replays preserve discovery order");
+
+        const string fleet = """
+            {"status":"ok","data":{"123":{"statistics":{
+              "4259231440":{"pvp_div2":{"battles_count":2,"wins":2,"original_exp":8100,"premium_exp":11500,"max_exp":3700},
+                            "pvp":{"battles_count":3,"wins":2,"damage_dealt":90000,"frags":1,"original_exp":"old","planes_killed":0}},
+              "4179539152":{"pvp":{"battles_count":1,"wins":2}},
+              "3246831056":{"pvp_solo":{"battles_count":8,"wins":0,"damage_dealt":75893}}
+            }}}}
+            """;
+        var nativeFleet = NativeFleet.Parse(fleet, "123");
+        Check(nativeFleet != null && nativeFleet.Length == 3 &&
+            nativeFleet.SequenceEqual(ReplayStatsClient.ParseFleetManaged(fleet, "123")), "Native fleet field and source order parity");
+        const string duplicate = """{"status":"ok","data":{"123":{"statistics":{"1":{"pvp":{"battles_count":1,"wins":1}},"1":{"pvp":{"battles_count":2,"wins":1}}}}}}""";
+        Check(NativeFleet.Parse(duplicate, "123") == null && ReplayStatsClient.ParseFleet(duplicate, "123").Single().Stats.Battles == 2,
+            "Duplicate ship entries retain the .NET fallback");
+        Check(NativeFleet.Parse("""{"status":"ok","data":{"123":{"hidden_profile":true,"statistics":{"1":{"pvp":{"battles_count":1,"wins":1}}}}}}""", "123")
+            is { Length: 0 }, "The native fleet projection honors account privacy");
+
+        string shipFile = Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json");
+        ShipInfoUtils.ReadShipInfoFile(shipFile);
+        var ships = ((JObject)JObject.Parse(File.ReadAllText(shipFile))["ships"]!).Properties().Select(ship => ship.Name).ToArray();
+        int comparisons = 0;
+        foreach (var language in Enum.GetValues<Language>().Where(l => l != Language.AUTO))
+        {
+            Check(ShipInfoUtils.HasNativeDisplayNames(language), $"Native ship name selection for {language}");
+            foreach (string ship in ships)
+            foreach (bool shortName in new[] { false, true })
+            {
+                Check(ShipInfoUtils.DisplayName(ship, language, shortName) ==
+                    ShipInfoUtils.DisplayName(ship, language, shortName, useNative: false),
+                    $"Ship name selection differs for {ship} {language}");
+                comparisons++;
+            }
+        }
+        Console.WriteLine($"Native history merge/link fixtures, fleet response fixtures and {comparisons} localized ship names match");
     }
 
     private static void Check(bool passed, string name)

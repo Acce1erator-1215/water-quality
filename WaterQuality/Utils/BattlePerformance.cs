@@ -21,8 +21,21 @@ namespace WaterQuality.Utils
         internal static Report Build(ReplayPostBattle.Scoreboard scoreboard, string mode, JObject? expected,
             bool developerMode = false)
         {
-            bool rate = SupportsRating(mode);
             var catalog = TestShips.Current;
+            return NativeStatistics.TryBattle(scoreboard, mode, expected, catalog, developerMode, out var report) && report != null
+                ? report : BuildManaged(scoreboard, mode, expected, catalog, developerMode);
+        }
+
+        internal static Player Mask(ReplayPostBattle.PlayerScore player) => new(player with
+        {
+            Damage = null, Spotting = null, Potential = null, Planes = null,
+            Interactions = null, AntiAirPoints = null, ObjectivePoints = null
+        }, null, null, Masked: true);
+
+        internal static Report BuildManaged(ReplayPostBattle.Scoreboard scoreboard, string mode, JObject? expected,
+            TestShips.Snapshot catalog, bool developerMode = false)
+        {
+            bool rate = SupportsRating(mode);
             bool Visible(ReplayPostBattle.PlayerScore player) => !catalog.Mask(player.Ship, developerMode);
             // Filter before computing totals and MC baselines. The original replay stays intact.
             var scored = scoreboard.Players.Where(Visible).Where(player => player.MaxHealth is > 0).ToArray();
@@ -36,14 +49,9 @@ namespace WaterQuality.Utils
                     ? scores.Sum(player => (long)player.Damage!.Value) : null;
                 var rows = roster.Select(player =>
                 {
-                    if (!Visible(player))
-                        return new Player(player with
-                        {
-                            Damage = null, Spotting = null, Potential = null, Planes = null,
-                            Interactions = null, AntiAirPoints = null, ObjectivePoints = null
-                        }, null, null, Masked: true);
+                    if (!Visible(player)) return Mask(player);
                     var rating = rate && scoreboard.Winner is int winner
-                        ? PersonalRating.Calculate([new(player.Ship, 1, winner == scoreboard.OwnerTeam ? 1 : 0, player.Damage, player.Frags)], expected)
+                        ? PersonalRating.CalculateManaged([new(player.Ship, 1, winner == scoreboard.OwnerTeam ? 1 : 0, player.Damage, player.Frags)], expected)
                         : null;
                     // A single-match PR is displayed as the integer part, unlike aggregate PR.
                     if (rating != null) rating = rating with { Value = Math.Truncate(rating.Value) };

@@ -168,6 +168,8 @@ internal static class ReplayParity
             System.Collections.Generic.List<(string Path, ParticipantExperience Score)>>();
         long oldTime = 0, newTime = 0, managed = 0, hybrid = 0, rust = 0;
         int reports = 0, players = 0, failures = 0, retries = 0, empty = 0, pr = 0, mc = 0, xp = 0;
+        int nativeCredits = 0, fallbackCredits = 0, absentCredits = 0, nativeReports = 0, nativeCareerPr = 0;
+        var catalog = TestShips.Current;
         for (int i = -Math.Min(files.Length, 6); i < files.Length; i++)
         {
             var file = files[i < 0 ? -i - 1 : i];
@@ -220,9 +222,28 @@ internal static class ReplayParity
                     Console.WriteLine($"Difference #{i} {diff?.Path}");
                 }
             }
+            if (native.NetCredits.HasValue) nativeCredits++;
+            else if (board.NetCredits.HasValue) fallbackCredits++;
+            else absentCredits++;
             Compare(old.Board, board);
+            Compare(old.Board, (native with { NetCredits = null }).Board());
             var result = BattlePerformance.Build(board, file.MatchGroup, expected);
-            Compare(BattlePerformance.Build(old.Board, file.MatchGroup, expected), result);
+            Compare(BattlePerformance.BuildManaged(old.Board, file.MatchGroup, expected, catalog), result);
+            if (NativeStatistics.TryBattle(board, file.MatchGroup, expected, catalog, false, out var nativeReport)
+                && nativeReport != null)
+            {
+                nativeReports++;
+                Compare(result, nativeReport);
+            }
+            var sampleFleet = board.Players.Select(p => new PersonalRating.ShipResult(p.Ship, 2, 1, p.Damage, p.Frags)).ToArray();
+            if (NativeStatistics.TryRating(sampleFleet, expected, sampleFleet.Length * 2, out var nativeRating))
+            {
+                nativeCareerPr++;
+                if (PersonalRating.CalculateManaged(sampleFleet, expected, sampleFleet.Length * 2) != nativeRating)
+                {
+                    if (++failures <= 3) Console.WriteLine($"Career PR difference #{i}");
+                }
+            }
             foreach (var row in result.Allies.Players.Concat(result.Enemies.Players))
             {
                 if (row.Rating != null) pr++;
@@ -258,9 +279,11 @@ internal static class ReplayParity
             }
         }
         double speed = (double)oldTime / newTime, saved = 1 - (double)(hybrid + rust) / managed;
+        Console.WriteLine($"credits Rust={nativeCredits} C# fallback={fallbackCredits} unavailable={absentCredits}, report Rust={nativeReports}/{reports}, career PR Rust={nativeCareerPr}/{reports}");
         Console.WriteLine($"files={files.Length} reports={reports} empty={empty} retries={retries} differences={failures} players={players} BXP={xp} PR={pr} MC={mc}");
         Console.WriteLine($"C# {oldTime/(double)Stopwatch.Frequency:F3}s {managed}B, hybrid {newTime/(double)Stopwatch.Frequency:F3}s {hybrid}B managed + {rust}B Rust, speed={speed:F3}x saved={saved:P2}");
-        if (failures + retries != 0 || reports == 0 || pr == 0 || mc == 0 || xp == 0 || speed < 1.5 || saved < .70)
+        if (failures + retries != 0 || reports == 0 || pr == 0 || mc == 0 || xp == 0 ||
+            nativeCredits == 0 || nativeReports != reports || nativeCareerPr != reports || speed < 1.5 || saved < .70)
             throw new InvalidOperationException("Replay parity or performance gate failed.");
     }
 }

@@ -5,6 +5,7 @@ import { append, select, pack, readArchive } from "./archive.js";
 const seconds = () => Math.floor(Date.now()/1000);
 const reply = (body,status = 200) => Response.json(body, {status, headers:{"Cache-Control":"private, no-store"}});
 
+import { readReport } from "./quota.js";
 import { population } from "./population.js";
 import {shard} from "./groups.js";
 export {Groups} from "./groups.js";
@@ -12,7 +13,19 @@ export { Population } from "./population.js";
 
 export default {
   async scheduled(event,env) {
-    await population(env).ensureScheduled();
+    const scheduler=population(env);
+    if(event.cron==="*/3 * * * *"){
+      const at=seconds();
+      try{
+        const report=await readReport(env,at);
+        if(report)await scheduler.receiveReport(report);
+      }catch{
+        // Do not log headers, account details or upstream payloads. Age the last good reading.
+        console.warn("Account usage unavailable");
+      }
+      return;
+    }
+    await scheduler.ensureScheduled();
   },
   async fetch(request,env) {
     if (request.method==="GET" && new URL(request.url).pathname==="/v1/coverage") {

@@ -75,7 +75,7 @@ namespace WaterQuality.Utils
                 "DELETE FROM favorites WHERE region=$region AND name=$name";
             command.Parameters.AddWithValue("$region", player.Region.ToString());
             command.Parameters.AddWithValue("$name", player.Name);
-            command.ExecuteNonQuery();
+            command.ExecuteWrite();
         }
 
         internal static void Capture(Server region, ReplayStatsClient.AccountTotals account, DateOnly day, string? path = null)
@@ -100,7 +100,7 @@ namespace WaterQuality.Utils
             command.Parameters.AddWithValue("$captured", when.ToUnixTimeSeconds());
             command.Parameters.AddWithValue("$day", DateKey(DateOnly.FromDateTime(when.LocalDateTime)));
             command.Parameters.AddWithValue("$totals", EncodeCounters(account));
-            command.ExecuteNonQuery();
+            command.ExecuteWrite();
         }
 
         internal static void MarkChecked(Favorite favorite, DateOnly day)
@@ -114,7 +114,7 @@ namespace WaterQuality.Utils
             command.Parameters.AddWithValue("$region", favorite.Region.ToString());
             command.Parameters.AddWithValue("$name", favorite.Name);
             command.Parameters.AddWithValue("$day", DateKey(day));
-            command.ExecuteNonQuery();
+            command.ExecuteWrite();
         }
 
         internal static int ImportIsac(string file, Server region, ReplayStatsClient.AccountTotals account,
@@ -155,7 +155,7 @@ namespace WaterQuality.Utils
                 captured.Value = seconds;
                 day.Value = DateKey(DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime));
                 totals.Value = EncodeCounters(account with { Modes = modes, Ships = ships });
-                added += command.ExecuteNonQuery();
+                added += command.ExecuteWrite();
             }
             transaction.Commit();
             return added;
@@ -236,16 +236,18 @@ namespace WaterQuality.Utils
             while (reader.Read())
             {
                 bool hasTime = !reader.IsDBNull(1);
-                if (SnapshotTime(reader) is not DateTimeOffset baseline ||
-                    baseline.ToUnixTimeSeconds() >= now.ToUnixTimeSeconds()) continue;
+                if (SnapshotTime(reader) is not DateTimeOffset baseline) continue;
+                long seconds = baseline.ToUnixTimeSeconds(), latest = now.ToUnixTimeSeconds();
+                int window = NativeStatistics.SnapshotWindow(seconds, latest, earliest, hasTime) ??
+                    (seconds >= latest ? 0 : earliest > 0 && (!hasTime || seconds > earliest) ? 2 : 1);
+                if (window == 0) continue;
                 try
                 {
                     var previous = JsonConvert.DeserializeObject<ReplayStatsClient.AccountTotals>(reader.GetString(2));
                     if (!IsUsableSnapshot(previous, account.Id)) continue;
                     var totals = CompareCounters(account, previous);
                     if (totals == null) continue;
-                    bool partialWindow = earliest > 0 && (!hasTime || baseline.ToUnixTimeSeconds() > earliest);
-                    return new Recent(baseline, now, totals, hasTime, partialWindow);
+                    return new Recent(baseline, now, totals, hasTime, window == 2);
                 }
                 catch (Exception ex) when (ex is JsonException or OverflowException)
                 { LogUtils.WriteError("Read saved player snapshot", ex); }
@@ -261,11 +263,11 @@ namespace WaterQuality.Utils
                     seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
                     ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
             }
-            if (reader.GetValue(0) is string date &&
-                DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) &&
-                day > DateOnly.MinValue)
-                return new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue));
-            return null;
+            if (reader.GetValue(0) is not string date) return null;
+            if (NativeStatistics.TrySnapshotDate(date, out var parsed))
+                return parsed is DateOnly nativeDay ? new DateTimeOffset(nativeDay.ToDateTime(TimeOnly.MinValue)) : null;
+            return DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) &&
+                day > DateOnly.MinValue ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : null;
         }
 
         private static bool IsUsableSnapshot([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] ReplayStatsClient.AccountTotals? account,
@@ -277,6 +279,11 @@ namespace WaterQuality.Utils
             account.Ships.Select(ship => (ship.ShipId, ship.Stats.Mode)).Distinct().Count() == account.Ships.Length;
 
         internal static ReplayStatsClient.AccountTotals? CompareCounters(ReplayStatsClient.AccountTotals account,
+            ReplayStatsClient.AccountTotals previous) =>
+            NativeCounterDelta.TryCompare(account, previous, out var result)
+                ? result : CompareCountersManaged(account, previous);
+
+        internal static ReplayStatsClient.AccountTotals? CompareCountersManaged(ReplayStatsClient.AccountTotals account,
             ReplayStatsClient.AccountTotals previous)
         {
             var oldModes = ReplayStatsClient.FillBaseExperience(previous.Modes, previous.Ships).ToDictionary(row => row.Mode);

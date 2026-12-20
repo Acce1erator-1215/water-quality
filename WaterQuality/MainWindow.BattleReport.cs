@@ -46,7 +46,7 @@ namespace WaterQuality
             var entry = ResolveHistoryOutcomes([archive with { ReplayOnly = true, File = path }], gamePath)[0];
             var cached = HistoryStore.ReadReports(LocalDb).Values.FirstOrDefault(item =>
                 item.Key.Stamp == key.Stamp && item.Key.Owner == key.Player && item.Revision == replay.Revision);
-            if (cached != null) entry = ApplyBattleReport(entry, cached.Report);
+            if (cached != null) entry = ApplyCachedBattleReport(entry, cached.Report);
             if (!HistoryResults.IsKnown(entry.Outcome)) return null;
             bool masked = TestShips.Mask(replay.Ship, developerMode);
             double? pr = !masked && BattlePerformance.SupportsRating(replay.MatchGroup)
@@ -364,10 +364,15 @@ namespace WaterQuality
             if (uint.TryParse(build, out var number) && Directory.Exists(versions))
             {
                 string version = Path.Combine(versions, number.ToString());
-                if (!Directory.Exists(version) && Directory.EnumerateDirectories(versions).Any(path => uint.TryParse(Path.GetFileName(path), out _)))
-                    return false;
+                bool buildFolder = Directory.Exists(version);
+                bool otherBuilds = !buildFolder && Directory.EnumerateDirectories(versions).Any(path => uint.TryParse(Path.GetFileName(path), out _));
                 var exact = Path.Combine(version, "bin64", "WorldOfWarships64.exe");
-                if (File.Exists(exact)) launcher = exact;
+                bool buildExe = !otherBuilds && File.Exists(exact);
+                var route = NativeWindowsStartup.Launcher(buildFolder, otherBuilds, buildExe) ??
+                    (otherBuilds ? NativeWindowsStartup.ReplayLauncher.MissingBuild :
+                     buildExe ? NativeWindowsStartup.ReplayLauncher.RecordedBuild : NativeWindowsStartup.ReplayLauncher.Root);
+                if (route == NativeWindowsStartup.ReplayLauncher.MissingBuild) return false;
+                if (route == NativeWindowsStartup.ReplayLauncher.RecordedBuild) launcher = exact;
             }
             if (!File.Exists(launcher)) throw new FileNotFoundException();
             var start = new ProcessStartInfo(launcher) { WorkingDirectory = gamePath, UseShellExecute = false };

@@ -78,7 +78,7 @@ namespace WaterQuality.Utils
             {
                 if (property.Value is not JArray { Count: 538 or 550 } row || (string?)row[0] != property.Name ||
                     (string?)row[1] is not { Length: > 0 and <= 128 } name ||
-                    WoWsNumbers.AccountId((string?)row[7]) is not string ship || (int?)row[6] is not (0 or 1) and not 2)
+                    WoWsNumbers.UInt32Id((string?)row[7]) is not string ship || (int?)row[6] is not (0 or 1) and not 2)
                     continue;
                 int shift = row.Count == 550 ? 12 : 0;
                 var potential = Enumerable.Range(416 + shift, 4).Select(index => NonnegativeNumber(row[index])).ToArray();

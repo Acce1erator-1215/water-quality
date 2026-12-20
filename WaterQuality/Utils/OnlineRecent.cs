@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
@@ -73,7 +74,16 @@ namespace WaterQuality.Utils
             for (int attempt = 0; ; attempt++)
             {
                 await ActiveRequests.WaitAsync(token).ConfigureAwait(false);
-                try { return await Client.GetStringAsync(url, token).ConfigureAwait(false); }
+                try
+                {
+                    long started = Stopwatch.GetTimestamp();
+                    var native = await NativeStatsHttp.Request(url, NativeStatsHttp.Service.OnlineRecent,
+                        Client.DefaultRequestHeaders.UserAgent.ToString(), token).ConfigureAwait(false);
+                    using var response = await NativeStatsHttp.CompleteGet(Client, url, HttpCompletionOption.ResponseContentRead, native, started, token)
+                        .ConfigureAwait(false);
+                    response.EnsureSuccessStatusCode();
+                    return await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                }
                 catch (Exception ex) when (!token.IsCancellationRequested && ex is HttpRequestException or OperationCanceledException)
                 {
                     if (attempt > 0 || ex is HttpRequestException http && (int?)http.StatusCode is >= 400 and < 500 and not 429)
@@ -116,7 +126,7 @@ namespace WaterQuality.Utils
             foreach (Match line in Regex.Matches(html, @"<tr>.*?</tr>", RegexOptions.Singleline, timeout))
             {
                 var ship = Regex.Match(line.Value, $@"/GlobalReports/Player/{id}/Ship/(\d+)""").Groups[1].Value;
-                if (WoWsNumbers.AccountId(ship) != ship) continue;
+                if (WoWsNumbers.UInt32Id(ship) != ship) continue;
                 var cells = Regex.Matches(line.Value, @"<td>(.*?)</td>", RegexOptions.Singleline, timeout)
                     .Select(cell => cell.Groups[1].Value).ToArray();
                 if (cells.Length != 8) continue;
@@ -165,7 +175,7 @@ namespace WaterQuality.Utils
             foreach (Match row in Regex.Matches(table.Value, @"<tr\b[^>]*>(.*?)</tr>", RegexOptions.Singleline))
             {
                 var id = Regex.Match(row.Value, @"/GlobalReports/Ship/(\d+)").Groups[1].Value;
-                if (WoWsNumbers.AccountId(id) != id) continue;
+                if (WoWsNumbers.UInt32Id(id) != id) continue;
                 var cells = Regex.Matches(row.Value, @"<td\b[^>]*>(.*?)</td>", RegexOptions.Singleline)
                     .Select(cell => Plain(cell.Groups[1].Value)).ToArray();
                 if (cells.Length <= Math.Max(battles, frags) || !long.TryParse(cells[battles], NumberStyles.AllowThousands,

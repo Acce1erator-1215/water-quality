@@ -48,13 +48,16 @@
           <div class="api-stats ages" id="daily-ages"></div>
           <p class="description">依 08:00 批次統計，含當天 05:00 起已確認的快照與本輪新建檔。逾期人數累計，超過 72 小時也計入 48 和 24 小時。待核對者不計入完成數。</p>
         </section>
-        <div class="quota-head"><h3>每日背景額度 <small>估算</small></h3><small>每天 08:00 重置（台灣時間）</small></div>
+        <div class="quota-head"><h3>每日用量與額度保護</h3><small>每天 08:00 重置（台灣時間）</small></div>
+        <div class="quota-status"><strong id="quota-mode" role="status">取得用量中</strong><small id="quota-time"></small></div>
         <div id="quotas"></div>
+        <p class="description">系統每 3 分鐘向 Cloudflare 查詢全帳戶的 Durable Objects 用量。程式預估只計亞服背景作業。校正後用量採當日回報高點，加上尚未入帳的估算與安全緩衝。三欄共用每日免費額度，請勿相加。</p>
+        <p class="description" id="quota-rule">報表延遲時改用保守估算。排程依據中任一項達 70% 放慢建檔，80% 停止新增，85% 只更新逾期玩家，90% 暫停背景作業，預留 10% 給一般查詢。</p>
         <p class="description" id="cloud-last"></p>
         <div class="quota-head"><h3>背景 API 監控 <small>近 5 分鐘</small></h3><small id="api-window">等待資料</small></div>
         <div class="api-stats" id="api-stats"></div>
         <p class="description">統計亞服公會名單與戰績 API，不含使用者查詢。平均耗時含下載和解析，失敗率包含逾時和 HTTP 429。</p>
-        <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度依近 5 分鐘分別計算新增玩家及成功更新的既有玩家。更新時間按實測速度推算，建檔時間含每日更新及額度等待。預計完成時間依近期批次表現推算，亞服 05:00 換日，08:00 額度重置後依更新進度交錯建檔。預估包含等待額度重置的時間。來源限流、重試和玩家到期可能延後完成時間。<br>額度只計入亞服背景排程的預估消耗，分母是排程上限。一般查詢與其他服務另計，Cloudflare 帳戶總用量以官方報表為準。</p></details>
+        <details><summary>如何計算速度、時間與額度？</summary><p class="description">速度分別統計近 5 分鐘新增的玩家和成功更新的既有玩家。亞服 05:00 換日，08:00 額度重置後優先更新逾期玩家，同時預取公會名單。名單逾時會單獨重試。每日更新以 18 小時為目標，10 萬人需要每小時至少更新 5,556 人。<br>建檔時間依近期實測速度、每人消耗及待更新人數估算，包含額度重置的等待時間。至少觀察 2 分鐘並有兩批成功新增才估算。停滯、重試或無法可靠推算時暫停顯示日期。<br>額度判斷取帳戶用量加上近期尚未入帳的背景估算，與整日背景估算兩者較高值，另預留監控開銷。報表超過 10 分鐘未更新會暫停新增，超過 30 分鐘或尚無當日資料則暫停背景作業。一般查詢不受排程開關限制。</p></details>
       </div>
     </section>
 

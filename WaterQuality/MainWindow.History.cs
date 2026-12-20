@@ -241,17 +241,9 @@ namespace WaterQuality
         {
             var saved = HistoryStore.ReadReports(LocalDb);
             var pending = new List<int>();
-            for (int i = 0; i < entries.Count; i++)
-            {
-                var entry = entries[i];
-                if (saved.TryGetValue(ReportKey(entry), out var cached))
-                {
-                    entries[i] = ApplyBattleReport(entry, cached.Report);
-                    if (entry.ReplayRevision == null || (entry.ReplayRevision == cached.Revision && HistoryResults.IsKnown(entries[i].Outcome))) continue;
-                }
-                if (entry.LookupPath != null && entry.ReplayRevision != null && ShipId(entry) != null)
-                    pending.Add(i);
-            }
+            ApplyReportSources(entries, entry => saved.TryGetValue(ReportKey(entry), out var cached)
+                ? (cached.Report, entry.ReplayRevision == cached.Revision)
+                : (null, false), pending);
             return pending.ToArray();
         }
 
@@ -285,16 +277,18 @@ namespace WaterQuality
 
         private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null, string? cacheDb = null)
         {
-            var known = entries.Select((entry, index) => (entry, index))
-                .ToLookup(item => HistoryResults.MatchKey(item.entry.Stamp, item.entry.PlayerName), item => item.index);
-            var replayKeys = new HashSet<(string, string)>();
-            var result = new List<MatchEntry>(entries);
             var replays = ReplayCatalog.Scan(gamePath, cacheDb);
             if (cachedFiles is { Length: > 0 })
             {
                 var indexed = replays.Select(replay => replay.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 replays.AddRange(ReplayCatalog.FromKnownFiles(cachedFiles.Where(path => indexed.Add(path))));
             }
+
+            if (TryLinkReplays(entries, replays) is { } linked) return linked;
+            var known = entries.Select((entry, index) => (entry, index))
+                .ToLookup(item => HistoryResults.MatchKey(item.entry.Stamp, item.entry.PlayerName), item => item.index);
+            var replayKeys = new HashSet<(string, string)>();
+            var result = new List<MatchEntry>(entries);
             foreach (var replay in replays)
             {
                 var key = HistoryResults.MatchKey(replay.Stamp, replay.Player);
@@ -302,13 +296,11 @@ namespace WaterQuality
                 if (known.Contains(key))
                 {
                     foreach (int index in known[key])
-                        result[index] = result[index] with { ShipId = replay.Ship, ReplayPath = replay.Path,
-                            ReplayRevision = replay.Revision, MatchGroup = replay.MatchGroup.Length == 0 ? result[index].MatchGroup : replay.MatchGroup };
+                        result[index] = ApplyReplayLink(result[index], replay);
                     continue;
                 }
 
-                result.Add(new MatchEntry(replay.Path, 0, replay.Stamp, replay.Map, replay.Player,
-                    false, "unknown", ReplayOnly: true, ShipId: replay.Ship, ReplayRevision: replay.Revision, MatchGroup: replay.MatchGroup));
+                result.Add(ReplayEntry(replay));
             }
             return result;
         }
@@ -405,9 +397,10 @@ namespace WaterQuality
             try
             {
                 using var writer=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));
+                var csv = new HistoryCsvWriter(writer);
                 var headers = new[] { T("Roster") }.Concat(Headers.Select(T)).Append(T("CurrentKarmaLabel")).Append(T("DevastatingStrikesTotal"));
                 if (queriedAt.HasValue) headers = headers.Append(T("CurrentReplayStats"));
-                writer.WriteLine(string.Join(",", headers.Select(HistoryStore.CsvCell)));
+                csv.Row(headers);
                 for (int i = 0; i < 2; i++)
                 {
                     foreach (var row in teams[i])
@@ -417,9 +410,10 @@ namespace WaterQuality
                         var cells = new[] { T(i == 0 ? "LabelAllies" : "LabelEnemies") }.Concat(metrics.Cells().Take(Headers.Length))
                             .Append(metrics.CurrentKarma).Append(metrics.DevastatingStrikes);
                         if (queriedAt.HasValue) cells = cells.Append(queriedAt.Value.ToString(HistoryResults.TimestampFormat + " zzz", CultureInfo.InvariantCulture));
-                        writer.WriteLine(string.Join(",", cells.Select(HistoryStore.CsvCell)));
+                        csv.Row(cells);
                     }
                 }
+                csv.Flush();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -450,14 +444,14 @@ namespace WaterQuality
                 var catalog = TestShips.Current;
                 bool developerMode = Properties.Settings.Default.DeveloperMode;
                 using var writer = new StreamWriter(dialog.FileName, false, new UTF8Encoding(true));
-                void Row(IEnumerable<string> values) => writer.WriteLine(string.Join(",", values.Select(HistoryStore.CsvCell)));
+                var csv = new HistoryCsvWriter(writer);
                 string Number(IFormattable? value) => value?.ToString(null, CultureInfo.InvariantCulture) ?? "";
-                Row(new[] { "DataGridHeaderTime", "PersonalAccount", "PersonalServer", "ColShip", "HistoryMap",
+                csv.Row(new[] { "DataGridHeaderTime", "PersonalAccount", "PersonalServer", "ColShip", "HistoryMap",
                     "HistoryModeFilter", "HistoryOutcomeFilter", "HistoryBattleDamage", "PersonalBaseXp", "HistoryBattleFrags", "HistoryBattlePlanes" }.Select(T));
                 foreach (var entry in entries)
                 {
                     bool masked = catalog.Mask(ShipId(entry), developerMode);
-                    Row([entry.DisplayStamp, entry.PlayerName, entry.Region,
+                    csv.Row([entry.DisplayStamp, entry.PlayerName, entry.Region,
                         ShipInfoUtils.LocalizeArchivedName(entry.RecordedShip, entry.ShipId), entry.Map,
                         HistoryResults.ModeBucket(entry.MatchGroup) switch
                         {
@@ -466,6 +460,7 @@ namespace WaterQuality
                         entry.OutcomeLabel, masked ? "NDA" : Number(entry.Damage), Number(entry.Experience), Number(entry.Frags),
                         masked ? "NDA" : Number(entry.Planes)]);
                 }
+                csv.Flush();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -601,19 +596,25 @@ namespace WaterQuality
                         saved[HistoryResults.MatchKey(reader.GetString(0), reader.GetString(1))] = new(reader.GetString(2),
                             reader.IsDBNull(3) ? null : reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetInt32(4));
 
-            var wanted = entries
-                .Where(entry => entry.LookupPath != null &&
-                    (!HistoryResults.IsKnown(entry.Outcome) && !saved.ContainsKey(HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)) ||
-                    entry.Damage == null || entry.Frags == null))
-                .DistinctBy(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName))
-                .ToDictionary(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName), entry => entry.LookupPath!);
+            var keys = entries.Select(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)).ToArray();
+            var native = BuildHistoryOutcomes(entries, keys, saved, selectLogs: true);
+            var wanted = native != null
+                ? native.Wanted.ToDictionary(i => keys[i], i => entries[i].LookupPath!)
+                : entries.Select((entry, i) => (entry, key: keys[i]))
+                    .Where(item => item.entry.LookupPath != null &&
+                        (!HistoryResults.IsKnown(item.entry.Outcome) && !saved.ContainsKey(item.key) ||
+                        item.entry.Damage == null || item.entry.Frags == null))
+                    .DistinctBy(item => item.key)
+                    .ToDictionary(item => item.key, item => item.entry.LookupPath!);
             var discovered = ReplayOutcomes.Find(gamePath, wanted, cacheDb);
             if (discovered.Count > 0)
             {
                 using var transaction = db.BeginTransaction();
                 cmd.Transaction = transaction;
-                cmd.CommandText = """
-                    INSERT OR IGNORE INTO battle_outcomes VALUES($stamp,$owner,$outcome);
+                using var details = db.CreateCommand();
+                details.Transaction = transaction;
+                cmd.CommandText = "INSERT OR IGNORE INTO battle_outcomes VALUES($stamp,$owner,$outcome)";
+                details.CommandText = """
                     INSERT INTO battle_log_details VALUES($stamp,$owner,$damage,$frags)
                     ON CONFLICT(stamp,owner) DO UPDATE SET damage=COALESCE(excluded.damage,damage),
                         frags=COALESCE(excluded.frags,frags);
@@ -624,26 +625,22 @@ namespace WaterQuality
                     cmd.Parameters.AddWithValue("$stamp", result.Key.Stamp);
                     cmd.Parameters.AddWithValue("$owner", result.Key.Player);
                     cmd.Parameters.AddWithValue("$outcome", result.Value.Outcome);
-                    cmd.Parameters.AddWithValue("$damage", (object?)result.Value.Damage ?? DBNull.Value);
-                    cmd.Parameters.AddWithValue("$frags", (object?)result.Value.Frags ?? DBNull.Value);
-                    cmd.ExecuteNonQuery();
+                    cmd.ExecuteWrite();
+
+                    details.Parameters.Clear();
+                    details.Parameters.AddWithValue("$stamp", result.Key.Stamp);
+                    details.Parameters.AddWithValue("$owner", result.Key.Player);
+                    details.Parameters.AddWithValue("$damage", (object?)result.Value.Damage ?? DBNull.Value);
+                    details.Parameters.AddWithValue("$frags", (object?)result.Value.Frags ?? DBNull.Value);
+                    details.ExecuteWrite();
                     saved.TryGetValue(result.Key, out var previous);
                     saved[result.Key] = new(previous?.Outcome ?? result.Value.Outcome,
                         result.Value.Damage ?? previous?.Damage, result.Value.Frags ?? previous?.Frags);
                 }
                 transaction.Commit();
+                native = BuildHistoryOutcomes(entries, keys, saved, selectLogs: false);
             }
-            return entries.Select(entry =>
-            {
-                var key = HistoryResults.MatchKey(entry.Stamp, entry.PlayerName);
-                saved.TryGetValue(key, out var result);
-                return entry with
-                {
-                    Outcome = !HistoryResults.IsKnown(entry.Outcome) && result != null ? result.Outcome : entry.Outcome,
-                    Damage = entry.Damage ?? result?.Damage,
-                    Frags = entry.Frags ?? result?.Frags
-                };
-            }).ToList();
+            return ApplyHistoryOutcomes(entries, keys, saved, native);
         }
 
         internal sealed record ReplayStatsSnapshot(string[][][] Rows, DateTimeOffset QueriedAt, bool IncludesPlayerDetails, string? Revision = null);
@@ -1241,7 +1238,7 @@ namespace WaterQuality
                 var key = (entry.File, entry.Id);
                 if (!searchIndex.TryGetValue(key, out var fields))
                 {
-                    string shipId = WoWsNumbers.AccountId(entry.ShipId) ??
+                    string shipId = WoWsNumbers.UInt32Id(entry.ShipId) ??
                         ShipInfoUtils.FindArchivedShipId(entry.RecordedShip) ?? entry.ShipId;
                     fields = [
                         entry.DisplayStamp, entry.Stamp, entry.Map, entry.Map.Replace('_', ' '), entry.RecordedShip,
@@ -1362,7 +1359,9 @@ namespace WaterQuality
                         return;
                     }
                     restoredReports[saved.Key] = saved.Report;
-                    entries = entries.Select(item => ReportKey(item) == saved.Key ? ApplyBattleReport(item, saved.Report) : item).ToList();
+                    // Do not mutate the list that a background replay scan may still hold.
+                    entries = new List<MatchEntry>(entries);
+                    ApplyReportSources(entries, item => ReportKey(item) == saved.Key ? (saved.Report, false) : (null, false));
                     RefreshReportViews();
                 }
                 catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }
@@ -1387,33 +1386,8 @@ namespace WaterQuality
                     if (!win.IsLoaded) return;
                     var realms = HistoryRealms(resolved);
                     encounterEntries = resolved.Select(entry => ApplyHistoryRealm(entry, realms)).ToList();
-                    entries = encounterEntries
-                        .GroupBy(entry =>
-                        {
-                            var timestamp = HistoryResults.Timestamp(entry.Stamp);
-                            // Without a timestamp, keep each source row distinct.
-                            return (Timestamp: timestamp, Owner: entry.PlayerName.ToUpperInvariant(), entry.Region,
-                                Unidentified: timestamp == null || entry.PlayerName.Length == 0 ? (entry.File, entry.Id) : ("", 0L));
-                        })
-                        .Select(group =>
-                        {
-                            var first = group.OrderBy(entry => entry.ReplayOnly).ThenBy(entry => entry.Imported).First();
-                            var known = group.FirstOrDefault(entry => HistoryResults.IsKnown(entry.Outcome));
-                            return first with
-                            {
-                                InferredWin = group.Select(entry => entry.InferredWin).FirstOrDefault(value => value.HasValue),
-                                Outcome = HistoryResults.IsKnown(first.Outcome) ? first.Outcome : known?.Outcome ?? first.Outcome,
-                                Region = group.Select(entry => entry.Region).FirstOrDefault(region => region.Length > 0) ?? first.Region,
-                                Damage = first.Damage ?? group.Select(entry => entry.Damage).FirstOrDefault(value => value.HasValue),
-                                Frags = first.Frags ?? group.Select(entry => entry.Frags).FirstOrDefault(value => value.HasValue),
-                                Planes = first.Planes ?? group.Select(entry => entry.Planes).FirstOrDefault(value => value.HasValue),
-                                Experience = first.Experience ?? group.Select(entry => entry.Experience).FirstOrDefault(value => value.HasValue),
-                                Division = first.Division ?? group.Select(entry => entry.Division).FirstOrDefault(value => value.HasValue),
-                                MatchGroup = group.Select(entry => entry.MatchGroup).FirstOrDefault(mode => mode.Length > 0) ?? ""
-                            };
-                        })
-                        .OrderByDescending(entry => entry.Day).ThenByDescending(entry => HistoryResults.Timestamp(entry.Stamp))
-                        .ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
+                    entries = await Task.Run(() => ConsolidateHistory(encounterEntries), reportToken);
+                    if (!win.IsLoaded || reportToken.IsCancellationRequested) return;
                     var pending = await Task.Run(() =>
                     {
                         // Only skip a confirmed empty result from this parser and exact replay revision.
@@ -1457,8 +1431,10 @@ namespace WaterQuality
                         reportStatus.Text = string.Format(T("HistoryReadingReports"), finished, pending.Length);
                         // Missing result packets are common. Do not rebuild an unchanged roster.
                         if (batch.All(i => ReferenceEquals(source[i], completed[i]))) continue;
-                        entries = restoredReports.Count == 0 ? completed : completed.Select(entry =>
-                            restoredReports.TryGetValue(ReportKey(entry), out var report) ? ApplyBattleReport(entry, report) : entry).ToList();
+                        if (restoredReports.Count > 0)
+                            ApplyReportSources(completed, entry => restoredReports.TryGetValue(ReportKey(entry), out var report)
+                                ? (report, false) : (null, false));
+                        entries = completed;
                         RefreshReportViews();
                     }
                 }

@@ -10,7 +10,15 @@ namespace WaterQuality.Utils
 
         public static bool IsPlayer(string name) => !string.IsNullOrWhiteSpace(name) && !name.StartsWith(':');
 
+        // Vortex CN uses IDs beyond 32 bits. Keep JSON integer identity exact.
+        internal const ulong MaxAccountId = 9_007_199_254_740_991;
+
         public static string? AccountId(string? value) =>
+            ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) && id is > 0 and <= MaxAccountId
+                ? id.ToString(CultureInfo.InvariantCulture)
+                : null;
+
+        internal static string? UInt32Id(string? value) =>
             uint.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) && id != 0
                 ? id.ToString(CultureInfo.InvariantCulture)
                 : null;

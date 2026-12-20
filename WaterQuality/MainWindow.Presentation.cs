@@ -185,6 +185,9 @@ namespace WaterQuality
             if (winrateChart != null && distributionChart != null) return;
             winrateChart = (CartesianChart)((DataTemplate)AnalysisPlots.Resources["WinratePlot"]).LoadContent();
             distributionChart = (CartesianChart)((DataTemplate)AnalysisPlots.Resources["DistributionPlot"]).LoadContent();
+            System.Windows.Data.BindingOperations.SetBinding(winrateChart, System.Windows.Automation.AutomationProperties.NameProperty,
+                new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = AnalysisPlotTitle });
+            distributionChart.SetResourceReference(System.Windows.Automation.AutomationProperties.NameProperty, "AnalysisDistribution");
             winrateChart.XAxes = new Axis[] { new Axis { IsVisible = false } };
             winrateChart.YAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };
             distributionChart.XAxes = new Axis[] { new Axis { Labeler = d => d.ToString("0.#%"), MinLimit = 0, MaxLimit = 1, MinStep = .025 } };

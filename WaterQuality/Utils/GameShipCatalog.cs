@@ -11,14 +11,21 @@ namespace WaterQuality.Utils;
 // Read only the GameParams entry. Never unpack game files to disk or execute pickle objects.
 internal static class GameShipCatalog
 {
+    internal enum Disposition { Keep, Testing, Released }
+
     internal sealed record Ship(string Code, string Group, int Tier, string Name)
     {
+        [System.Text.Json.Serialization.JsonIgnore]
+        internal Disposition? NativeDisposition { get; init; }
         public bool Testing => Group.StartsWith("demoWithoutStats", StringComparison.Ordinal);
         public bool Released => Group is "start" or "upgradeable" or "premium" or "special"
             or "superShip" or "earlyAccess" or "ultimate" or "peculiar" or "upgradeableExclusive" or "event";
     }
 
-    internal static Dictionary<string, Ship> Read(string folder, string build)
+    internal static Dictionary<string, Ship> Read(string folder, string build) =>
+        NativeShipCatalog.TryRead(folder, build, out var ships) ? ships : ReadManaged(folder, build);
+
+    internal static Dictionary<string, Ship> ReadManaged(string folder, string build)
     {
         var path = Path.Combine(folder, "bin", build, "idx", "system_data.idx");
         using var index = File.OpenRead(path);

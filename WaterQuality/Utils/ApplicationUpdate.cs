@@ -55,19 +55,22 @@ namespace WaterQuality.Utils
             throw new InvalidDataException("The release has no Windows package with a verified checksum.");
         }
 
-        public static async Task Prepare(Release release, IProgress<UpdateProgress> progress, CancellationToken token)
+        public static Task Prepare(Release release, IProgress<UpdateProgress> progress, CancellationToken token) =>
+            Prepare(release, progress, token, AppContext.BaseDirectory, Updates, Start);
+
+        internal static async Task Prepare(Release release, IProgress<UpdateProgress> progress, CancellationToken token,
+            string install, string updates, Action<string, string> launch, HttpClient? transport = null)
         {
-            string install = AppContext.BaseDirectory;
             using (new FileStream(Path.Combine(install, $"{Guid.NewGuid():N}.update"), FileMode.CreateNew,
                 FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
 
-            string stage = Path.Combine(Updates, Guid.NewGuid().ToString("N"));
+            string stage = Path.Combine(updates, Guid.NewGuid().ToString("N"));
             string payload = Path.Combine(stage, "payload");
             Directory.CreateDirectory(payload);
             string zip = Path.Combine(stage, "release.zip");
             try
             {
-                await Download(release, zip, progress, token).ConfigureAwait(false);
+                await Download(release, zip, progress, token, transport).ConfigureAwait(false);
                 progress.Report(new UpdateProgress(UpdatePhase.Extract));
                 await Task.Run(() => Extract(zip, payload, release.Version, token), token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
@@ -76,7 +79,7 @@ namespace WaterQuality.Utils
                 var job = new Handoff(install, parent.Id, parent.StartTime.ToUniversalTime().Ticks, release.Version.ToString());
                 await File.WriteAllTextAsync(Path.Combine(stage, "install.json"), JsonSerializer.Serialize(job), token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                Start(Path.Combine(payload, ExecutableName), ApplyArgument);
+                launch(Path.Combine(payload, ExecutableName), ApplyArgument);
             }
             catch
             {
@@ -127,12 +130,14 @@ namespace WaterQuality.Utils
 
         private static Version? BinaryVersion(string path) => File.Exists(path) ? ReadVersion(FileVersionInfo.GetVersionInfo(path).ProductVersion) : null;
 
-        public static int Apply()
+        public static int Apply() => Apply(AppContext.BaseDirectory, Updates, Start);
+
+        internal static int Apply(string payload, string updates, Action<string, string> restart)
         {
-            string payload = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+            payload = Path.TrimEndingDirectorySeparator(payload);
             string? stage = Path.GetDirectoryName(payload);
             if (stage == null || Path.GetFileName(payload) != "payload" || !Guid.TryParseExact(Path.GetFileName(stage), "N", out _) ||
-                !string.Equals(Path.GetDirectoryName(stage), Updates, StringComparison.OrdinalIgnoreCase)) return 1;
+                !string.Equals(Path.GetDirectoryName(stage), updates, StringComparison.OrdinalIgnoreCase)) return 1;
             string? target = null;
             bool installed = false;
             try
@@ -140,8 +145,7 @@ namespace WaterQuality.Utils
                 var job = JsonSerializer.Deserialize<Handoff>(File.ReadAllText(Path.Combine(stage, "install.json"))) ?? throw new InvalidDataException();
                 if (!Path.IsPathFullyQualified(job.Install) || ReadVersion(job.Version) != Current) throw new InvalidDataException();
                 string expected = Path.Combine(job.Install, ExecutableName);
-                target = expected;
-                using (var updating = GameStartup.PauseForUpdate(target))
+                using (var updating = GameStartup.PauseForUpdate(expected))
                 {
                     if (!WaitForInstaller(updating)) return 1;
                     try
@@ -149,12 +153,14 @@ namespace WaterQuality.Utils
                         if (BinaryVersion(expected) is not Version previous) throw new InvalidDataException();
                         if (previous >= Current) return 0;
                         WaitForParent(job);
+                        // Never open a second window on failure while the original parent is still alive.
+                        target = expected;
                         InstallFiles(payload, job.Install, Path.Combine(stage, "backup"));
                         installed = true;
                     }
                     finally { updating.ReleaseMutex(); }
                 }
-                Start(target, InstalledArgument);
+                restart(expected, InstalledArgument);
                 return 0;
             }
             catch (Exception ex) when (Recoverable(ex))
@@ -162,8 +168,8 @@ namespace WaterQuality.Utils
                 LogUtils.WriteError("Install program update", ex);
                 if (target != null && !installed)
                 {
-                    try { Start(target, FailedArgument); }
-                    catch (Exception restart) when (Recoverable(restart)) { LogUtils.WriteError("Restart after update", restart); }
+                    try { restart(target, FailedArgument); }
+                    catch (Exception restartError) when (Recoverable(restartError)) { LogUtils.WriteError("Restart after update", restartError); }
                 }
                 return 1;
             }
@@ -265,7 +271,7 @@ namespace WaterQuality.Utils
             { LogUtils.WriteError("Remove temporary update file", ex); }
         }
 
-        private static void Start(string executable, string argument)
+        internal static void Start(string executable, string argument)
         {
             var launch = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(executable)! };
             launch.ArgumentList.Add(argument);

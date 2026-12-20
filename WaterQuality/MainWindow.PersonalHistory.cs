@@ -832,7 +832,7 @@ namespace WaterQuality
         }
 
         private static string? ShipId(MatchEntry entry) =>
-            WoWsNumbers.AccountId(entry.ShipId) ?? ShipInfoUtils.FindArchivedShipId(entry.RecordedShip);
+            WoWsNumbers.UInt32Id(entry.ShipId) ?? ShipInfoUtils.FindArchivedShipId(entry.RecordedShip);
 
         private static readonly string[] Tiers = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "★"];
         private static string TierLabel(int tier) => tier >= 1 && tier < Tiers.Length ? Tiers[tier] : Tiers[0];

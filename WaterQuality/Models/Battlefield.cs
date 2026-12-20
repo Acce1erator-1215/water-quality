@@ -99,12 +99,16 @@ namespace WaterQuality.Models
                 x[i] = x[i - 1] + ((MAX - MIN) / nsteps);
             }
 
-            double c = 1.0 / (Math.Sqrt(2 * Math.PI * sigma * sigma));
-            for (int i = 0; i < N; i++)
+            if (!NativeStatistics.TryWinrateDensity(data, x, sigma, y))
             {
-                for (int j = 0; j < nsteps; j++)
+                Array.Clear(y);
+                double c = 1.0 / (Math.Sqrt(2 * Math.PI * sigma * sigma));
+                for (int i = 0; i < N; i++)
                 {
-                    y[j] = y[j] + 1.0 / N * c * Math.Exp(-(data[i] - x[j]) * (data[i] - x[j]) / (2 * sigma * sigma));
+                    for (int j = 0; j < nsteps; j++)
+                    {
+                        y[j] = y[j] + 1.0 / N * c * Math.Exp(-(data[i] - x[j]) * (data[i] - x[j]) / (2 * sigma * sigma));
+                    }
                 }
             }
 
@@ -152,10 +156,14 @@ namespace WaterQuality.Models
         internal static AnalysisTeam AnalyzeTeam(IEnumerable<Player> team)
         {
             var players = team.Where(player => WoWsNumbers.IsPlayer(player.Name)).ToArray();
-            var rates = players.Select(ChartWinrate).Where(rate => rate >= 0).OrderBy(rate => rate).ToArray();
+            var rates = players.Select(ChartWinrate).Where(rate => rate >= 0).ToArray();
             var damage = players.Where(player => player.Battles > 0 && player.AccountAvgDamage >= 0 && double.IsFinite(player.AccountAvgDamage))
                 .Select(player => player.AccountAvgDamage).ToArray();
             int count = rates.Length;
+            if (NativeStatistics.AnalysisTeam(rates, damage) is { } metrics)
+                return new AnalysisTeam(players.Length, count, metrics.Mean, metrics.Median, metrics.MeanDamage);
+
+            Array.Sort(rates);
             double? median = count == 0 ? null : (rates[(count - 1) / 2] + rates[count / 2]) / 2;
             return new AnalysisTeam(players.Length, count, count > 0 ? rates.Average() : null, median,
                 damage.Length > 0 ? damage.Average() : null);
@@ -168,7 +176,25 @@ namespace WaterQuality.Models
             {
                 var sorted = team.Cast<Player?>().ToList();
                 SortPlayers(sorted, sortBy);
-                if (sortBy is 4 or 5)
+                bool ranked = sortBy is 4 or 5;
+                if (sorted.Count != 0 &&
+                    NativeStatistics.WinratePositions(sorted.Select(player => ChartWinrate(player!) >= 0 ? (byte)1 : (byte)0).ToArray(),
+                        steps, ranked) is { } positions)
+                {
+                    var projected = new List<Player?>(sorted.Count);
+                    for (int i = 0; i < positions.Length; i++)
+                    {
+                        if (positions[i] >= 0)
+                        {
+                            var player = sorted[i]!;
+                            player.PlotXPosition = positions[i];
+                            projected.Add(player);
+                        }
+                        else if (!ranked) projected.Add(null);
+                    }
+                    return projected;
+                }
+                if (ranked)
                     sorted.RemoveAll(player => ChartWinrate(player!) < 0);
                 for (int i = 0; i < sorted.Count; i++)
                 {

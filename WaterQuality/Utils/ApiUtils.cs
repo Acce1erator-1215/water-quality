@@ -26,12 +26,14 @@ namespace WaterQuality.Utils
             return accountWeightedWinrate * (1 - shipWeight) + shipWinrate * shipWeight;
         }
 
-        public async static Task<List<Player>> WgPublicApiGetPlayersStatistics(int playerCount, int relationFilter, JObject JObjectPlayers, Server server, bool useYuyukoProxy, CancellationToken token)
+        internal static async Task<List<Player>?> WgPublicApiGetPlayersStatistics(int playerCount, int relationFilter,
+            JObject JObjectPlayers, Server server, bool useYuyukoProxy, CancellationToken token,
+            Func<string, CancellationToken, Task<JObject>>? request = null)
         {
             string? WG_PUBLIC_API_APPLICATION_ID = Environment.GetEnvironmentVariable("WATER_QUALITY_WG_APP_ID");
             async Task<string> FetchOptional(string url)
             {
-                try { return (await NetworkUtils.GetJson(url, token)).ToString(); }
+                try { return (await (request ?? NetworkUtils.GetJson)(url, token)).ToString(); }
                 catch (Exception ex) when (!token.IsCancellationRequested &&
                     ex is System.Net.Http.HttpRequestException or TaskCanceledException or Newtonsoft.Json.JsonException)
                 { return "{\"status\":\"error\"}"; }
@@ -88,9 +90,7 @@ namespace WaterQuality.Utils
             JObject JObjectWgPublicApiPlayersIDList = JsonUtils.Parse(responseBodyAsText);
             if ((string?)JObjectWgPublicApiPlayersIDList["status"] != "ok" ||
                 JObjectWgPublicApiPlayersIDList["data"] is not JArray accounts)
-            {
-                return playerList;
-            }
+                return null;
             string playerIdList = "";
             LogUtils.WriteDebug($"dataExistPlayerCount={accounts.Count}");
             foreach (var account in accounts.OfType<JObject>())
@@ -122,6 +122,9 @@ namespace WaterQuality.Utils
 
             responseBodyAsText = await FetchOptional(requestUrl);
             JObject JObjectWgPublicApiPlayersAccountDataList = JsonUtils.Parse(responseBodyAsText);
+            if ((string?)JObjectWgPublicApiPlayersAccountDataList["status"] != "ok" ||
+                JObjectWgPublicApiPlayersAccountDataList["data"] is not JObject)
+                return null;
 
             if (useYuyukoProxy)
             {

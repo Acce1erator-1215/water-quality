@@ -14,25 +14,31 @@ namespace WaterQuality
     public partial class App : Application
     {
         private Mutex? windowMarker;
+        private readonly bool isolatedPreview;
         public WindowPlace WindowPlace { get; private set; } = null!;
 
-        public App()
+        public App() : this(isolatedPreview: false) { }
+
+        internal App(bool isolatedPreview)
         {
+            this.isolatedPreview = isolatedPreview;
             System.IO.Directory.SetCurrentDirectory(System.AppContext.BaseDirectory);
         }
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            windowMarker = GameStartup.MarkOpenWindow(e.Args.Length == 1 && e.Args[0] == GameStartup.OpenArgument);
-            if (windowMarker == null)
+            if (!isolatedPreview)
             {
-                Shutdown();
-                return;
+                windowMarker = GameStartup.MarkOpenWindow(e.Args.Length == 1 && e.Args[0] == GameStartup.OpenArgument);
+                if (windowMarker == null)
+                {
+                    Shutdown();
+                    return;
+                }
+                WindowPlace = new WindowPlace("placement.config");
             }
-
-            WindowPlace = new WindowPlace("placement.config");
             base.OnStartup(e);
-            MainWindow = new MainWindow();
+            MainWindow = new MainWindow(isolatedPreview);
             MainWindow.Show();
         }
 

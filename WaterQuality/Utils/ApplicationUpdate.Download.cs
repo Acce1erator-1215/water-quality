@@ -91,7 +91,8 @@ namespace WaterQuality.Utils
         {
             response.EnsureSuccessStatusCode();
             await response.Content.LoadIntoBufferAsync(1_000_000, token).ConfigureAwait(false);
-            return JObject.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            var raw = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            return NativeStatistics.UpdateManifest(raw) ?? JObject.Parse(raw);
         }
 
         internal static async Task Download(Release release, string file, IProgress<UpdateProgress>? progress,
@@ -137,6 +138,7 @@ namespace WaterQuality.Utils
             IProgress<UpdateProgress>? progress, CancellationToken token)
         {
             long segmentSize = (release.Bytes - offset) / SegmentCount;
+            var ranges = NativeStatistics.UpdateRanges(offset, release.Bytes, SegmentCount);
             var meter = new DownloadMeter(progress, offset, release.Bytes, 1, UpdatePhase.Parallel);
             using var segments = CancellationTokenSource.CreateLinkedTokenSource(token);
             using var output = File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
@@ -156,12 +158,8 @@ namespace WaterQuality.Utils
             catch
             {
                 // A single request can only resume from the contiguous prefix.
-                long prefix = offset;
-                foreach (long size in sizes)
-                {
-                    prefix += size;
-                    if (size < segmentSize) break;
-                }
+                long prefix = NativeStatistics.UpdatePrefix(offset, release.Bytes, segmentSize, sizes) ??
+                    ContiguousPrefix(offset, segmentSize, sizes);
                 RandomAccess.SetLength(output, prefix);
                 token.ThrowIfCancellationRequested();
                 if (complete.Exception is { } failures)
@@ -178,8 +176,8 @@ namespace WaterQuality.Utils
 
             async Task WriteSegment(int segment)
             {
-                long start = offset + segment * segmentSize;
-                long end = segment == SegmentCount - 1 ? release.Bytes - 1 : start + segmentSize - 1;
+                long start = ranges?[segment].Start ?? offset + segment * segmentSize;
+                long end = ranges?[segment].End ?? (segment == SegmentCount - 1 ? release.Bytes - 1 : start + segmentSize - 1);
                 try
                 {
                     using var asset = await OpenAsset(client, release.Asset, new RangeHeaderValue(start, end),
@@ -207,6 +205,17 @@ namespace WaterQuality.Utils
                     throw;
                 }
             }
+        }
+
+        internal static long ContiguousPrefix(long offset, long segmentSize, long[] sizes)
+        {
+            long prefix = offset;
+            foreach (long size in sizes)
+            {
+                prefix += size;
+                if (size < segmentSize) break;
+            }
+            return prefix;
         }
 
         private static bool MatchesRange(HttpResponseMessage response, long start, long end, long size) =>

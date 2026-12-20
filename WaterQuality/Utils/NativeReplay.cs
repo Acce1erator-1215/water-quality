@@ -13,7 +13,7 @@ namespace WaterQuality.Utils;
 // The DLL owns no pointers after returning. Only validated, immutable-by-convention
 // projections of completed files enter this small cache, never errors or cancellations.
 internal sealed record NativeReplay(long Arena, string Owner, int? Winner, PlayerScore[] Players,
-    long?[] Divisions, JsonElement Economy)
+    long?[] Divisions, JsonElement Economy, long? NetCredits = null)
 {
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Cancel();
@@ -80,7 +80,7 @@ internal sealed record NativeReplay(long Arena, string Owner, int? Winner, Playe
             var report = JsonSerializer.Deserialize<NativeReplay>(buffer.AsSpan(0, n));
             if (report?.Players is not { Length: > 0 and <= 128 } rows ||
                 report.Divisions?.Length != rows.Length || WoWsNumbers.AccountId(report.Owner) != report.Owner ||
-                report.Index(report.Owner) < 0 || Array.Exists(rows, p => WoWsNumbers.AccountId(p.Ship) != p.Ship))
+                report.Index(report.Owner) < 0 || Array.Exists(rows, p => WoWsNumbers.UInt32Id(p.Ship) != p.Ship))
                 return false;
             value = report;
             return true;
@@ -98,8 +98,8 @@ internal sealed record NativeReplay(long Arena, string Owner, int? Winner, Playe
 
     internal Scoreboard Board()
     {
-        long? credits = Economy.ValueKind == JsonValueKind.Array
-            ? ReadNetCredits(new JObject { ["privateDataList"] = JArray.Parse(Economy.GetRawText()) }) : null;
+        long? credits = NetCredits ?? (Economy.ValueKind == JsonValueKind.Array
+            ? ReadNetCredits(new JObject { ["privateDataList"] = JArray.Parse(Economy.GetRawText()) }) : null);
         return new(Players[Index(Owner)].Team, Winner, Players, Owner, credits);
     }
 

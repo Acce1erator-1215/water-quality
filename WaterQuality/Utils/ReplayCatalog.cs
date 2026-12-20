@@ -12,15 +12,17 @@ namespace WaterQuality.Utils
     internal static class ReplayCatalog
     {
         internal sealed record Item(string Path, string Stamp, string Player, string Map, string Ship, string Revision, string MatchGroup, string? ArenaId);
-        private sealed record Cached(string Revision, Item? Item)
+        private sealed record Cached(string Path, string Revision, Item? Item)
         {
+            public (long Size, long Ticks) NumericRevision { get; } = NativeReplayPolicy.ParseRevision(Revision);
             public object? Seen { get; set; }
         }
+        private readonly record struct Observed(string Path, Cached? Previous);
         private static readonly object Gate = new();
         private static readonly Dictionary<string, Cached> Files = new(StringComparer.OrdinalIgnoreCase);
         private static string? root;
 
-        public static string Revision(FileInfo file) => $"{file.Length:X}:{file.LastWriteTimeUtc.Ticks:X}";
+        public static string Revision(FileInfo file) => NativeReplayPolicy.FormatRevision(file.Length, file.LastWriteTimeUtc.Ticks);
 
         internal static string? ResolveCurrent(string gamePath, string? linked, DateTime? stamp, string? player, string? ship)
         {
@@ -36,19 +38,15 @@ namespace WaterQuality.Utils
                 .FirstOrDefault()?.Path;
         }
 
-        // Directory enumeration already provides the size and modification time.
-        // Test the cached path and revision on the stack before allocating a FileInfo.
-        private static bool NeedsRead(ref FileSystemEntry file, object scan)
+        // The managed path index owns Windows ordinal matching. Only numeric
+        // file observations cross into Rust, at most one call per batch.
+        private static Observed Observe(ref FileSystemEntry file)
         {
-            if (file.IsDirectory || !file.FileName.EndsWith(".wowsreplay", StringComparison.OrdinalIgnoreCase)) return false;
             Span<char> path = stackalloc char[512];
-            Span<char> revision = stackalloc char[33];
             if (!Path.TryJoin(file.Directory, file.FileName, path, out int length) ||
-                !Files.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(path[..length], out var cached) ||
-                !revision.TryWrite($"{file.Length:X}:{file.LastWriteTimeUtc.UtcTicks:X}", out int written) ||
-                !revision[..written].SequenceEqual(cached.Revision)) return true;
-            cached.Seen = scan;
-            return false;
+                !Files.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(path[..length], out var cached))
+                return new(file.ToFullPath(), null);
+            return new(path[..length].SequenceEqual(cached.Path) ? cached.Path : file.ToFullPath(), cached);
         }
 
         public static List<Item> Scan(string gamePath, string? cacheDb = null)
@@ -67,34 +65,70 @@ namespace WaterQuality.Utils
                 bool changed = false;
                 if (cacheDb != null && Files.Count == 0)
                 {
-                    foreach (var saved in HistoryStore.ReadScanCache<Item[]>(cacheDb, "headers") ?? [])
+                    foreach (var saved in HistoryStore.ReadScanCache<Item[]>(cacheDb, "headers", NativeStatistics.PersistedReplayHeaders) ?? [])
                         if (saved is { Path.Length: > 0, Revision.Length: > 0, Stamp.Length: > 0, Player.Length: > 0,
                             Ship.Length: > 0, Map: not null, MatchGroup: not null })
-                            Files[saved.Path] = new Cached(saved.Revision, saved);
+                            Files[saved.Path] = new Cached(saved.Path, saved.Revision, saved);
                 }
                 var scan = new object();
-                var changedFiles = new FileSystemEnumerable<FileInfo>(folder, (ref FileSystemEntry entry) => (FileInfo)entry.ToFileSystemInfo(),
+                var files = new FileSystemEnumerable<(Observed File, long Size, long Ticks)>(folder,
+                    (ref FileSystemEntry entry) => (Observe(ref entry), entry.Length, entry.LastWriteTimeUtc.UtcTicks),
                     new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
                 {
-                    ShouldIncludePredicate = (ref FileSystemEntry entry) => NeedsRead(ref entry, scan)
+                    ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                        !entry.IsDirectory && entry.FileName.EndsWith(".wowsreplay", StringComparison.OrdinalIgnoreCase)
                 };
-                foreach (var file in changedFiles)
+                var observed = new Observed[NativeReplayPolicy.BatchSize];
+                var revisions = new NativeReplayPolicy.Observation[observed.Length];
+                var reusable = new byte[observed.Length];
+                int count = 0;
+
+                void Flush()
                 {
-                    string path = file.FullName;
-                    changed = true;
-                    try
+                    if (count == 0) return;
+                    bool native = NativeReplayPolicy.TryReuse(revisions, count, reusable);
+                    bool updatedBatch = false;
+                    for (int i = 0; i < count; i++)
                     {
-                        var revision = Revision(file);
-                        Files[path] = new Cached(revision, ReadItem(path, revision)) { Seen = scan };
+                        var file = observed[i];
+                        var cached = file.Previous;
+                        // An alias encountered earlier in this batch may have
+                        // replaced the original cache entry.
+                        if (updatedBatch) Files.TryGetValue(file.Path, out cached);
+                        if (cached != null &&
+                            (native && ReferenceEquals(cached, file.Previous)
+                                ? reusable[i] == 1 : revisions[i].Revision == cached.Revision))
+                        {
+                            cached.Seen = scan;
+                            continue;
+                        }
+                        updatedBatch = true;
+                        changed = true;
+                        string path = file.Path;
+                        try
+                        {
+                            var revision = revisions[i].Revision;
+                            Files[path] = new Cached(path, revision, ReadItem(path, revision)) { Seen = scan };
+                        }
+                        catch (Exception ex) when (ex is FileFormatException or ArgumentException or InvalidCastException)
+                        {
+                            try { Files[path] = new Cached(path, Revision(new FileInfo(path)), null) { Seen = scan }; }
+                            catch (Exception readError) when (readError is IOException or UnauthorizedAccessException) { Files.Remove(path); }
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        { Files.Remove(path); }
                     }
-                    catch (Exception ex) when (ex is FileFormatException or ArgumentException or InvalidCastException)
-                    {
-                        try { Files[path] = new Cached(Revision(new FileInfo(path)), null) { Seen = scan }; }
-                        catch (Exception readError) when (readError is IOException or UnauthorizedAccessException) { Files.Remove(path); }
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    { Files.Remove(path); }
+                    count = 0;
                 }
+
+                foreach (var (file, size, ticks) in files)
+                {
+                    observed[count] = file;
+                    var (oldSize, oldTicks) = file.Previous?.NumericRevision ?? (-1L, -1L);
+                    revisions[count++] = new(size, ticks, oldSize, oldTicks);
+                    if (count == observed.Length) Flush();
+                }
+                Flush();
 
                 foreach (var pair in Files)
                     if (pair.Value.Seen != scan) changed |= Files.Remove(pair.Key);
@@ -142,16 +176,16 @@ namespace WaterQuality.Utils
         private static Item? ReadItem(string path, string revision)
         {
             var arena = FileUtils.ReadCatalogHeader(path, out var arenaId);
-            if ((string?)arena["playerName"] is not { Length: > 0 } player ||
-                !DateTime.TryParseExact((string?)arena["dateTime"], "dd.MM.yyyy HH:mm:ss",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-                return null;
-
-            var vehicles = (JArray)arena["vehicles"]!;
-            string ship = (string?)vehicles.FirstOrDefault(vehicle => (int?)vehicle["relation"] == 0)?["shipId"] ?? "-1";
-            string map = (string?)arena["mapDisplayName"] ?? (string?)arena["mapName"] ?? "";
-            return new Item(path, date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), player, map, ship, revision,
-                MatchGroup(arena), arenaId);
+            if (arena.PlayerName is not { Length: > 0 } player) return null;
+            string? stamp = arena.CatalogStamp;
+            if (stamp == null)
+            {
+                if (!DateTime.TryParseExact(arena.DateTime, "dd.MM.yyyy HH:mm:ss",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return null;
+                stamp = date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+            }
+            return new Item(path, stamp, player, arena.Map, arena.Ship, revision,
+                arena.CatalogGroup ?? MatchGroup(arena.MatchGroup?.Trim(), arena.GameType?.Trim(), arena.Scenario, ""), arenaId);
         }
 
         internal static string MatchGroup(string raw, string fallback)
@@ -169,7 +203,7 @@ namespace WaterQuality.Utils
             MatchGroup(ArchivedShips.Scalar(arena["matchGroup"])?.Trim(), ArchivedShips.Scalar(arena["gameType"])?.Trim(),
                 ArchivedShips.Scalar(arena["scenario"]), fallback);
 
-        private static string MatchGroup(string? group, string? type, string? scenario, string fallback)
+        internal static string MatchGroup(string? group, string? type, string? scenario, string fallback)
         {
             // ST_Test training replays can carry RandomBattle / pvp even with human-defined bots.
             if (string.Equals(scenario, "ST_Test", StringComparison.OrdinalIgnoreCase) ||

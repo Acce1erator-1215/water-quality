@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [string]$DotNet = 'dotnet',
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.18',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version = '2.5.19',
     [switch]$GitHubAssets
 )
 
@@ -21,6 +21,45 @@ function New-Archive($root, $name) {
     $archive = Join-Path $stage $name
     [IO.Compression.ZipFile]::CreateFromDirectory($root, $archive, [IO.Compression.CompressionLevel]::SmallestSize, $false, [Text.Encoding]::UTF8)
     $archive
+}
+
+function Get-PackageSelection([string[]]$paths, [string]$mode) {
+    $selected = [bool[]]::new($paths.Count)
+    for ($offset = 0; $offset -lt $paths.Count; $offset += 512) {
+        $last = [Math]::Min($offset + 511, $paths.Count - 1)
+        $batch = $paths[$offset..$last]
+        $decisions = $null
+        if (Test-Path -LiteralPath $packageTool -PathType Leaf) {
+            try {
+                $payload = ConvertTo-Json -InputObject $batch -Compress -EscapeHandling EscapeNonAscii
+                $reply = $payload | & $packageTool classify $mode 2>$null
+                if ($LASTEXITCODE -eq 0) {
+                    $parsed = ConvertFrom-Json -InputObject $reply -NoEnumerate -ErrorAction Stop
+                    if ($parsed -is [array] -and $parsed.Count -eq $batch.Count) {
+                        $decisions = $parsed
+                    }
+                }
+            }
+            catch {
+                $decisions = $null
+            }
+        }
+        for ($index = 0; $index -lt $batch.Count; $index++) {
+            $path = $batch[$index]
+            if ($null -ne $decisions -and $decisions[$index] -is [bool]) {
+                $selected[$offset + $index] = $decisions[$index]
+            }
+            elseif ($mode -eq 'runtime') {
+                $selected[$offset + $index] = $path -notmatch 'Regression|\.wowsreplay$|\.db(-|$)|^user\.config$|\.pdb$|^edition-lite$|^water_build_tools\.exe$'
+            }
+            else {
+                $name = [IO.Path]::GetFileName($path)
+                $selected[$offset + $index] = $path -notmatch '(^|[\\/])(obj|bin|target|\.vs|Log|Screenshot|node_modules|\.wrangler)([\\/]|$)' -and
+                    $name -notmatch '^(\.env|\.dev\.vars)|\.wowsreplay$|\.db(-|$)' -and $name -notin @('user.config','placement.config')
+            }
+        }
+    }
+    return ,$selected
 }
 
 function Copy-Notices($publish, $selfContained) {
@@ -77,7 +116,8 @@ cargo test --release --locked --manifest-path $manifest
 if ($LASTEXITCODE) { throw 'Rust tests failed' }
 cargo build --release --locked --manifest-path $manifest
 if ($LASTEXITCODE) { throw 'Rust build failed' }
-$metadata = cargo metadata --locked --manifest-path $manifest --format-version 1 | ConvertFrom-Json
+$packageTool = Join-Path $env:CARGO_TARGET_DIR 'release/water_build_tools.exe'
+$metadata = cargo metadata --locked --manifest-path $manifest --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
 if ($LASTEXITCODE -or !$metadata.packages) { throw 'Rust metadata failed' }
 $nativeHash = (Get-FileHash (Join-Path $env:CARGO_TARGET_DIR 'release/water_replay.dll')).Hash
 Run-DotNet run --project (Join-Path $projectRoot 'Regression/WaterQuality.Regression.csproj') -c Release
@@ -96,7 +136,8 @@ $archives = @(foreach ($job in $jobs) {
     Get-ChildItem -LiteralPath $publish -Recurse -File -Filter '*.pdb' |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if ((Get-FileHash (Join-Path $publish 'water_replay.dll')).Hash -ne $nativeHash) { throw 'Replay DLL mismatch' }
-    if (Get-ChildItem $publish -Recurse -File | Where-Object { $_.Name -match 'Regression|\.wowsreplay$|\.db$|^user\.config$|\.pdb$|^edition-lite$' }) {
+    $runtimeNames = @((Get-ChildItem -LiteralPath $publish -Recurse -File).Name)
+    if ((Get-PackageSelection $runtimeNames 'runtime') -contains $false) {
         throw 'Unexpected data in Windows package'
     }
     Copy-Notices $publish ($job.SelfContained -eq 'true')
@@ -111,14 +152,14 @@ foreach ($path in 'WaterQuality', 'ReplayCore', 'Regression', 'Usage', 'ThirdPar
         Copy-Item -LiteralPath $original -Destination $sourceRoot
     }
     else {
-        Get-ChildItem -LiteralPath $original -File -Recurse | ForEach-Object {
-            $relative = [IO.Path]::GetRelativePath($projectRoot, $_.FullName)
-            if ($relative -notmatch '(^|[\\/])(obj|bin|target|\.vs|Log|Screenshot|node_modules|\.wrangler)([\\/]|$)' -and
-                $_.Name -notmatch '^(\.env|\.dev\.vars)(\.|$)' -and $_.Name -notin @('user.config','matches.db','placement.config')) {
-                $destination = Join-Path $sourceRoot $relative
-                New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
-                Copy-Item -LiteralPath $_.FullName -Destination $destination
-            }
+        $files = @(Get-ChildItem -LiteralPath $original -File -Recurse)
+        $relativePaths = @(foreach ($file in $files) { [IO.Path]::GetRelativePath($projectRoot, $file.FullName) })
+        $selected = Get-PackageSelection $relativePaths 'source'
+        for ($index = 0; $index -lt $files.Count; $index++) {
+            if (!$selected[$index]) { continue }
+            $destination = Join-Path $sourceRoot $relativePaths[$index]
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            Copy-Item -LiteralPath $files[$index].FullName -Destination $destination
         }
     }
 }

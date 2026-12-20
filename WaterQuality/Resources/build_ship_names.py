@@ -3,7 +3,9 @@ https://vortex.worldofwarships.asia/api/encyclopedia/en/vehicles/
 Usage: python build_ship_names.py PATH_TO_TEXTS vehicles.json
 """
 import json
+import os
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,7 +29,41 @@ def read_catalog(path):
     return {field(keys, i): field(values, i) for i in range(count)}
 
 
+def try_rust_build(texts, vehicles):
+    executable = "water_build_tools.exe" if os.name == "nt" else "water_build_tools"
+    tool = Path(os.environ.get("WATER_QUALITY_BUILD_TOOLS",
+                              ROOT.parents[1] / "ReplayCore/target/release" / executable))
+    if not tool.is_file():
+        return None
+    try:
+        result = subprocess.run(
+            [tool, "ship-names", texts, vehicles, ROOT / "Json/ships.json"],
+            capture_output=True, check=True,
+        )
+        data = json.loads(result.stdout)
+        if (isinstance(data, dict) and type(data.get("ships")) is int
+                and type(data.get("vortex")) is int and isinstance(data.get("locales"), dict)
+                and data["locales"].keys() == LOCALES.keys()
+                and all(isinstance(output, str) for output in data["locales"].values())):
+            return data["locales"], data["ships"], data["vortex"]
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        pass
+    return None
+
+
+def write_result(output, ship_count, vortex_count):
+    target = ROOT / "ShipNames"
+    target.mkdir(exist_ok=True)
+    for lang in LOCALES:
+        (target / f"{lang}.json").write_bytes(output[lang].encode())
+    print(f"{ship_count} ships, {len(output)} locales, {vortex_count} Vortex IDs")
+
+
 def build(texts, vehicles):
+    native = try_rust_build(texts, vehicles)
+    if native is not None:
+        write_result(*native)
+        return
     ships = json.loads((ROOT / "Json/ships.json").read_text("utf-8-sig"))["ships"]
     vortex = json.loads(vehicles.read_text("utf-8-sig"))["data"]
     codes, prefixes = {}, {}
@@ -38,8 +74,6 @@ def build(texts, vehicles):
             raise ValueError(f"Unexpected ship code {ship_id} {code}")
         codes[ship_id] = code
 
-    target = ROOT / "ShipNames"
-    target.mkdir(exist_ok=True)
     output = {}
     for lang, locale in LOCALES.items():
         catalog = read_catalog(texts / locale / "LC_MESSAGES/global.mo")
@@ -64,9 +98,7 @@ def build(texts, vehicles):
                     raise ValueError(f"Vortex mismatch {ship_id} {locale}")
             rows.append(f'  "{ship_id}": ' + json.dumps(pair, ensure_ascii=False))
         output[lang] = "{\n" + ",\n".join(rows) + "\n}\n"
-    for lang, result in output.items():
-        (target / f"{lang}.json").write_bytes(result.encode())
-    print(f"{len(ships)} ships, {len(output)} locales, {len(ships.keys() & vortex.keys())} Vortex IDs")
+    write_result(output, len(ships), len(ships.keys() & vortex.keys()))
 
 
 if __name__ == "__main__":

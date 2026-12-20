@@ -156,16 +156,20 @@ namespace WaterQuality
             using var cmd = db.CreateCommand();
             using var transaction = db.BeginTransaction();
             cmd.Transaction = transaction;
+            string queriedAt = snapshot.QueriedAt.ToString("O", CultureInfo.InvariantCulture);
             cmd.CommandText = @"INSERT INTO replay_supplements(replay_path, queried_at, data) VALUES($file,$time,$data)
-                ON CONFLICT(replay_path) DO UPDATE SET queried_at=excluded.queried_at, data=excluded.data;
-                INSERT INTO replay_cache_metadata VALUES($file,$time,$complete,$revision)
-                ON CONFLICT(replay_path) DO UPDATE SET queried_at=excluded.queried_at, complete=excluded.complete, revision=excluded.revision";
+                ON CONFLICT(replay_path) DO UPDATE SET queried_at=excluded.queried_at, data=excluded.data";
             cmd.Parameters.AddWithValue("$file", file);
-            cmd.Parameters.AddWithValue("$time", snapshot.QueriedAt.ToString("O", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("$time", queriedAt);
             cmd.Parameters.AddWithValue("$data", HistoryStore.Encode(snapshot.Rows));
+            cmd.ExecuteWrite();
+
+            cmd.CommandText = @"INSERT INTO replay_cache_metadata VALUES($file,$time,$complete,$revision)
+                ON CONFLICT(replay_path) DO UPDATE SET queried_at=excluded.queried_at, complete=excluded.complete, revision=excluded.revision";
+            cmd.Parameters.RemoveAt("$data");
             cmd.Parameters.AddWithValue("$complete", snapshot.IncludesPlayerDetails);
             cmd.Parameters.AddWithValue("$revision", snapshot.Revision ?? "");
-            cmd.ExecuteNonQuery();
+            cmd.ExecuteWrite();
             transaction.Commit();
         }
 

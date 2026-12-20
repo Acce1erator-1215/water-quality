@@ -89,14 +89,19 @@ namespace WaterQuality.Utils
         internal static Snapshot Current => Volatile.Read(ref active);
         internal static bool Mask(string? shipId, bool developerMode) => Current.Mask(shipId, developerMode);
 
-        internal static Snapshot Merge(Snapshot previous, string stamp, Dictionary<string, GameShipCatalog.Ship> ships)
+        internal static GameShipCatalog.Disposition ManagedDisposition(string id, GameShipCatalog.Ship ship) =>
+        ship.Released || ReleasedEventShip(id) ? GameShipCatalog.Disposition.Released :
+        ship.Testing ? GameShipCatalog.Disposition.Testing : GameShipCatalog.Disposition.Keep;
+
+    internal static Snapshot Merge(Snapshot previous, string stamp, Dictionary<string, GameShipCatalog.Ship> ships)
         {
             // Disappearing from the data, disabled and notForBattle are not evidence of release.
             var ids = new HashSet<string>(previous.Ids);
             foreach (var (id, ship) in ships)
             {
-                if (ship.Released || ReleasedEventShip(id)) ids.Remove(id);
-                else if (ship.Testing) ids.Add(id);
+                var disposition = ship.NativeDisposition ?? ManagedDisposition(id, ship);
+                if (disposition == GameShipCatalog.Disposition.Released) ids.Remove(id);
+                else if (disposition == GameShipCatalog.Disposition.Testing) ids.Add(id);
             }
             return new(stamp, ids.ToFrozenSet(), ships);
         }

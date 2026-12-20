@@ -1,8 +1,43 @@
 //! Bounded streaming scanner for WoWS result packets. No persistent state or database access.
+mod account_projection;
+mod account_search;
+mod analysis_density;
 mod accounting;
+mod arena_schedule;
+mod battle_stats;
 mod blocks;
+mod cached_reports;
+mod calendar;
+mod calculations;
+mod chat_fields;
+mod clan_season;
+mod contribution;
+mod counter_delta;
+mod csv_export;
+mod economy;
+mod encounters;
+mod fleet_projection;
+mod game_log_results;
+mod history_merge;
+mod history_outcomes;
+mod history_rows;
+mod http_get;
+mod rating;
+mod replay_chat_identity;
+mod replay_index;
+mod replay_metadata;
 mod result;
 mod schedule;
+mod settings_section;
+mod shared_history;
+mod ship_catalog;
+mod ship_names;
+mod sqlite_write;
+mod update_manifest;
+mod update_ranges;
+mod windows_startup;
+const MAX_ACCOUNT_ID: u64 = 9_007_199_254_740_991;
+
 use flate2::read::ZlibDecoder;
 use std::{
     ffi::OsString,

@@ -34,7 +34,10 @@ tag = "v2"
 new_sqlite_classes = ["Population"]
 
 [triggers]
-crons = ["7 * * * *"]
+crons = ["7 * * * *", "0 0 * * *", "*/3 * * * *"]
+
+[vars]
+QUOTA_PROTECTION = "on"
 
 [[durable_objects.bindings]]
 name = "GROUPS"
@@ -43,3 +46,7 @@ class_name = "Groups"
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["Groups"]
+
+[[kv_namespaces]]
+binding = "QUOTA_FEED"
+id = "ba5d0a23201649e7986fb5e147a784d2"

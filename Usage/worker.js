@@ -1,4 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
+import peaksModule from "./metrics/peaks.wasm";
+import { createPeakProjection } from "./metrics/peaks.js";
+
+const projectPeaks = createPeakProjection(peaksModule);
 
 const minute = 60_000;
 const bucket = 5 * minute;
@@ -14,6 +18,13 @@ const ranges = {
 const floorTime = (time, step) => Math.floor(time / step) * step;
 const noCache = { "Cache-Control": "no-store" };
 
+// A failed storage read must never look like zero players or an empty history.
+function unavailable() {
+  return Response.json({error:"storage unavailable"}, {
+    status:503,headers:{...noCache,"Retry-After":"60"}
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -22,7 +33,9 @@ export default {
       const key=new Request(new URL("/api/coverage",url));
       const cached=await cache.match(key);
       if (cached) return cached;
-      const result=await env.RECENT.fetch("https://recent.internal/v1/coverage");
+      let result;
+      try { result=await env.RECENT.fetch("https://recent.internal/v1/coverage"); }
+      catch { return unavailable(); }
       if (!result.ok) return new Response(null,{status:503,headers:noCache});
       const response=Response.json(await result.json(),{headers:{"Cache-Control":"public, max-age=15"}});
       await cache.put(key,response.clone());
@@ -40,7 +53,8 @@ export default {
       // Forward just an ephemeral ID digest. The storage object never receives the request metadata.
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(session));
       const key = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
-      await env.USAGE.getByName("water-quality").record(key);
+      try { await env.USAGE.getByName("water-quality").record(key); }
+      catch { return unavailable(); }
       return new Response(null, { status: 204, headers: noCache });
     }
 
@@ -48,8 +62,10 @@ export default {
       if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
       const range = url.searchParams.get("range") ?? "24h";
       if (!Object.hasOwn(ranges, range)) return new Response(null, { status: 400 });
-      const result = await env.USAGE.getByName("water-quality").summary(range);
-      return Response.json(result, { headers: noCache });
+      try {
+        const result = await env.USAGE.getByName("water-quality").summary(range);
+        return Response.json(result, { headers: noCache });
+      } catch { return unavailable(); }
     }
 
     return new Response(null, { status: 404 });
@@ -114,16 +130,16 @@ export class Usage extends DurableObject {
     const [length, interval] = ranges[range];
     const start = floorTime(now, interval) - length + interval;
     const { online } = this.sql.exec("SELECT count(*) AS online FROM active_sessions WHERE seen > ?", now - bucket).one();
-    const { first } = this.sql.exec("SELECT min(time) AS first FROM samples").one();
-    const grouped = this.sql.exec(`
-      SELECT CAST(time / ? AS INTEGER) * ? AS tick, max(peak) AS peak
-      FROM samples WHERE time >= ? GROUP BY tick
-    `, interval, interval, Math.max(start, floorTime(now - retention, bucket)));
-    const peaks = new Map(grouped.toArray().map(({ tick, peak }) => [tick, peak]));
-    const points = Array.from({ length: length / interval }, (_, i) => {
-      const tick = start + i * interval;
-      return peaks.get(tick) ?? (first !== null && first < tick + interval ? 0 : null);
-    });
+    // Historical five-minute buckets are immutable. Reuse them for all
+    // ranges until the next bucket, reading only the live peak on refresh.
+    const current=floorTime(now,bucket);
+    if(this.history?.current!==current){
+      const rows=this.sql.exec("SELECT time,peak FROM samples WHERE time >= ? AND time < ? ORDER BY time",
+        current-retention,current).toArray();
+      this.history={current,rows};
+    }
+    const live=this.sql.exec("SELECT peak FROM samples WHERE time=?",current).toArray()[0];
+    const points = projectPeaks(this.history.rows, live, current, start, interval, length / interval);
     return { online, asOf: now, start, interval, points };
   }
 }
