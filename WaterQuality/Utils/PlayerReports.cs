@@ -1,11 +1,7 @@
-using System.Threading.Tasks;
-using System.Threading;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Text.Json;
 using WaterQuality.Models;
 
 namespace WaterQuality.Utils
@@ -25,14 +21,59 @@ namespace WaterQuality.Utils
                 CultureInfo.InvariantCulture);
         }
 
-        internal static Favorite[] Favorites(string? path = null, DateOnly? uncheckedOn = null) =>
-            LocalStorage.Read(path ?? PathName, LocalStorage.Query.Favorites, [uncheckedOn is DateOnly day ? DateKey(day) : null])
-                .Select(row => new Favorite(row[0].GetString()!, WoWsNumbers.ReadServer(row[1].GetString()!)))
-                .Where(row => WoWsNumbers.IsSupported(row.Region)).ToArray();
+        private static Microsoft.Data.Sqlite.SqliteConnection Open(string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var db = HistoryStore.Open(path, false);
+            try
+            {
+                using var command = db.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE IF NOT EXISTS favorites (region TEXT, name TEXT COLLATE NOCASE, PRIMARY KEY(region,name));
+                    CREATE TABLE IF NOT EXISTS reports (region TEXT, id TEXT, day TEXT, totals TEXT NOT NULL,
+                        PRIMARY KEY(region,id,day));
+                    CREATE TABLE IF NOT EXISTS player_snapshots (region TEXT, id TEXT, captured INTEGER NOT NULL,
+                        day TEXT NOT NULL, totals TEXT NOT NULL, PRIMARY KEY(region,id,captured));
+                    CREATE TABLE IF NOT EXISTS favorite_checks (region TEXT, name TEXT COLLATE NOCASE, day TEXT NOT NULL,
+                        PRIMARY KEY(region,name));
+                    """;
+                command.ExecuteNonQuery();
+                return db;
+            }
+            catch { db.Dispose(); throw; }
+        }
 
-        internal static void SetFavorite(Favorite player, bool keep, string? path = null) =>
-            LocalStorage.Write(path ?? PathName, keep ? LocalStorage.Mutation.Favorite : LocalStorage.Mutation.Unfavorite,
-                player.Region.ToString(), player.Name);
+        internal static Favorite[] Favorites(string? path = null, DateOnly? uncheckedOn = null)
+        {
+            using var db = Open(path ?? PathName);
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                SELECT f.name,f.region FROM favorites f
+                LEFT JOIN favorite_checks c ON f.name=c.name AND f.region=c.region
+                WHERE $day IS NULL OR c.day IS NULL OR c.day < $day
+                ORDER BY f.name COLLATE NOCASE,f.region
+                """;
+            command.Parameters.AddWithValue("$day", uncheckedOn is DateOnly day ? DateKey(day) : DBNull.Value);
+            using var reader = command.ExecuteReader();
+            var result = new List<Favorite>();
+            while (reader.Read())
+            {
+                var region = WoWsNumbers.ReadServer(reader.GetString(1));
+                if (WoWsNumbers.IsSupported(region)) result.Add(new Favorite(reader.GetString(0), region));
+            }
+            return result.ToArray();
+        }
+
+        internal static void SetFavorite(Favorite player, bool keep, string? path = null)
+        {
+            using var db = Open(path ?? PathName);
+            using var command = db.CreateCommand();
+            command.CommandText = keep ? "INSERT OR IGNORE INTO favorites(region,name) VALUES ($region,$name)" :
+                "DELETE FROM favorites WHERE region=$region AND name=$name";
+            command.Parameters.AddWithValue("$region", player.Region.ToString());
+            command.Parameters.AddWithValue("$name", player.Name);
+            command.ExecuteWrite();
+        }
 
         internal static void Capture(Server region, ReplayStatsClient.AccountTotals account, DateOnly day, string? path = null)
             => Capture(region, account, new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)), path);
@@ -40,13 +81,38 @@ namespace WaterQuality.Utils
         internal static void Capture(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset when, string? path = null)
         {
             if (account.Hidden) return;
-            LocalStorage.Write(path ?? PathName, LocalStorage.Mutation.Capture, region.ToString(), account.Id,
-                when.ToUnixTimeSeconds(), DateKey(DateOnly.FromDateTime(when.LocalDateTime)), EncodeCounters(account));
+            using var db = Open(path ?? PathName);
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                INSERT OR IGNORE INTO player_snapshots(region,id,captured,day,totals)
+                SELECT $region,$id,$captured,$day,$totals
+                WHERE $totals IS NOT (
+                    SELECT totals FROM player_snapshots
+                    WHERE region=$region AND id=$id AND day=$day AND captured <= $captured
+                    ORDER BY captured DESC LIMIT 1
+                )
+                """;
+            command.Parameters.AddWithValue("$region", region.ToString());
+            command.Parameters.AddWithValue("$id", account.Id);
+            command.Parameters.AddWithValue("$captured", when.ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("$day", DateKey(DateOnly.FromDateTime(when.LocalDateTime)));
+            command.Parameters.AddWithValue("$totals", EncodeCounters(account));
+            command.ExecuteWrite();
         }
 
-        internal static void MarkChecked(Favorite favorite, DateOnly day, string? path = null) =>
-            LocalStorage.Write(path ?? PathName, LocalStorage.Mutation.FavoriteChecked,
-                favorite.Region.ToString(), favorite.Name, DateKey(day));
+        internal static void MarkChecked(Favorite favorite, DateOnly day)
+        {
+            using var db = Open(PathName);
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                INSERT INTO favorite_checks(region,name,day) VALUES ($region,$name,$day)
+                ON CONFLICT(region,name) DO UPDATE SET day=MAX(favorite_checks.day,excluded.day)
+                """;
+            command.Parameters.AddWithValue("$region", favorite.Region.ToString());
+            command.Parameters.AddWithValue("$name", favorite.Name);
+            command.Parameters.AddWithValue("$day", DateKey(day));
+            command.ExecuteWrite();
+        }
 
         internal static int ImportIsac(string file, Server region, ReplayStatsClient.AccountTotals account,
             DateTimeOffset now, string? path = null)
@@ -63,13 +129,32 @@ namespace WaterQuality.Utils
         }
 
         private static int WriteImported(Server region, ReplayStatsClient.AccountTotals account,
-            NativeStatistics.ImportedPlayerSnapshot[] snapshots, string? path) =>
-            LocalStorage.WriteBatch(path ?? PathName, LocalStorage.Mutation.Import, snapshots.Select(row => new object?[]
+            NativeStatistics.ImportedPlayerSnapshot[] snapshots, string? path)
+        {
+            using var db = Open(path ?? PathName);
+            using var transaction = db.BeginTransaction();
+            using var command = db.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT OR IGNORE INTO player_snapshots(region,id,captured,day,totals)
+                VALUES ($region,$id,$captured,$day,$totals)
+                """;
+            command.Parameters.AddWithValue("$region", region.ToString());
+            command.Parameters.AddWithValue("$id", account.Id);
+            var captured = command.Parameters.Add("$captured", Microsoft.Data.Sqlite.SqliteType.Integer);
+            var day = command.Parameters.Add("$day", Microsoft.Data.Sqlite.SqliteType.Text);
+            var totals = command.Parameters.Add("$totals", Microsoft.Data.Sqlite.SqliteType.Text);
+            int added = 0;
+            foreach (var row in snapshots)
             {
-                region.ToString(), account.Id, row.Seconds,
-                DateKey(DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(row.Seconds).LocalDateTime)),
-                EncodeCounters(account with { Modes = row.Totals.Modes, Ships = row.Totals.Ships })
-            }).ToArray());
+                captured.Value = row.Seconds;
+                day.Value = DateKey(DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(row.Seconds).LocalDateTime));
+                totals.Value = EncodeCounters(account with { Modes = row.Totals.Modes, Ships = row.Totals.Ships });
+                added += command.ExecuteWrite();
+            }
+            transaction.Commit();
+            return added;
+        }
 
         internal static Recent? Compare(Server region, ReplayStatsClient.AccountTotals account, DateOnly today, int days, string? path = null)
             => CompareWindow(region, account, new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue)), days, true, path);
@@ -90,10 +175,11 @@ namespace WaterQuality.Utils
 
         internal static SavedSnapshot[] SavedSnapshots(Server region, string accountId, DateTimeOffset now, string? path = null)
         {
-            var source = LocalStorage.Read(path ?? PathName, LocalStorage.Query.PlayerSnapshots, region.ToString(),
-                accountId, now.ToUnixTimeSeconds(), DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
+            using var db = Open(path ?? PathName);
+            using var command = SavedSnapshotQuery(db, region, accountId, now);
+            using var reader = command.ExecuteReader();
             var snapshots = new List<SavedSnapshot>();
-            foreach (var rows in ReadBatches(source))
+            foreach (var rows in ReadBatches(reader))
             {
                 var listing = NativeStatistics.ListPlayerSnapshots(rows, accountId, now);
                 if (listing == null) return [];
@@ -106,16 +192,32 @@ namespace WaterQuality.Utils
             return snapshots.ToArray();
         }
 
+        private static Microsoft.Data.Sqlite.SqliteCommand SavedSnapshotQuery(Microsoft.Data.Sqlite.SqliteConnection db,
+            Server region, string accountId, DateTimeOffset now)
+        {
+            var command = db.CreateCommand();
+            command.CommandText = """
+                SELECT day,captured,totals FROM (
+                    SELECT day,captured,totals FROM player_snapshots WHERE region=$region AND id=$id AND captured < $latest
+                    UNION ALL
+                    SELECT day,NULL,totals FROM reports WHERE region=$region AND id=$id AND day <= $to
+                ) ORDER BY day DESC,captured DESC
+                """;
+            command.Parameters.AddWithValue("$region", region.ToString());
+            command.Parameters.AddWithValue("$id", accountId);
+            command.Parameters.AddWithValue("$latest", now.ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("$to", DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
+            return command;
+        }
+
         private static bool TryCompareWindow(Server region, ReplayStatsClient.AccountTotals account, DateTimeOffset now,
             NativeStatistics.PlayerSnapshotRange window, SavedSnapshot? selected, string? path, out Recent? result)
         {
-            var source = LocalStorage.Read(path ?? PathName, LocalStorage.Query.PlayerWindow, region.ToString(),
-                account.Id, DateKey(window.From), window.Earliest, now.ToUnixTimeSeconds(), DateKey(window.LegacyFrom),
-                DateKey(DateOnly.FromDateTime(now.LocalDateTime)),
-                selected is { HasTime: true } ? selected.Timestamp.ToUnixTimeSeconds() : null,
-                selected is { HasTime: false } ? DateKey(DateOnly.FromDateTime(selected.Timestamp.LocalDateTime)) : null);
+            using var db = Open(path ?? PathName);
+            using var command = WindowQuery(db, region, account.Id, now, window, selected);
+            using var reader = command.ExecuteReader();
             result = null;
-            foreach (var rows in ReadBatches(source))
+            foreach (var rows in ReadBatches(reader))
             {
                 if (!NativeStatistics.TryChoosePlayerSnapshot(rows, account, now, window.Earliest, out result)) return false;
                 if (result != null) return true;
@@ -123,85 +225,70 @@ namespace WaterQuality.Utils
             return true;
         }
 
-        private static IEnumerable<NativeStatistics.PlayerSnapshotInput[]> ReadBatches(IEnumerable<JsonElement[]> rows)
+        private static Microsoft.Data.Sqlite.SqliteCommand WindowQuery(Microsoft.Data.Sqlite.SqliteConnection db, Server region,
+            string accountId, DateTimeOffset now, NativeStatistics.PlayerSnapshotRange window, SavedSnapshot? selected)
+        {
+            var command = db.CreateCommand();
+            command.CommandText = """
+                SELECT day,captured,totals FROM (
+                    SELECT day,captured,totals FROM player_snapshots
+                    WHERE region=$region AND id=$id AND day >= $from AND captured >= $earliest AND captured < $latest
+                    UNION ALL
+                    SELECT day,NULL,totals FROM reports WHERE region=$region AND id=$id AND day BETWEEN $legacyFrom AND $to
+                ) WHERE ($selectedCaptured IS NULL AND $selectedDay IS NULL) OR captured=$selectedCaptured
+                    OR (captured IS NULL AND day=$selectedDay)
+                ORDER BY day,captured
+                """;
+            command.Parameters.AddWithValue("$region", region.ToString());
+            command.Parameters.AddWithValue("$id", accountId);
+            command.Parameters.AddWithValue("$from", DateKey(window.From));
+            command.Parameters.AddWithValue("$legacyFrom", DateKey(window.LegacyFrom));
+            command.Parameters.AddWithValue("$to", DateKey(DateOnly.FromDateTime(now.LocalDateTime)));
+            command.Parameters.AddWithValue("$earliest", window.Earliest);
+            command.Parameters.AddWithValue("$latest", now.ToUnixTimeSeconds());
+            command.Parameters.AddWithValue("$selectedCaptured", selected is { HasTime: true }
+                ? selected.Timestamp.ToUnixTimeSeconds() : DBNull.Value);
+            command.Parameters.AddWithValue("$selectedDay", selected is { HasTime: false }
+                ? DateKey(DateOnly.FromDateTime(selected.Timestamp.LocalDateTime)) : DBNull.Value);
+            return command;
+        }
+
+        private static IEnumerable<NativeStatistics.PlayerSnapshotInput[]> ReadBatches(Microsoft.Data.Sqlite.SqliteDataReader reader)
         {
             const int batchSize = 32;
             const int batchTextLimit = 2_000_000;
             var batch = new List<NativeStatistics.PlayerSnapshotInput>(batchSize);
             int textLength = 0;
-            foreach (var row in rows)
+            while (reader.Read())
             {
-                if (SnapshotTime(row) is not DateTimeOffset time || row[2].ValueKind != JsonValueKind.String) continue;
-                string payload = row[2].GetString()!;
+                if (SnapshotTime(reader) is not DateTimeOffset time || reader.GetValue(2) is not string payload) continue;
                 if (batch.Count == batchSize || (batch.Count > 0 && payload.Length > batchTextLimit - textLength))
                 {
                     yield return batch.ToArray();
                     batch.Clear();
                     textLength = 0;
                 }
-                batch.Add(new(time, row[1].ValueKind != JsonValueKind.Null, payload));
+                batch.Add(new(time, !reader.IsDBNull(1), payload));
                 textLength += payload.Length;
             }
             if (batch.Count > 0) yield return batch.ToArray();
         }
 
-        private static DateTimeOffset? SnapshotTime(JsonElement[] row)
+        private static DateTimeOffset? SnapshotTime(Microsoft.Data.Sqlite.SqliteDataReader reader)
         {
-            if (row[1].ValueKind != JsonValueKind.Null)
+            if (!reader.IsDBNull(1))
             {
-                return row[1].ValueKind == JsonValueKind.Number && row[1].TryGetInt64(out long seconds) &&
+                return reader.GetValue(1) is long seconds &&
                     seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
                     ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime() : null;
             }
-            if (row[0].ValueKind != JsonValueKind.String) return null;
-            string date = row[0].GetString()!;
+            if (reader.GetValue(0) is not string date) return null;
             return NativeStatistics.TrySnapshotDate(date, out var parsed) && parsed is DateOnly day
                 ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue)) : null;
         }
 
         private static string EncodeCounters(ReplayStatsClient.AccountTotals account) =>
             NativeStatistics.EncodePlayerSnapshot(account) ?? throw new IOException("Unable to encode the player snapshot.");
-
-        internal static async Task RunFavoriteSnapshots(ReplayStatsClient queries, CancellationToken stop)
-        {
-            using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
-            try
-            {
-                await Task.Delay(TimeSpan.FromSeconds(20), stop);
-                do
-                {
-                    PlayerReports.Favorite[] favorites;
-                    try
-                    {
-                        var day = DateOnly.FromDateTime(DateTime.Today);
-                        favorites = await Task.Run(() => PlayerReports.Favorites(uncheckedOn: day), stop);
-                    }
-                    catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-                    {
-                        LogUtils.WriteError("Read tracked favorite players", ex);
-                        continue;
-                    }
-                    foreach (var favorite in favorites)
-                    {
-                        stop.ThrowIfCancellationRequested();
-                        try
-                        {
-                            var account = await queries.QueryAccountTotals(favorite.Region, favorite.Name, stop,
-                                includeIdentity: false);
-                            var observed = DateTimeOffset.Now;
-                            if (account is { Hidden: false })
-                                await Task.Run(() => PlayerReports.Capture(favorite.Region, account, observed), stop);
-                            await Task.Run(() => PlayerReports.MarkChecked(favorite, DateOnly.FromDateTime(observed.LocalDateTime)), stop);
-                        }
-                        catch (Exception ex) when (!stop.IsCancellationRequested &&
-                            ex is System.Net.Http.HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException or
-                                System.IO.IOException or UnauthorizedAccessException)
-                        { LogUtils.WriteError("Capture favorite Vortex stats", ex); }
-                    }
-                } while (await timer.WaitForNextTickAsync(stop));
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-        }
 
         private static string DateKey(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }

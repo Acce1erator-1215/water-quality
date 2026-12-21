@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -98,11 +101,32 @@ namespace WaterQuality.Utils
 
         private static void Extract(string zipPath, string payload, Version version, CancellationToken token)
         {
-            NativeFileServices.ExtractUpdate(zipPath, payload, token);
-            if (!File.Exists(Path.Combine(payload, "Resources", "Json", "ships.json")) ||
-                BinaryVersion(Path.Combine(payload, ExecutableName)) != version)
+            using var zip = ZipFile.OpenRead(zipPath);
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long total = 0;
+            foreach (var entry in zip.Entries)
+            {
+                token.ThrowIfCancellationRequested();
+                const string prefix = "水質檢測器/";
+                if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal)) throw new InvalidDataException("Unexpected archive directory.");
+                string path = entry.FullName[prefix.Length..];
+                if (entry.Name.Length == 0) continue;
+                if (!IsReleasePath(path) || !paths.Add(path) || (total += entry.Length) > 400_000_000 || paths.Count > 600)
+                    throw new InvalidDataException("Unexpected archive contents.");
+                string file = Path.Combine(payload, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                entry.ExtractToFile(file);
+            }
+            if (!File.Exists(Path.Combine(payload, "Resources", "Json", "ships.json")) || BinaryVersion(Path.Combine(payload, ExecutableName)) != version)
                 throw new InvalidDataException("The package does not match its release version.");
         }
+
+        private static bool IsReleasePath(string path) =>
+            path.Split('/').All(p => p is not ("" or "." or "..") && p.TrimEnd('.', ' ') == p && p.IndexOfAny(Path.GetInvalidFileNameChars()) < 0) &&
+            (path is ExecutableName or "edition-lite" or "README.txt" or "LICENSE.txt" or "log4net.config" or "水質檢測器.dll.config" ||
+             !path.Contains('/') && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+             path.StartsWith("Resources/Json/", StringComparison.Ordinal) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+             path.StartsWith("ThirdParty/", StringComparison.Ordinal));
 
         private static Version? BinaryVersion(string path) => File.Exists(path) ? ReadVersion(FileVersionInfo.GetVersionInfo(path).ProductVersion) : null;
 
@@ -169,8 +193,76 @@ namespace WaterQuality.Utils
             catch (InvalidOperationException) { }
         }
 
-        internal static void InstallFiles(string payload, string installation, string backup) =>
-            NativeFileServices.InstallUpdate(payload, installation, backup);
+        internal static void InstallFiles(string payload, string installation, string backup)
+        {
+            installation = Path.TrimEndingDirectorySeparator(installation);
+            var changes = new List<(string File, string? Backup)>();
+            try
+            {
+                foreach (string file in Directory.GetFiles(payload, "*", SearchOption.AllDirectories).OrderBy(p => Path.GetFileName(p) == ExecutableName))
+                {
+                    string relative = Path.GetRelativePath(payload, file);
+                    if (!IsReleasePath(relative.Replace('\\', '/'))) throw new InvalidDataException("Unexpected update file.");
+                    string target = Path.Combine(installation, relative);
+                    string parent = Path.GetDirectoryName(target)!;
+                    for (var folder = new DirectoryInfo(parent); folder != null && !string.Equals(folder.FullName, installation, StringComparison.OrdinalIgnoreCase); folder = folder.Parent)
+                        if (folder.Exists && folder.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Linked update directory.");
+                    if (File.Exists(target) && File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Linked update file.");
+                    Directory.CreateDirectory(parent);
+                    string? saved = null;
+                    if (File.Exists(target))
+                    {
+                        bool matches = false;
+                        RetryFileOperation(() => matches = SameContents(file, target));
+                        if (matches) continue;
+                        saved = Path.Combine(backup, relative);
+                        Directory.CreateDirectory(Path.GetDirectoryName(saved)!);
+                        RetryFileOperation(() => File.Copy(target, saved, overwrite: true));
+                    }
+
+                    string temporary = target + "." + Guid.NewGuid().ToString("N") + ".update";
+                    try
+                    {
+                        RetryFileOperation(() => File.Copy(file, temporary, overwrite: true));
+                        RetryFileOperation(() => File.Move(temporary, target, overwrite: true));
+                        changes.Add((target, saved));
+                    }
+                    finally { DeleteTempFile(temporary); }
+                }
+            }
+            catch
+            {
+                foreach (var change in changes.AsEnumerable().Reverse())
+                {
+                    try
+                    {
+                        if (change.Backup == null) RetryFileOperation(() => File.Delete(change.File));
+                        else RetryFileOperation(() => File.Move(change.Backup, change.File, overwrite: true));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    { LogUtils.WriteError("Restore update backup", ex); }
+                }
+                throw;
+            }
+        }
+
+        private static bool SameContents(string source, string target)
+        {
+            using var first = File.OpenRead(source);
+            using var second = File.OpenRead(target);
+            return first.Length == second.Length && SHA256.HashData(first).AsSpan().SequenceEqual(SHA256.HashData(second));
+        }
+
+        private static void RetryFileOperation(Action operation)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { operation(); return; }
+                catch (Exception ex) when (attempt < 15 &&
+                    (ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xffff) is 5 or 32 or 33))
+                { Thread.Sleep(500); }
+            }
+        }
 
         private static void DeleteTempFile(string path)
         {

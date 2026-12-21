@@ -14,7 +14,7 @@
     <ApplicationIcon>Resources\Image\water-quality.ico</ApplicationIcon>
     <AssemblyVersion>2.1.1.0</AssemblyVersion>
     <FileVersion></FileVersion>
-    <Version>2.5.21</Version>
+    <Version>2.5.20</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -38,6 +38,8 @@
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.15"/>
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5"/>
     <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="RestoreWindowPlace" Version="2.1.0" />
@@ -53,7 +55,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\ShipNames\*.json" WithCulture="false" LogicalName="shipnames.%(Filename).json" />
-    <EmbeddedResource Include="Resources\Localization\*.xaml" WithCulture="false" LogicalName="desktop.locale.%(Filename).xaml" />
     <None Update="LICENSE.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

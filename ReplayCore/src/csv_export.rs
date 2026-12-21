@@ -45,43 +45,6 @@ fn csv(batch: Batch, mut out: impl Write) -> Option<()> {
     Some(())
 }
 
-pub(super) fn write_rows<'a>(
-    rows: impl IntoIterator<Item = &'a [String]>,
-    mut out: impl Write,
-) -> std::io::Result<()> {
-    out.write_all(&[0xef, 0xbb, 0xbf])?;
-    for row in rows {
-        for (i, field) in row.iter().enumerate() {
-            if i != 0 {
-                out.write_all(b",")?;
-            }
-            let prefix = field.chars().next().is_some_and(char::is_control)
-                || field.trim_start().starts_with(['=', '+', '-', '@']);
-            out.write_all(if prefix { b"\"'" } else { b"\"" })?;
-            out.write_all(field.replace('"', "\"\"").as_bytes())?;
-            out.write_all(b"\"")?;
-        }
-        out.write_all(b"\r\n")?;
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::write_rows;
-
-    #[test]
-    fn desktop_csv_preserves_unicode_and_blocks_spreadsheet_formulas() {
-        let row = ["艾塞克斯", "名稱, \"A\"", " =1+1", "NDA"].map(str::to_owned);
-        let mut output = Vec::new();
-        write_rows([row.as_slice()], &mut output).unwrap();
-        assert_eq!(
-            String::from_utf8(output).unwrap(),
-            "\u{feff}\"艾塞克斯\",\"名稱, \"\"A\"\"\",\"' =1+1\",\"NDA\"\r\n"
-        );
-    }
-}
-
 #[no_mangle]
 unsafe extern "C" fn water_csv_export_v1(
     input: *const u8,

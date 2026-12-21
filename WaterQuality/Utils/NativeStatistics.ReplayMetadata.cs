@@ -13,15 +13,6 @@ internal static partial class NativeStatistics
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
     [DefaultDllImportSearchPaths(SearchPath)]
-    private static extern int water_replay_directory_v1(byte[] input, nuint length, [Out] byte[] output, nuint capacity);
-
-    internal sealed record ObservedReplay(string Path, long Size, long Ticks);
-
-    internal static ObservedReplay[]? ObserveReplayDirectory(string directory) =>
-        ReadRecentReply<ObservedReplay[]>(water_replay_directory_v1, new { Directory = directory });
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(SearchPath)]
     private static extern int water_replay_metadata_v1(byte[] input, nuint length, [Out] byte[] output, nuint capacity);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

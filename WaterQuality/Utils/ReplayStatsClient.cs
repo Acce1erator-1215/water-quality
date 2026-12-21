@@ -19,8 +19,8 @@ namespace WaterQuality.Utils
         private readonly ConcurrentDictionary<string, Cached> cache = new();
         private readonly ConcurrentDictionary<string, (DateTimeOffset Until, ShipMode[] Ships)> fleets = new();
         private readonly ConcurrentDictionary<string, Lazy<Task<ShipMode[]>>> fleetDownloads = new();
-        private readonly Lazy<NativeQueryControl.Queue> replayRequests = new(() => new(4));
-        private readonly Lazy<NativeQueryControl.Queue> careerRequests = new(() => new(3));
+        private readonly SemaphoreSlim replayRequests = new(4);
+        private readonly SemaphoreSlim careerRequests = new(3);
         private readonly Func<string, CancellationToken, Task<JObject>> getJson;
         public ReplayStatsClient() : this(NetworkUtils.GetJson) { }
         internal ReplayStatsClient(Func<string, CancellationToken, Task<JObject>> getJson) => this.getJson = getJson;
@@ -66,20 +66,23 @@ namespace WaterQuality.Utils
 
         private async Task<JToken?> Download(string url, bool background, string? searchName)
         {
-            using var slot = background ? await replayRequests.Value.Enter(CancellationToken.None).ConfigureAwait(false) : null;
-            var reply = await getJson(url, CancellationToken.None).ConfigureAwait(false);
-            var data = (string?)reply["status"] switch
+            if (background) await replayRequests.WaitAsync().ConfigureAwait(false);
+            try
             {
-                "ok" => reply["data"],
-                "not_found" => null,
-                _ => throw new HttpRequestException("HttpRequestFailed")
-            };
-            if (searchName == null) return data;
-            // Keep a detached summary, so the cache never pins the full result page.
-            if (data is not JArray rows) return null;
-            return NativeStatistics.TryAccountSearch(rows, searchName, out var match)
-                ? match : ReadAccountSearchManaged(rows, searchName);
-
+                var reply = await getJson(url, CancellationToken.None).ConfigureAwait(false);
+                var data = (string?)reply["status"] switch
+                {
+                    "ok" => reply["data"],
+                    "not_found" => null,
+                    _ => throw new HttpRequestException("HttpRequestFailed")
+                };
+                if (searchName == null) return data;
+                // Keep a detached summary, so the cache never pins the full result page.
+                if (data is not JArray rows) return null;
+                return NativeStatistics.TryAccountSearch(rows, searchName, out var match)
+                    ? match : ReadAccountSearchManaged(rows, searchName);
+            }
+            finally { if (background) replayRequests.Release(); }
         }
 
         internal static JObject? ReadAccountSearchManaged(JArray rows, string name)
@@ -194,7 +197,7 @@ namespace WaterQuality.Utils
         {
             if (expected == null || server == Server.AUTO || !WoWsNumbers.IsPlayer(name) || battles == 0)
                 return null;
-            using var slot = await careerRequests.Value.Enter(token).ConfigureAwait(false);
+            await careerRequests.WaitAsync(token).ConfigureAwait(false);
             try
             {
                 string root = Root(server);
@@ -205,6 +208,7 @@ namespace WaterQuality.Utils
                 return ships.Length == 0 ? null : CalculateCareerRating(ships, expected, battles);
             }
             catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
+            finally { careerRequests.Release(); }
         }
 
         internal static PersonalRating.Rating? CalculateCareerRating(IEnumerable<ShipMode> ships, JObject? expected, long? battles) =>

@@ -33,6 +33,7 @@ namespace WaterQuality
         private event Action<string>? ReplayStatsReady;
         private bool replayBatchRunning;
         private readonly HashSet<string> unreadableSnapshots = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly object SnapshotWriteLock = new();
 
         private void StartAutomaticReplayLookup()
         {
@@ -58,10 +59,18 @@ namespace WaterQuality
         {
             var index = new Dictionary<string, SnapshotInfo>(StringComparer.OrdinalIgnoreCase);
             if (!File.Exists(LocalDb)) return index;
-            foreach (var row in LocalStorage.Read(LocalDb, LocalStorage.Query.ReplayIndex))
-                if (DateTimeOffset.TryParseExact(row[1].GetString(), "O", CultureInfo.InvariantCulture,
+            using var db = OpenDb(LocalDb, false);
+            lock (SnapshotWriteLock)
+                EnsureReplaySnapshotTable(db);
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = @"SELECT s.replay_path,s.queried_at,COALESCE(m.complete,0),m.revision
+                FROM replay_supplements s LEFT JOIN replay_cache_metadata m
+                ON s.replay_path=m.replay_path AND s.queried_at=m.queried_at";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                if (DateTimeOffset.TryParseExact(reader.GetString(1), "O", CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out var when))
-                    index[row[0].GetString()!] = new(when, row[2].GetInt64() != 0, row[3].GetString());
+                    index[reader.GetString(0)] = new(when, reader.GetBoolean(2), reader.IsDBNull(3) ? null : reader.GetString(3));
             return index;
         }
 
@@ -71,20 +80,32 @@ namespace WaterQuality
             HashSet<string> wanted, CancellationToken token = default)
         {
             if (wanted.Count == 0 || !File.Exists(LocalDb)) yield break;
-            var rows = wanted.Count == 1 ? LocalStorage.Read(LocalDb, LocalStorage.Query.OneReplay, wanted.Single()) :
-                LocalStorage.Read(LocalDb, LocalStorage.Query.ReplaySnapshots);
-            foreach (var row in rows)
+            using var db = OpenDb(LocalDb, true);
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='replay_supplements'";
+            if (cmd.ExecuteScalar() == null) yield break;
+            cmd.CommandText = @"SELECT s.replay_path,s.queried_at,s.data,COALESCE(m.complete,0),m.revision
+                FROM replay_supplements s LEFT JOIN replay_cache_metadata m
+                ON s.replay_path=m.replay_path AND s.queried_at=m.queried_at";
+            if (wanted.Count == 1)
+            {
+                db.CreateCollation("PATH_NOCASE", StringComparer.OrdinalIgnoreCase.Compare);
+                cmd.CommandText += " WHERE s.replay_path=$path COLLATE PATH_NOCASE";
+                cmd.Parameters.AddWithValue("$path", wanted.Single());
+            }
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
             {
                 token.ThrowIfCancellationRequested();
-                var path = row[0].GetString()!;
+                var path = reader.GetString(0);
                 if (!wanted.Contains(path)) continue;
                 ReplayStatsSnapshot? snapshot = null;
                 try
                 {
-                    if (DateTimeOffset.TryParseExact(row[1].GetString()!, "O", CultureInfo.InvariantCulture,
+                    if (DateTimeOffset.TryParseExact(reader.GetString(1), "O", CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var when))
-                        snapshot = new(HistoryStore.Decode(row[2].GetString()!), when, row[3].GetInt64() != 0,
-                            row[4].GetString());
+                        snapshot = new(HistoryStore.Decode(reader.GetString(2)), when, reader.GetBoolean(3),
+                            reader.IsDBNull(4) ? null : reader.GetString(4));
                 }
                 catch (Exception ex) when (ex is JsonException or InvalidDataException)
                 { LogUtils.WriteError("Skipped unreadable replay snapshot", ex); }
@@ -117,10 +138,40 @@ namespace WaterQuality
             }
         }
 
-        private static void WriteReplaySnapshot(string file, ReplayStatsSnapshot snapshot) =>
-            LocalStorage.Write(LocalDb, LocalStorage.Mutation.ReplaySnapshot, file,
-                snapshot.QueriedAt.ToString("O", CultureInfo.InvariantCulture), HistoryStore.Encode(snapshot.Rows),
-                snapshot.IncludesPlayerDetails ? 1 : 0, snapshot.Revision ?? "");
+        private static void EnsureReplaySnapshotTable(Microsoft.Data.Sqlite.SqliteConnection db)
+        {
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = @"CREATE TABLE IF NOT EXISTS replay_supplements (
+                replay_path TEXT PRIMARY KEY, queried_at TEXT NOT NULL, data TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS replay_cache_metadata (
+                replay_path TEXT PRIMARY KEY, queried_at TEXT NOT NULL, complete INTEGER NOT NULL, revision TEXT NOT NULL)";
+            cmd.ExecuteNonQuery();
+        }
+
+        private static void WriteReplaySnapshot(string file, ReplayStatsSnapshot snapshot)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
+            using var db = OpenDb(LocalDb, false);
+            EnsureReplaySnapshotTable(db);
+            using var cmd = db.CreateCommand();
+            using var transaction = db.BeginTransaction();
+            cmd.Transaction = transaction;
+            string queriedAt = snapshot.QueriedAt.ToString("O", CultureInfo.InvariantCulture);
+            cmd.CommandText = @"INSERT INTO replay_supplements(replay_path, queried_at, data) VALUES($file,$time,$data)
+                ON CONFLICT(replay_path) DO UPDATE SET queried_at=excluded.queried_at, data=excluded.data";
+            cmd.Parameters.AddWithValue("$file", file);
+            cmd.Parameters.AddWithValue("$time", queriedAt);
+            cmd.Parameters.AddWithValue("$data", HistoryStore.Encode(snapshot.Rows));
+            cmd.ExecuteWrite();
+
+            cmd.CommandText = @"INSERT INTO replay_cache_metadata VALUES($file,$time,$complete,$revision)
+                ON CONFLICT(replay_path) DO UPDATE SET queried_at=excluded.queried_at, complete=excluded.complete, revision=excluded.revision";
+            cmd.Parameters.RemoveAt("$data");
+            cmd.Parameters.AddWithValue("$complete", snapshot.IncludesPlayerDetails);
+            cmd.Parameters.AddWithValue("$revision", snapshot.Revision ?? "");
+            cmd.ExecuteWrite();
+            transaction.Commit();
+        }
 
         private static string SnapshotRevision(MatchEntry entry, Server primary) =>
             $"{entry.ReplayRevision}:{primary}:{ResolveRosterSecondaryServer(entry.MatchGroup, primary)}";
@@ -152,7 +203,11 @@ namespace WaterQuality
                     previous.Revision == snapshot.Revision)
                     throw new System.Net.Http.HttpRequestException("HttpRequestFailed");
 
-                await Task.Run(() => WriteReplaySnapshot(path, snapshot));
+                await Task.Run(() =>
+                {
+                    lock (SnapshotWriteLock)
+                        WriteReplaySnapshot(path, snapshot);
+                });
                 unreadableSnapshots.Remove(path);
                 if (force || replayStats.ContainsKey(path) || activeArchive?.LookupPath == path)
                     RememberSnapshot(path, snapshot);
@@ -163,13 +218,13 @@ namespace WaterQuality
             }
         }
 
-        internal static List<MatchEntry> ReadMatchCatalog(bool background = false)
+        private static List<MatchEntry> ReadMatchCatalog(bool background = false)
         {
             var entries = new List<MatchEntry>();
             foreach (var (path, imported) in new[] { (LocalDb, false), (PotatoDb, true) })
             {
                 try { entries.AddRange(Matches(path, imported, background)); }
-                catch (IOException ex) { LogUtils.WriteError("Read replay catalog", ex); }
+                catch (Microsoft.Data.Sqlite.SqliteException ex) { LogUtils.WriteError("Read replay catalog", ex); }
             }
             return entries;
         }
@@ -286,7 +341,7 @@ namespace WaterQuality
                 HistoryStore.SaveReports(LocalDb, recovered);
                 if (!previous.SetEquals(empty)) HistoryStore.SaveEmptyReplays(LocalDb, empty);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or JsonException)
             { LogUtils.WriteError("Save reports in replay background scan", ex); }
         }
     }

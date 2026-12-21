@@ -69,7 +69,7 @@ internal static partial class Program
                 3 => NativeStatistics.EncodePlayerSnapshot(previous with { Modes = [old with { Battles = 30 }, oldLegacy] })!,
                 _ => NativeStatistics.EncodePlayerSnapshot(previous with { Modes = [old, old] })!
             };
-            using (var connection = LegacySqliteFixture.Open(db, false))
+            using (var connection = HistoryStore.Open(db, false))
             using (var query = connection.CreateCommand())
             {
                 query.CommandText = """
@@ -132,7 +132,7 @@ internal static partial class Program
 
     private static void VerifyPlayerSnapshotCopy(string path)
     {
-        using var db = LegacySqliteFixture.Open(path, true);
+        using var db = HistoryStore.Open(path, true);
         using var query = db.CreateCommand();
         query.CommandText = "SELECT region,id,day,captured,totals FROM player_snapshots UNION ALL SELECT region,id,day,NULL,totals FROM reports";
         using var reader = query.ExecuteReader();

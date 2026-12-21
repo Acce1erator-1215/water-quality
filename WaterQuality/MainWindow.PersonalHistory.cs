@@ -25,7 +25,7 @@ namespace WaterQuality
         private static ResourceDictionary ReportStrings => Application.Current.Resources.MergedDictionaries[0];
         private static string R(string key) => (string)ReportStrings[key];
 
-        private static bool IsStoreError(Exception ex) => ex is System.IO.IOException or
+        private static bool IsStoreError(Exception ex) => ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or
             UnauthorizedAccessException or Newtonsoft.Json.JsonException;
 
         private async void StartFavoriteSnapshots()
@@ -33,7 +33,43 @@ namespace WaterQuality
             using var stop = new CancellationTokenSource();
             void Stop(object? sender, EventArgs args) => stop.Cancel();
             Closed += Stop;
-            try { await PlayerReports.RunFavoriteSnapshots(replayLookupClient, stop.Token); }
+            using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(20), stop.Token);
+                do
+                {
+                    PlayerReports.Favorite[] favorites;
+                    try
+                    {
+                        var day = DateOnly.FromDateTime(DateTime.Today);
+                        favorites = await Task.Run(() => PlayerReports.Favorites(uncheckedOn: day), stop.Token);
+                    }
+                    catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+                    {
+                        LogUtils.WriteError("Read tracked favorite players", ex);
+                        continue;
+                    }
+                    foreach (var favorite in favorites)
+                    {
+                        stop.Token.ThrowIfCancellationRequested();
+                        try
+                        {
+                            var account = await replayLookupClient.QueryAccountTotals(favorite.Region, favorite.Name, stop.Token,
+                                includeIdentity: false);
+                            var observed = DateTimeOffset.Now;
+                            if (account is { Hidden: false })
+                                await Task.Run(() => PlayerReports.Capture(favorite.Region, account, observed), stop.Token);
+                            await Task.Run(() => PlayerReports.MarkChecked(favorite, DateOnly.FromDateTime(observed.LocalDateTime)), stop.Token);
+                        }
+                        catch (Exception ex) when (!stop.IsCancellationRequested &&
+                            ex is System.Net.Http.HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException or
+                                Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+                        { LogUtils.WriteError("Capture favorite Vortex stats", ex); }
+                    }
+                } while (await timer.WaitForNextTickAsync(stop.Token));
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
             finally { Closed -= Stop; }
         }
 
@@ -171,6 +207,12 @@ namespace WaterQuality
             var recentClans = new Dictionary<HistoryAccount, (string? Tag, string? Color, ImageSource? Avatar)>();
             CancellationTokenSource? clanRequest = null;
 
+            PersonalRating.Rating? RecentRating(MatchEntry[] records) => PersonalRating.Calculate(records
+                .Select(entry => new PersonalRating.ShipResult(ShipId(entry), 1, entry.Outcome switch
+                {
+                    "win" => 1, "loss" or "draw" => 0, _ => -1
+                }, entry.Damage, entry.Frags)), expected, records.Length);
+
             void RenderRecent()
             {
                 if (tabs.SelectedItem != recent) return;
@@ -296,25 +338,73 @@ namespace WaterQuality
                 var since = days > 0 ? today.AddDays(1 - days) : DateOnly.MinValue;
                 bool developerMode = Properties.Settings.Default.DeveloperMode;
                 var catalog = TestShips.Current;
-                var owned = matches.Where(account.Matches).ToArray();
-                var input = owned.Select(entry =>
-                {
-                    string? ship = ShipId(entry);
-                    return new NativeStatistics.RecordedBattle(entry.Day, entry.MatchGroup, entry.Outcome,
-                        RosterOrdering.ShipKey(ship, entry.RecordedShip) ?? "", ship, entry.Division, entry.Damage,
-                        entry.Frags, entry.Planes, entry.Experience, catalog.Mask(ship, developerMode));
-                }).ToArray();
-                var recorded = NativeStatistics.ProjectRecordedHistory(input, days > 0 ? since : null, today, expected);
+                var period = matches.Where(entry => entry.IsRandom && account.Matches(entry) &&
+                    (days == 0 || entry.Day is DateOnly day && day >= since && day <= today) &&
+                    !catalog.Mask(ShipId(entry), developerMode)).ToArray();
                 string todayLabel = today.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture);
                 if (days == 0)
                 {
-                    if (recorded is { From: DateOnly first, To: DateOnly last }) dateRange.Text = ReportDates(first, last);
+                    var dates = period.Select(entry => entry.Day).OfType<DateOnly>().ToArray();
+                    if (dates.Length > 0)
+                        dateRange.Text = $"{dates.Min().ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {dates.Max().ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)}";
                 }
-                else dateRange.Text = since == today ? todayLabel : ReportDates(since, today);
+                else dateRange.Text = since == today ? todayLabel :
+                    $"{since.ToString(HistoryResults.DateFormat, CultureInfo.InvariantCulture)} – {todayLabel}";
+                var counts = HistoryResults.Count(period.Select(entry => entry.Outcome));
                 var clan = recentClans.GetValueOrDefault(account);
                 ReportIdentity(recentReport, name, AccountRealm(account), clan.Tag, clan.Color, null, clan.Avatar, compact: true);
                 ReportText(recentReport, days == 0 ? R("PersonalAllRecordedTitle") : string.Format(R("PersonalRecentTitle"), days), 34);
-                RenderRecordedHistory(recentReport, recorded, owned, input);
+                if (period.Length == 0)
+                {
+                    ReportText(recentReport, R("PersonalNoRecent"), 15);
+                    return;
+                }
+                var rating = RecentRating(period);
+                RatingStrip(recentReport, rating);
+                var damage = RecordedAverage(period.Select(entry => entry.Damage), counts.Total, "0");
+                var frags = RecordedAverage(period.Select(entry => (double?)entry.Frags), counts.Total, "0.##");
+                var planes = RecordedAverage(period.Select(entry => (double?)entry.Planes), counts.Total, "0.##");
+                ReportMetrics(recentReport, counts.Total.ToString(), counts.Rate("0.##%"), damage, frags, planes);
+                ReportSection(recentReport, R("PersonalByDivision"), compact: true);
+                var divisionTable = ModeTable();
+                divisionTable.ItemsSource = period.GroupBy(entry => entry.Division).OrderBy(group => group.Key ?? 4).Select(group =>
+                {
+                    var battles = group.ToArray();
+                    var result = HistoryResults.Count(battles.Select(battle => battle.Outcome));
+                    return new PersonalMode(DivisionLabel(group.Key), result.Total.ToString(),
+                        RecordedAverage(battles.Select(battle => (double?)battle.Experience), result.Total, "0"),
+                        RecentRating(battles)?.Label ?? "—", result.Rate("0.##%"),
+                        RecordedAverage(battles.Select(battle => battle.Damage), result.Total, "0"),
+                        RecordedAverage(battles.Select(battle => (double?)battle.Frags), result.Total, "0.##"),
+                        RecordedAverage(battles.Select(battle => (double?)battle.Planes), result.Total, "0.##"));
+                }).ToArray();
+                recentReport.Children.Add(ReportTable(divisionTable));
+                ReportSection(recentReport, R("PersonalByShip"), compact: true);
+                var shipTable = StatsTable(("PersonalTier", nameof(RecentShip.Tier), .65), ("ColShip", nameof(RecentShip.Ship), 2.1),
+                    ("ColBattles", nameof(RecentShip.Battles), 1), ("PersonalBaseXp", nameof(RecentShip.Xp), 1),
+                    ("PersonalRating", nameof(RecentShip.Rating), 1), ("ColWR", nameof(RecentShip.WinRate), 1),
+                    ("ColDmg", nameof(RecentShip.Damage), 1), ("PersonalFrags", nameof(RecentShip.Frags), 1),
+                    ("PersonalPlanes", nameof(RecentShip.Planes), 1));
+                shipTable.ItemsSource = period.GroupBy(entry => RosterOrdering.ShipKey(ShipId(entry), entry.RecordedShip))
+                    .Select(ship =>
+                    {
+                        var battles = ship.ToArray();
+                        var sample = battles.FirstOrDefault(entry => ShipId(entry) != null) ?? battles[0];
+                        var results = HistoryResults.Count(battles.Select(entry => entry.Outcome));
+                        string label = ShipInfoUtils.GetShipNameByID(ShipId(sample) ?? "-1", LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage), sample.RecordedShip);
+                        return new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ShipId(sample) ?? "")),
+                            label, results.Total, RecordedAverage(battles.Select(entry => (double?)entry.Experience), battles.Length, "0"),
+                            RecentRating(battles)?.Label ?? "—", results.Rate("0.##%"),
+                            RecordedAverage(battles.Select(entry => entry.Damage), battles.Length, "0"),
+                            RecordedAverage(battles.Select(entry => (double?)entry.Frags), battles.Length, "0.##"),
+                            RecordedAverage(battles.Select(entry => (double?)entry.Planes), battles.Length, "0.##"));
+                    }).OrderByDescending(ship => ship.Battles).ThenBy(ship => ship.Ship).ToArray();
+                divisionTable.RowHeight = shipTable.RowHeight = 34;
+                divisionTable.ColumnHeaderHeight = shipTable.ColumnHeaderHeight = 34;
+                recentReport.Children.Add(ReportTable(shipTable));
+                ReportText(recentReport, $"{counts.Wins}W / {counts.Losses}L / {counts.Draws}D" +
+                    (counts.Unknown > 0 ? $" / {string.Format(T("HistoryUnknownCount"), counts.Unknown)}" : ""), 12, "Muted");
+                ReportText(recentReport, R("PersonalCoverage"), 12, "Muted");
             }
 
             async void LoadSharedRecent(Server region, ReplayStatsClient.AccountTotals account, int days)
@@ -726,57 +816,11 @@ namespace WaterQuality
             public Brush ClassBrush => BrushFrom(ClassColor(ShipType));
         }
 
-        internal static string? ShipId(MatchEntry entry) =>
+        private static string? ShipId(MatchEntry entry) =>
             WoWsNumbers.UInt32Id(entry.ShipId) ?? ShipInfoUtils.FindArchivedShipId(entry.RecordedShip);
 
         private static readonly string[] Tiers = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "★"];
         private static string TierLabel(int tier) => tier >= 1 && tier < Tiers.Length ? Tiers[tier] : Tiers[0];
-        internal void RenderRecordedHistory(StackPanel recentReport, NativeStatistics.RecordedHistory? recorded,
-            MatchEntry[] owned, NativeStatistics.RecordedBattle[] input)
-        {
-            if (recorded == null || recorded.Overall.Results.Total == 0)
-            {
-                ReportText(recentReport, R("PersonalNoRecent"), 15);
-                return;
-            }
-            var overall = recorded.Overall;
-            var counts = overall.Results;
-            RatingStrip(recentReport, overall.Rating);
-            ReportMetrics(recentReport, counts.Total.ToString(), counts.Rate("0.##%"), overall.Damage.Format(counts.Total, "0"),
-                overall.Frags.Format(counts.Total, "0.##"), overall.Planes.Format(counts.Total, "0.##"));
-            ReportSection(recentReport, R("PersonalByDivision"), compact: true);
-            var divisionTable = ModeTable();
-            divisionTable.ItemsSource = recorded.Divisions.Select(group =>
-            {
-                var stats = group.Metrics;
-                int total = stats.Results.Total;
-                return new PersonalMode(DivisionLabel(group.Size), total.ToString(), stats.Xp.Format(total, "0"),
-                    stats.Rating?.Label ?? "—", stats.Results.Rate("0.##%"), stats.Damage.Format(total, "0"),
-                    stats.Frags.Format(total, "0.##"), stats.Planes.Format(total, "0.##"));
-            }).ToArray();
-            recentReport.Children.Add(ReportTable(divisionTable));
-            ReportSection(recentReport, R("PersonalByShip"), compact: true);
-            var shipTable = RecentShipTable();
-            var language = LanguageExt.GetLanguageByName(Properties.Settings.Default.ShipNameLanguage);
-            shipTable.ItemsSource = recorded.Ships.Select(group =>
-            {
-                var sample = owned[group.Index];
-                string? ship = input[group.Index].ShipId;
-                var stats = group.Metrics;
-                int total = stats.Results.Total;
-                string label = ShipInfoUtils.GetShipNameByID(ship ?? "-1", language, sample.RecordedShip);
-                return new RecentShip(TierLabel(ShipInfoUtils.GetShipTierByID(ship ?? "")), label, total,
-                    stats.Xp.Format(total, "0"), stats.Rating?.Label ?? "—", stats.Results.Rate("0.##%"),
-                    stats.Damage.Format(total, "0"), stats.Frags.Format(total, "0.##"), stats.Planes.Format(total, "0.##"));
-            }).OrderByDescending(ship => ship.Battles).ThenBy(ship => ship.Ship).ToArray();
-            divisionTable.RowHeight = shipTable.RowHeight = 34;
-            divisionTable.ColumnHeaderHeight = shipTable.ColumnHeaderHeight = 34;
-            recentReport.Children.Add(ReportTable(shipTable));
-            ReportText(recentReport, $"{counts.Wins}W / {counts.Losses}L / {counts.Draws}D" +
-                (counts.Unknown > 0 ? $" / {string.Format(T("HistoryUnknownCount"), counts.Unknown)}" : ""), 12, "Muted");
-            ReportText(recentReport, R("PersonalCoverage"), 12, "Muted");
-        }
-
         private static string DivisionLabel(int? size) => R(size switch
         {
             1 => "LabelWeightedWinratePieChartSolo", 2 => "LabelWeightedWinratePieChartDiv2",
@@ -1040,7 +1084,7 @@ namespace WaterQuality
 
         private string ClassLabel(string type) => R(ClassLabelKey(type));
 
-        internal static string ClassLabelKey(string type) => type switch
+        private static string ClassLabelKey(string type) => type switch
         {
             "Destroyer" => "PersonalDestroyer", "Cruiser" => "PersonalCruiser", "Battleship" => "PersonalBattleship",
             "AirCarrier" => "PersonalCarrier", "Submarine" => "PersonalSubmarine", _ => "HistoryUnknown"
@@ -1211,6 +1255,14 @@ namespace WaterQuality
 
         private static string Average(long? total, long battles, string format) =>
             total.HasValue && battles > 0 ? ((double)total.Value / battles).ToString(format) : "—";
+
+        private static string RecordedAverage(IEnumerable<double?> values, int battles, string format)
+        {
+            var recorded = values.OfType<double>().ToArray();
+            if (recorded.Length == 0) return "—";
+            string average = recorded.Average().ToString(format);
+            return recorded.Length == battles ? average : $"{average} ({recorded.Length}/{battles})";
+        }
 
         private static WrapPanel Toolbar(DockPanel panel)
         {

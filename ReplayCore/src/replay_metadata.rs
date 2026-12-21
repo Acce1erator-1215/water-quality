@@ -121,7 +121,7 @@ fn catalog_stamp(stamp: &str) -> Option<String> {
     ))
 }
 
-pub(super) fn catalog_group(
+fn catalog_group(
     group: Option<&str>,
     kind: Option<&str>,
     scenario: Option<&str>,
@@ -133,14 +133,6 @@ pub(super) fn catalog_group(
     {
         return None;
     }
-    Some(resolve_group(group, kind, scenario))
-}
-
-pub(super) fn resolve_group(
-    group: Option<&str>,
-    kind: Option<&str>,
-    scenario: Option<&str>,
-) -> String {
     let group = group.unwrap_or("").trim();
     let kind = kind.unwrap_or("").trim();
     let result = if scenario.is_some_and(|s| s.eq_ignore_ascii_case("ST_Test"))
@@ -175,7 +167,7 @@ pub(super) fn resolve_group(
     } else {
         group
     };
-    result.to_owned()
+    Some(result.to_owned())
 }
 
 pub(super) fn catalog(input: &[u8]) -> Option<Catalog> {
