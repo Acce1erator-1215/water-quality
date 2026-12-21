@@ -18,10 +18,10 @@ namespace WaterQuality
     {
         private void BattleReport_Click(object sender, RoutedEventArgs e) => ShowBattleReport(this, activeArchive);
 
-        private sealed record ReplayHeadline(string Name, string Ship, string Outcome, long? Credits, double? Damage,
+        internal sealed record ReplayHeadline(string Name, string Ship, string Outcome, long? Credits, double? Damage,
             int? Xp, int? Frags, double? Pr, double? Mc, long? Allied, long? Enemy, bool Masked);
 
-        private static ReplayHeadline? Headline(ReplayPostBattle.Scoreboard board, BattlePerformance.Report report)
+        internal static ReplayHeadline? Headline(ReplayPostBattle.Scoreboard board, BattlePerformance.Report report)
         {
             var player = report.Allies.Players.FirstOrDefault(row => row.Score.Account == board.OwnerAccount);
             if (player == null) return null;
@@ -34,7 +34,7 @@ namespace WaterQuality
         }
 
         // A replay may end before the results packet arrives. Join the later game log by arena ID.
-        private static ReplayHeadline? PartialHeadline(string path, string gamePath, MatchEntry? archive, bool developerMode)
+        internal static ReplayHeadline? PartialHeadline(string path, string gamePath, MatchEntry? archive, bool developerMode)
         {
             var replay = ReplayCatalog.FromKnownFiles([path]).SingleOrDefault();
             if (replay == null) return null;
@@ -133,7 +133,7 @@ namespace WaterQuality
                 RenderCurrentSummary();
                 CurrentReplayBanner.Visibility = Visibility.Visible;
             }
-            catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)
+            catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException or Newtonsoft.Json.JsonException)
             { LogUtils.WriteError("Load current match summary", ex); }
             finally { checkingCurrentReplay = false; }
         }
@@ -313,7 +313,7 @@ namespace WaterQuality
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)
+                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
                 {
                     LogUtils.WriteError("Load battle scoreboards", ex);
                     status.Text = T("BattleReportNoScoreboard");
@@ -339,7 +339,7 @@ namespace WaterQuality
             window.ShowDialog();
         }
 
-        private static void RevealReplay(string path, Action failed)
+        internal static void RevealReplay(string path, Action failed)
         {
             if (!File.Exists(path)) { failed(); return; }
             try
@@ -349,7 +349,7 @@ namespace WaterQuality
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { failed(); }
         }
 
-        private static bool StartBoundReplay(string path, string gamePath, string? build)
+        internal static bool StartBoundReplay(string path, string gamePath, string? build)
         {
             if (!File.Exists(path)) throw new FileNotFoundException();
             if (!File.Exists(Path.Combine(gamePath, "WorldOfWarships.exe")))

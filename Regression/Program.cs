@@ -22,6 +22,42 @@ internal static partial class Program
     private static void Main(string[] args)
     {
         if (RunWindowsIntegration(args)) return;
+        if (args is ["--verify-rust-desktop"] or ["--verify-rust-desktop", _] or ["--verify-rust-desktop", _, _])
+        {
+            Check(RustDesktop.Verify() == 0, "Rust desktop switches through all five native views");
+            Console.WriteLine("Windows native host rendered all five pages and navigated their controls.");
+            Check(RustDesktop.VerifySettingsCommit(), "Rust settings apply a valid draft atomically and leave invalid or canceled drafts uncommitted");
+            Console.WriteLine("Settings cancel, multi-field save and invalid-value rejection passed.");
+            if (args.Length >= 2)
+            {
+                ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+                int rows = RustDesktop.VerifyHistoryData(args[1]);
+                Check(rows > 0, "Rust desktop history uses the same archived records and resolves recorded damage");
+                Console.WriteLine($"The native history adapter loaded {rows} real records, both archived team formats and recent statistics.");
+            }
+            if (args.Length == 3)
+            {
+                int players = RustDesktop.VerifyReportData(args[2]);
+                Check(players > 0, "Rust desktop switches real replay scoreboard columns and displays its chat transcript");
+                Console.WriteLine($"The native report adapter matched the scoreboard for {players} players and matched the replay's chat.");
+            }
+            return;
+        }
+        if (args is ["--verify-native-services"])
+        {
+            VerifyNativeServices().GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--verify-storage-ownership"] or ["--verify-storage-ownership", _])
+        {
+            VerifyStorageOwnership(args.ElementAtOrDefault(1));
+            return;
+        }
+        if (args is ["--verify-local-history-rust"] or ["--verify-local-history-rust", _])
+        {
+            VerifyLocalHistoryRust(args.ElementAtOrDefault(1));
+            return;
+        }
         if (args is ["--verify-player-statistics" or "--verify-player-statistics-live"])
         {
             VerifyPlayerStatistics(args[0].EndsWith("-live", StringComparison.Ordinal)).GetAwaiter().GetResult();
@@ -752,7 +788,7 @@ internal static partial class Program
         Check(new Battlefield("history", DateTimeOffset.UtcNow, new() { a, b }, archived: true).EnemyAvgAccountWinrate == -1,
             "Empty team has a missing value");
 
-        using (var db = HistoryStore.Open(Path.Combine(root, "regression.db"), false))
+        using (var db = LegacySqliteFixture.Open(Path.Combine(root, "regression.db"), false))
         using (var command = db.CreateCommand())
         {
             command.CommandText = "SELECT 1";
@@ -873,7 +909,7 @@ internal static partial class Program
             "A first lookup cannot act as its own starting point");
         PlayerReports.Capture(Server.ASIA, currentPlayer, secondLookup, sameDayDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer with { Clan = "[NEW]", Karma = 7 }, secondLookup.AddMinutes(1), sameDayDb);
-        using (var stored = HistoryStore.Open(sameDayDb, true))
+        using (var stored = LegacySqliteFixture.Open(sameDayDb, true))
         using (var query = stored.CreateCommand())
         {
             query.CommandText = "SELECT COUNT(*) FROM player_snapshots";
@@ -900,7 +936,7 @@ internal static partial class Program
         var resetDb = Path.Combine(root, "counter-reset.db");
         PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before with { Battles = 20 }] }, firstLookup, resetDb);
         PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before, before] }, firstLookup.AddMinutes(1), resetDb);
-        using (var stored = HistoryStore.Open(resetDb, false))
+        using (var stored = LegacySqliteFixture.Open(resetDb, false))
         using (var query = stored.CreateCommand())
         {
             query.CommandText = "INSERT INTO reports SELECT region,id,'2026-12-01-invalid',totals FROM player_snapshots LIMIT 1";
@@ -1552,7 +1588,7 @@ internal static partial class Program
     // Opt-in verification against the local database. Never include player names in test output.
     private static void VerifyHistorySnapshots()
     {
-        using var db = HistoryStore.Open(HistoryStore.LocalDb, true);
+        using var db = LegacySqliteFixture.Open(HistoryStore.LocalDb, true);
         using var query = db.CreateCommand();
         query.CommandText = "SELECT data,replay_path FROM replay_supplements";
         var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1816,7 +1852,7 @@ internal static partial class Program
         ReplayCatalog.Scan(Path.Combine(root, "alternate"));
         Check(ReplayCatalog.Scan(root, scanDb).Single(x => x.Path == indexed).ArenaId == null,
             "A changed file invalidates the persistent header too");
-        using var database = HistoryStore.Open(scanDb, false);
+        using var database = LegacySqliteFixture.Open(scanDb, false);
         using var corrupt = database.CreateCommand();
         corrupt.CommandText = "UPDATE replay_scan_cache SET data='{' WHERE name='headers'";
         corrupt.ExecuteNonQuery();
@@ -2324,7 +2360,7 @@ internal static partial class Program
         try
         {
             string file = Path.Combine(root.FullName, "test.db");
-            using var db = HistoryStore.Open(file, false);
+            using var db = LegacySqliteFixture.Open(file, false);
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE data(name TEXT PRIMARY KEY COLLATE NOCASE, count INTEGER CHECK(count>=0), note TEXT)";
             command.ExecuteNonQuery();
@@ -2359,7 +2395,7 @@ internal static partial class Program
             command.Parameters["$name"].Value = "Second";
             command.Parameters["$note"].Value = DBNull.Value;
             Check(NativeSqlite.TryWrite(command) == 1, "Rust writes null as SQL NULL");
-            using var read = HistoryStore.Open(file, true);
+            using var read = LegacySqliteFixture.Open(file, true);
             using var query = read.CreateCommand();
             query.CommandText = "SELECT count, note FROM data ORDER BY name";
             using var reader = query.ExecuteReader();
@@ -2374,7 +2410,7 @@ internal static partial class Program
                 throw new Exception("Rust ignored the read-only connection");
             }
             catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 8) { }
-            using var writer = HistoryStore.Open(file, false);
+            using var writer = LegacySqliteFixture.Open(file, false);
             using var writerLock = writer.BeginTransaction();
             Check(NativeSqlite.TryWrite(command) == null, "Contention returns to managed lock wait");
             writerLock.Rollback();

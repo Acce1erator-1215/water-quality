@@ -12,7 +12,6 @@ using System.Windows.Data;
 using System.Windows.Threading;
 using WaterQuality.Models;
 using WaterQuality.Utils;
-using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -20,7 +19,7 @@ namespace WaterQuality
 {
     partial class MainWindow
     {
-        private static HistoryEncounters.Result ReadEncounters(IEnumerable<MatchEntry> entries,
+        internal static HistoryEncounters.Result ReadEncounters(IEnumerable<MatchEntry> entries,
             CancellationToken token)
         {
             var battles = new List<HistoryEncounters.Battle>();
@@ -52,26 +51,22 @@ namespace WaterQuality
                 var byId = source.ToDictionary(entry => entry.Id);
                 try
                 {
-                    using var db = OpenDb(source.Key, true);
-                    using var query = db.CreateCommand();
                     bool imported = source.First().Imported;
-                    query.CommandText = imported ? "SELECT Id,Json,ArenaInfo FROM matches" : "SELECT rowid,data FROM battles";
-                    using var reader = query.ExecuteReader();
-                    while (reader.Read())
+                    foreach (var row in LocalStorage.Read(source.Key,
+                        imported ? LocalStorage.Query.ImportedRosters : LocalStorage.Query.LocalRosters))
                     {
                         token.ThrowIfCancellationRequested();
-                        if (!byId.TryGetValue(reader.GetInt64(0), out var match)) continue;
+                        if (!byId.TryGetValue(row[0].GetInt64(), out var match)) continue;
                         try
                         {
                             if (!imported)
                             {
-                                Add(match, HistoryEncounters.StoredParticipants(HistoryStore.Decode(reader.GetString(1)), match.PlayerName));
+                                Add(match, HistoryEncounters.StoredParticipants(HistoryStore.Decode(row[1].GetString()!), match.PlayerName));
                                 continue;
                             }
-                            var participants = reader.IsDBNull(1) ? null :
-                                HistoryEncounters.ImportedParticipants(reader.GetString(1), match.PlayerName);
-                            if (participants == null && !reader.IsDBNull(2) &&
-                                reader.GetString(2) is { Length: > 0 and <= FileUtils.MaxArenaBytes } arena)
+                            var participants = row[1].GetString() == null ? null :
+                                HistoryEncounters.ImportedParticipants(row[1].GetString()!, match.PlayerName);
+                            if (participants == null && row[2].GetString() is { Length: > 0 and <= FileUtils.MaxArenaBytes } arena)
                                 participants = HistoryEncounters.ReplayParticipants(JObject.Parse(arena));
                             Add(match, participants);
                         }
@@ -79,7 +74,7 @@ namespace WaterQuality
                         { LogUtils.WriteError("Read encounter roster", ex); }
                     }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 { LogUtils.WriteError("Read encounter history", ex); }
             }
             token.ThrowIfCancellationRequested();
@@ -262,23 +257,28 @@ namespace WaterQuality
                     var lookup = shownAccount?.Name != null && own != null &&
                         string.Equals(shownAccount.Name, own.Name, StringComparison.OrdinalIgnoreCase) &&
                         (shownAccount.Region == Server.AUTO || shownAccount.Region == own.Server) ? result?.Players : null;
-                    rows = battle?.Allies.Concat(battle.Enemies).Where(row => row.Relation != "0" && WoWsNumbers.IsPlayer(row.Name)).Select(player =>
+                    var players = battle?.Allies.Concat(battle.Enemies).Where(row => row.Relation != "0" && WoWsNumbers.IsPlayer(row.Name)).ToArray() ?? [];
+                    var identities = players.Select(player => new NativeStatistics.TrackingIdentity(player.Name, (int)player.Server,
+                        WoWsNumbers.AccountId(player.ID))).ToArray();
+                    var activity = lookup == null ? null : NativeStatistics.ProjectEncounterTracking(lookup, identities, cutoff);
+                    rows = players.Select((player, index) =>
                     {
-                        string? id = WoWsNumbers.AccountId(player.ID);
-                        var match = lookup?.Where(row => row.Server == Server.AUTO || row.Server == player.Server)
-                            .Where(row => id != null && row.Id != null ? id == row.Id :
-                                string.Equals(row.Name, player.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-                        var summary = match is [var unique] ? unique : null;
+                        string? id = identities[index].Id;
+                        int? match = activity?.Matched[index];
+                        var summary = match is int matchIndex ? lookup![matchIndex] : null;
                         return new EncounterRow(player.Name, string.IsNullOrWhiteSpace(player.ClanTag) ? null : player.ClanTag.Trim('[', ']'),
                             player.Server, id, summary,
-                            summary?.CountSince(cutoff) ?? (lookup == null ? null : 0), IsTracked(player.Server, player.Name, id), RelativeTime,
+                            match is int found ? activity!.Counts[found] : activity == null ? null : 0,
+                            IsTracked(player.Server, player.Name, id), RelativeTime,
                             T(player.Relation == "2" ? "LabelEnemies" : "LabelAllies"), player);
-                    }).ToArray() ?? [];
+                    }).ToArray();
                 }
                 else
                 {
-                    rows = ((clans ? result?.Clans : result?.Players) ?? []).Select(row => new EncounterRow(row.Name, row.ClanTag,
-                        row.Server, row.Id, row, row.CountSince(cutoff), !clans && IsTracked(row.Server, row.Name, row.Id), RelativeTime)).ToArray();
+                    var summaries = (clans ? result?.Clans : result?.Players) ?? [];
+                    var activity = NativeStatistics.ProjectEncounterTracking(summaries, [], cutoff);
+                    rows = summaries.Select((row, index) => new EncounterRow(row.Name, row.ClanTag, row.Server, row.Id, row,
+                        activity?.Counts[index], !clans && IsTracked(row.Server, row.Name, row.Id), RelativeTime)).ToArray();
                     if (!clans && watchedOnly.IsChecked == true)
                         rows = rows.Concat(trackedPlayers.Where(item => !rows.Any(row => SamePlayer(item, row.Server, row.Name, row.Id)))
                             .Select(item => new EncounterRow(item.Name, null, item.Server, item.Id, null,
@@ -328,7 +328,7 @@ namespace WaterQuality
                         result = cache[account] = computed;
                     }
                     catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
-                    catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
                     {
                         LogUtils.WriteError("Build encounter history", ex);
                         if (!keepRows) Status("EncounterFailed");

@@ -29,9 +29,8 @@ namespace WaterQuality.Utils
         internal const string DateFormat = "yyyy.MM.dd";
         internal const string TimestampFormat = DateFormat + " HH:mm:ss";
 
-        public static DateTime? Timestamp(string stamp) => DateTime.TryParseExact(stamp,
-            ["yyyy-MM-dd HH:mm:ss", "dd.MM.yyyy HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", TimestampFormat],
-            CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+        public static DateTime? Timestamp(string stamp) => NativeStatistics.HistoryDate(stamp, full: true) is >= 0 and var ticks
+            ? new DateTime(ticks) : null;
 
         public static string DisplayStamp(string stamp) => Timestamp(stamp)?.ToString(TimestampFormat, CultureInfo.InvariantCulture) ??
             Day(stamp)?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? stamp;
@@ -39,12 +38,8 @@ namespace WaterQuality.Utils
         internal static (string Stamp, string Player) MatchKey(string stamp, string player) =>
             (Timestamp(stamp)?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? stamp, player.ToUpperInvariant());
 
-        public static DateOnly? Day(string stamp)
-        {
-            int separator = stamp.IndexOfAny([' ', 'T']);
-            return DateOnly.TryParseExact(separator < 0 ? stamp : stamp[..separator],
-                ["yyyy-MM-dd", "dd.MM.yyyy", DateFormat], CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
-        }
+        public static DateOnly? Day(string stamp) => NativeStatistics.HistoryDate(stamp, full: false) is >= 0 and var day
+            ? DateOnly.FromDayNumber((int)day) : null;
 
         public static HistoryResults Count(IEnumerable<string> outcomes)
         {

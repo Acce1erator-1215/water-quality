@@ -23,7 +23,6 @@ namespace WaterQuality.Utils
             public int CountSince(DateTime? cutoff) => cutoff == null ? Count : Times.Count(time => time >= cutoff);
         }
         internal sealed record Result(Summary[] Players, Summary[] Clans);
-        private sealed record Appearance(Server Server, string Label, string? Id, DateTime? Time, int BattleIndex, string? ClanTag = null);
 
         private static Participant StoredParticipant(string[] cells) => new(ArchivedShips.PlayerName(cells[0]),
             WoWsNumbers.AccountId(cells.ElementAtOrDefault(17)), ArchivedShips.ClanTag(cells[0]),
@@ -115,71 +114,12 @@ namespace WaterQuality.Utils
 
         internal static Result Count(IEnumerable<Battle> battles)
         {
-            var players = new List<Appearance>();
-            var clans = new List<Appearance>();
-            int index = 0;
-            foreach (var battle in battles)
-            {
-                foreach (var player in battle.Participants.Where(player => player.IsHuman))
-                {
-                    var server = player.Server != Server.AUTO ? player.Server : battle.Server;
-                    players.Add(new(server, player.Name, player.AccountId, battle.Time, index, player.ClanTag));
-                    if (player.ClanTag?.Trim() is { Length: > 0 } tag)
-                        clans.Add(new(server, tag, player.ClanId, battle.Time, index));
-                }
-                index++;
-            }
-            return new(Summarize(players), Summarize(clans));
-        }
-
-        private static Summary[] Summarize(List<Appearance> appearances)
-        {
-            if (appearances.Count is > 0 and <= 16000)
-            {
-                var rows = appearances.Select(a => new NativeStatistics.EncounterRow((int)a.Server,
-                    a.Label.ToUpperInvariant(), a.Id, a.Time?.Ticks, a.BattleIndex,
-                    !string.IsNullOrWhiteSpace(a.ClanTag))).ToArray();
-                var groups = NativeStatistics.Encounters(rows);
-                if (groups is { Length: > 0 } && groups.Length <= rows.Length && groups.All(g => g != null &&
-                    (uint)g.Source < rows.Length && g.Times is { Length: > 0 } && g.Times.Length <= rows.Length &&
-                    g.Times.All(i => (uint)i < rows.Length && rows[i].Server == rows[g.Source].Server)))
-                {
-                    return Sort(groups.Select(g =>
-                    {
-                        var a = appearances[g.Source];
-                        return new Summary(a.Label, a.ClanTag, a.Server, g.Id,
-                            g.Times.Select(i => appearances[i].Time).ToArray());
-                    }));
-                }
-            }
-            return SummarizeManaged(appearances);
-        }
-
-        private static Summary[] SummarizeManaged(List<Appearance> appearances)
-        {
-            var knownIds = appearances.Where(appearance => appearance.Id != null)
-                .GroupBy(appearance => (appearance.Server, appearance.Label.ToUpperInvariant()), appearance => appearance.Id)
-                .ToDictionary(group => group.Key, group => group.Distinct().Take(2).ToArray() is [var unique] ? unique : null);
-            return Sort(appearances.GroupBy(appearance =>
-                {
-                    var label = appearance.Label.ToUpperInvariant();
-                    string? id = appearance.Id ?? knownIds.GetValueOrDefault((appearance.Server, label));
-                    return (appearance.Server, Id: id, FallbackLabel: id == null ? label : "");
-                })
-                .Select(group =>
-                {
-                    if (group.Count() == 1)
-                    {
-                        var single = group.First();
-                        return new Summary(single.Label, single.ClanTag, group.Key.Server, group.Key.Id, [single.Time]);
-                    }
-                    var latest = group.OrderByDescending(appearance => appearance.Time)
-                        .ThenByDescending(appearance => !string.IsNullOrWhiteSpace(appearance.ClanTag)).First();
-                    // Imported records, local rows, and replays can refer to the same battle.
-                    var times = group.DistinctBy(appearance => (appearance.Time,
-                        UndatedIndex: appearance.Time == null ? appearance.BattleIndex : 0)).Select(appearance => appearance.Time).ToArray();
-                    return new Summary(latest.Label, latest.ClanTag, group.Key.Server, group.Key.Id, times);
-                }));
+            var input = battles as Battle[] ?? battles.ToArray();
+            var report = NativeStatistics.ProjectEncounters(input);
+            if (report == null) throw new InvalidOperationException("Encounter statistics are unavailable.");
+            static Summary Item(NativeStatistics.EncounterSummary encounter) => new(encounter.Name, encounter.ClanTag,
+                (Server)encounter.Server, encounter.Id, encounter.Times.Select(ticks => ticks is long time ? (DateTime?)new DateTime(time) : null).ToArray());
+            return new(Sort(report.Players.Select(Item)), Sort(report.Clans.Select(Item)));
         }
 
         private static Summary[] Sort(IEnumerable<Summary> summaries) => summaries

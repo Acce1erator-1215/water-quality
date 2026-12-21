@@ -23,6 +23,26 @@ internal static partial class Program
     {
         switch (args)
         {
+            case ["--verify-rust-career", string region, string name] when Enum.TryParse<WaterQuality.Models.Server>(region, out var server):
+                int classes = RustDesktop.VerifyCareerData(server, name).GetAwaiter().GetResult();
+                Check(classes > 0, "Native overall view rendered live account and ship-class counters");
+                Console.WriteLine($"The native overall view rendered live totals with {classes} ship classes.");
+                return true;
+            case ["--verify-rust-ui-update", string oldZip, string payload, ..] when args.Length is 3 or 4:
+                VerifyRustUiUpdate(oldZip, payload, args.Length == 4 && args[3] == "--explicit").GetAwaiter().GetResult();
+                return true;
+            case ["--rust-ui-update-parent", string install, string updateRoot, string package, string route]:
+                Environment.ExitCode = RunRustUpdateParent(install, updateRoot, package, route);
+                return true;
+            case ["--rust-ui-update-apply", string payload, string updateRoot, string route]:
+                Environment.ExitCode = ApplicationUpdate.Apply(payload, updateRoot, (target, mode) =>
+                {
+                    var args = route == "explicit" ? new[] { mode, "--rust-desktop" } : [mode];
+                    using var child = StartProbe(target, args);
+                    File.WriteAllText(Path.Combine(updateRoot, "rust-restart.json"), JsonSerializer.Serialize(
+                        new RustUpdateReceipt(child.Id, mode)));
+                });
+                return true;
             case ["--verify-live-stats"]:
                 Environment.ExitCode = VerifyLiveStats().GetAwaiter().GetResult() ? 0 : 1;
                 return true;

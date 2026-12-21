@@ -141,9 +141,9 @@ namespace WaterQuality.Utils
             var ranges = NativeStatistics.UpdateRanges(offset, release.Bytes, SegmentCount);
             var meter = new DownloadMeter(progress, offset, release.Bytes, 1, UpdatePhase.Parallel);
             using var segments = CancellationTokenSource.CreateLinkedTokenSource(token);
-            using var output = File.OpenHandle(file, FileMode.Open, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
+            using var output = NativeFileServices.UpdateOutput.Open(file, truncate: false);
             // The file length will include unwritten ranges until all requests finish.
-            RandomAccess.SetLength(output, release.Bytes);
+            output.Resize(release.Bytes);
             var sizes = new long[SegmentCount];
             var transfers = new Task[SegmentCount];
             for (int i = 0; i < SegmentCount; i++)
@@ -160,7 +160,7 @@ namespace WaterQuality.Utils
                 // A single request can only resume from the contiguous prefix.
                 long prefix = NativeStatistics.UpdatePrefix(offset, release.Bytes, segmentSize, sizes) ??
                     ContiguousPrefix(offset, segmentSize, sizes);
-                RandomAccess.SetLength(output, prefix);
+                output.Resize(prefix);
                 token.ThrowIfCancellationRequested();
                 if (complete.Exception is { } failures)
                 {
@@ -193,8 +193,8 @@ namespace WaterQuality.Utils
                         int count = (int)Math.Min(buffer.Length, end - start + 1 - sizes[segment]);
                         int read = await ReadChunk(input, buffer.AsMemory(0, count), idle).ConfigureAwait(false);
                         if (read == 0) throw new InterruptedDownload("The download segment is incomplete.");
-                        await RandomAccess.WriteAsync(output, buffer.AsMemory(0, read), start + sizes[segment], segments.Token)
-                            .ConfigureAwait(false);
+                        segments.Token.ThrowIfCancellationRequested();
+                        output.Write(buffer, read, start + sizes[segment]);
                         sizes[segment] += read;
                         meter.Add(read);
                     }
@@ -257,9 +257,7 @@ namespace WaterQuality.Utils
                 throw new InterruptedDownload("The server reported an unexpected download length.");
 
             await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await using var output = new FileStream(file, offset == 0 ? FileMode.Create : FileMode.Open,
-                FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous);
-            output.Position = offset;
+            using var output = NativeFileServices.UpdateOutput.Open(file, truncate: offset == 0);
             long received = offset;
             var meter = new DownloadMeter(progress, offset, release.Bytes, attempt);
             var sample = allowParallel && (response.StatusCode == HttpStatusCode.PartialContent ||
@@ -272,7 +270,8 @@ namespace WaterQuality.Utils
                 int read = await ReadChunk(input, buffer, readTimeout).ConfigureAwait(false);
                 if (read == 0) break;
                 if (received + read > release.Bytes) throw new InvalidDataException("Unexpected asset size.");
-                await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                output.Write(buffer, read, received);
                 received += read;
                 meter.Add(read);
                 if (sample?.Elapsed.TotalSeconds >= 2)
