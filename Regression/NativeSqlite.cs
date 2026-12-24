@@ -24,9 +24,6 @@ internal static class NativeSqlite
     private static extern int water_sqlite_write_v1(sqlite3 connection,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string sql, [In] Parameter[] parameters, nuint count, out int changed);
 
-    internal static int ExecuteWrite(this SqliteCommand command) =>
-        TryWrite(command) ?? command.ExecuteNonQuery();
-
     // The command owns schema, connection, and transaction. Rust owns this statement only.
     internal static int? TryWrite(SqliteCommand command)
     {

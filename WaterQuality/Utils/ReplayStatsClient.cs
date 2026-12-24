@@ -19,9 +19,16 @@ namespace WaterQuality.Utils
         private readonly ConcurrentDictionary<string, Cached> cache = new();
         private readonly ConcurrentDictionary<string, (DateTimeOffset Until, ShipMode[] Ships)> fleets = new();
         private readonly ConcurrentDictionary<string, Lazy<Task<ShipMode[]>>> fleetDownloads = new();
-        private readonly SemaphoreSlim replayRequests = new(4);
-        private readonly SemaphoreSlim careerRequests = new(3);
+        private readonly Lazy<NativeQueryControl.Queue> replayRequests = new(() => new(4));
+        private readonly Lazy<NativeQueryControl.Queue> careerRequests = new(() => new(3));
         private readonly Func<string, CancellationToken, Task<JObject>> getJson;
+        private readonly ConcurrentDictionary<string, DateTimeOffset> unavailableUntil = new();
+
+        private bool VortexBlocked(string root) =>
+            unavailableUntil.TryGetValue(root, out var until) && until > DateTimeOffset.UtcNow;
+
+        private bool CanUseOfficial(Server server) => getJson == NetworkUtils.GetJson &&
+            WoWsNumbers.IsSupported(server) && !string.IsNullOrWhiteSpace(ApiUtils.ConfiguredApplicationId);
         public ReplayStatsClient() : this(NetworkUtils.GetJson) { }
         internal ReplayStatsClient(Func<string, CancellationToken, Task<JObject>> getJson) => this.getJson = getJson;
 
@@ -66,23 +73,28 @@ namespace WaterQuality.Utils
 
         private async Task<JToken?> Download(string url, bool background, string? searchName)
         {
-            if (background) await replayRequests.WaitAsync().ConfigureAwait(false);
-            try
+            using var slot = background ? await replayRequests.Value.Enter(CancellationToken.None).ConfigureAwait(false) : null;
+            var root = new Uri(url).GetLeftPart(UriPartial.Authority) + "/api/accounts/";
+            if (VortexBlocked(root)) throw new HttpRequestException("Vortex unavailable", null, System.Net.HttpStatusCode.Forbidden);
+            JObject reply;
+            try { reply = await getJson(url, CancellationToken.None).ConfigureAwait(false); }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
             {
-                var reply = await getJson(url, CancellationToken.None).ConfigureAwait(false);
-                var data = (string?)reply["status"] switch
-                {
-                    "ok" => reply["data"],
-                    "not_found" => null,
-                    _ => throw new HttpRequestException("HttpRequestFailed")
-                };
-                if (searchName == null) return data;
-                // Keep a detached summary, so the cache never pins the full result page.
-                if (data is not JArray rows) return null;
-                return NativeStatistics.TryAccountSearch(rows, searchName, out var match)
-                    ? match : ReadAccountSearchManaged(rows, searchName);
+                unavailableUntil[root] = DateTimeOffset.UtcNow.AddMinutes(2);
+                throw;
             }
-            finally { if (background) replayRequests.Release(); }
+            var data = (string?)reply["status"] switch
+            {
+                "ok" => reply["data"],
+                "not_found" => null,
+                _ => throw new HttpRequestException("HttpRequestFailed")
+            };
+            if (searchName == null) return data;
+            // Keep a detached summary, so the cache never pins the full result page.
+            if (data is not JArray rows) return null;
+            return NativeStatistics.TryAccountSearch(rows, searchName, out var match)
+                ? match : ReadAccountSearchManaged(rows, searchName);
+
         }
 
         internal static JObject? ReadAccountSearchManaged(JArray rows, string name)
@@ -167,7 +179,19 @@ namespace WaterQuality.Utils
             {
                 try
                 {
-                    var ships = await DownloadFleet(url, id).ConfigureAwait(false);
+                    ShipMode[] ships;
+                    try
+                    {
+                        if (VortexBlocked(root)) throw new HttpRequestException("Vortex unavailable");
+                        ships = await DownloadFleet(url, id).ConfigureAwait(false);
+                    }
+                    catch (Exception error) when (mode == "pvp" && IsLookupFailure(error) && getJson == NetworkUtils.GetJson &&
+                        !string.IsNullOrWhiteSpace(ApiUtils.ConfiguredApplicationId))
+                    {
+                        var region = new[] { Server.ASIA, Server.NA, Server.EU }.FirstOrDefault(server => Root(server) == root);
+                        if (!WoWsNumbers.IsSupported(region)) throw;
+                        ships = await ApiUtils.QueryWgFleet(region, id, CancellationToken.None).ConfigureAwait(false);
+                    }
                     if (ships.Length > 0 && fleetDownloads.TryGetValue(url, out var current) && current == next)
                     {
                         if (fleets.Count >= 48) PruneCache(fleets, entry => entry.Until, 8);
@@ -197,7 +221,7 @@ namespace WaterQuality.Utils
         {
             if (expected == null || server == Server.AUTO || !WoWsNumbers.IsPlayer(name) || battles == 0)
                 return null;
-            await careerRequests.WaitAsync(token).ConfigureAwait(false);
+            using var slot = await careerRequests.Value.Enter(token).ConfigureAwait(false);
             try
             {
                 string root = Root(server);
@@ -208,7 +232,6 @@ namespace WaterQuality.Utils
                 return ships.Length == 0 ? null : CalculateCareerRating(ships, expected, battles);
             }
             catch (Exception ex) when (!token.IsCancellationRequested && IsLookupFailure(ex)) { return null; }
-            finally { careerRequests.Release(); }
         }
 
         internal static PersonalRating.Rating? CalculateCareerRating(IEnumerable<ShipMode> ships, JObject? expected, long? battles) =>
@@ -217,6 +240,16 @@ namespace WaterQuality.Utils
                     ship.Stats.Wins, ship.Stats.Damage, ship.Stats.Frags)), expected, battles);
 
         internal async Task<AccountTotals?> QueryAccountTotals(Server server, string name, CancellationToken token, bool includeIdentity = true)
+        {
+            try { return await QueryVortexTotals(server, name, token, includeIdentity).ConfigureAwait(false); }
+            catch (Exception error) when (!token.IsCancellationRequested && IsLookupFailure(error) &&
+                server is Server.ASIA or Server.EU or Server.NA && !string.IsNullOrWhiteSpace(ApiUtils.ConfiguredApplicationId))
+            {
+                return await ApiUtils.QueryWgCareer(server, name, token, includeIdentity, getJson).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<AccountTotals?> QueryVortexTotals(Server server, string name, CancellationToken token, bool includeIdentity)
         {
             string root = Root(server);
             var id = await FindAccount(root, name, token, background: false).ConfigureAwait(false);
@@ -289,7 +322,7 @@ namespace WaterQuality.Utils
 
         public async Task<RosterResult> QueryRoster(JArray vehicles, Server primary, Server? secondary,
             bool includeShipStats, CancellationToken token = default, bool background = false,
-            IProgress<(int Index, Player Player)>? progress = null)
+            IProgress<(int Index, Player Player)>? progress = null, bool interactive = true)
         {
             token.ThrowIfCancellationRequested();
             var plan = NativeStatistics.ProjectOpeningRoster(vehicles) ?? throw new HttpRequestException("HttpRequestFailed");
@@ -301,6 +334,37 @@ namespace WaterQuality.Utils
                 progress?.Report((index, row.Player));
                 return row;
             })).ConfigureAwait(false);
+            // Keep the original positions, bots and successful rows, including private profiles.
+            var missing = Enumerable.Range(0, result.Length).Where(i => plan[i].Lookup && !result[i].Complete &&
+                !result[i].Player.IsHidden && (!result[i].Player.HasAccountStatistics ||
+                    includeShipStats && result[i].Player.ShipBattles < 0)).GroupBy(i => result[i].Player.Server);
+            foreach (var group in missing)
+            {
+                if (!CanUseOfficial(group.Key)) continue;
+                // A blocked region should not trigger thousands of automatic WG ship queries.
+                if (!interactive && VortexBlocked(Root(group.Key)))
+                    throw new HttpRequestException("Vortex unavailable", null, System.Net.HttpStatusCode.Forbidden);
+                var indexes = group.ToArray();
+                var subset = new JArray(indexes.Select(i => new JObject
+                {
+                    ["name"] = plan[i].Name, ["shipId"] = plan[i].Ship, ["relation"] = plan[i].Relation
+                }));
+                var rows = await ApiUtils.WgPublicApiGetPlayersStatistics(indexes.Length, 0, new JObject { ["vehicles"] = subset },
+                    group.Key, false, token, NetworkUtils.GetOfficialJson).ConfigureAwait(false);
+                if (rows == null || rows.Count != indexes.Length) continue;
+                for (int i = 0; i < indexes.Length; i++)
+                {
+                    int index = indexes[i];
+                    var replacement = rows[i];
+                    if (!replacement.IsHidden && !replacement.HasAccountStatistics) continue;
+                    var original = result[index].Player;
+                    if (!replacement.IsHidden && original.HasAccountStatistics && replacement.ShipBattles < 0) continue;
+                    if (!replacement.IsHidden && original.Karma >= 0 && original.ID == replacement.ID)
+                        replacement.Karma = original.Karma;
+                    result[index] = (replacement, replacement.IsHidden || !includeShipStats || replacement.ShipBattles >= 0);
+                    progress?.Report((index, replacement));
+                }
+            }
             return new RosterResult(result.Select(row => row.Player).ToList(), result.All(row => row.Complete));
 
             async Task<(Player Player, bool Complete)> Resolve(NativeStatistics.OpeningRow vehicle, int index)

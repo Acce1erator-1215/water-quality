@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.IO.Enumeration;
 using System.Linq;
 using WaterQuality.Models;
 using Newtonsoft.Json.Linq;
@@ -38,17 +37,6 @@ namespace WaterQuality.Utils
                 .FirstOrDefault()?.Path;
         }
 
-        // The managed path index owns Windows ordinal matching. Only numeric
-        // file observations cross into Rust, at most one call per batch.
-        private static Observed Observe(ref FileSystemEntry file)
-        {
-            Span<char> path = stackalloc char[512];
-            if (!Path.TryJoin(file.Directory, file.FileName, path, out int length) ||
-                !Files.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(path[..length], out var cached))
-                return new(file.ToFullPath(), null);
-            return new(path[..length].SequenceEqual(cached.Path) ? cached.Path : file.ToFullPath(), cached);
-        }
-
         public static List<Item> Scan(string gamePath, string? cacheDb = null)
         {
             if (string.IsNullOrWhiteSpace(gamePath)) return [];
@@ -71,13 +59,7 @@ namespace WaterQuality.Utils
                             Files[saved.Path] = new Cached(saved.Path, saved.Revision, saved);
                 }
                 var scan = new object();
-                var files = new FileSystemEnumerable<(Observed File, long Size, long Ticks)>(folder,
-                    (ref FileSystemEntry entry) => (Observe(ref entry), entry.Length, entry.LastWriteTimeUtc.UtcTicks),
-                    new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
-                {
-                    ShouldIncludePredicate = (ref FileSystemEntry entry) =>
-                        !entry.IsDirectory && entry.FileName.EndsWith(".wowsreplay", StringComparison.OrdinalIgnoreCase)
-                };
+                var files = NativeStatistics.ObserveReplayDirectory(folder) ?? throw new IOException("The replay directory could not be enumerated.");
                 var observed = new Observed[NativeReplayPolicy.BatchSize];
                 var revisions = new NativeReplayPolicy.Observation[observed.Length];
                 var reusable = new byte[observed.Length];
@@ -121,10 +103,11 @@ namespace WaterQuality.Utils
                     count = 0;
                 }
 
-                foreach (var (file, size, ticks) in files)
+                foreach (var (path, size, ticks) in files)
                 {
-                    observed[count] = file;
-                    var (oldSize, oldTicks) = file.Previous?.NumericRevision ?? (-1L, -1L);
+                    Files.TryGetValue(path, out var previous);
+                    observed[count] = new(path, previous);
+                    var (oldSize, oldTicks) = previous?.NumericRevision ?? (-1L, -1L);
                     revisions[count++] = new(size, ticks, oldSize, oldTicks);
                     if (count == observed.Length) Flush();
                 }

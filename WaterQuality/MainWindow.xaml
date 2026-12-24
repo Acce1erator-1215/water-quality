@@ -416,7 +416,15 @@
         </Style>
         <DataTemplate x:Key="HistoryEntry">
             <StackPanel>
-                <TextBlock Text="{Binding VisibleDetail, Mode=OneTime}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label, Mode=OneTime}"/>
+                <DockPanel>
+                    <Border DockPanel.Dock="Right" Background="#38000000" CornerRadius="4" Padding="6,1" Margin="7,0,0,0">
+                        <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="White" MinWidth="22" TextAlignment="Center"
+                                   Loaded="HistoryRankBadgeLoaded" Unloaded="HistoryRankBadgeUnloaded"
+                                   DataContextChanged="HistoryRankBadgeChanged"/>
+                    </Border>
+                    <TextBlock Text="{Binding VisibleDetail, Mode=OneTime}" FontWeight="SemiBold" FontSize="14"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Label, Mode=OneTime}"/>
+                </DockPanel>
                 <DockPanel Margin="0,2,0,0">
                     <TextBlock DockPanel.Dock="Right" Text="{Binding OutcomeLabel, Mode=OneTime}" FontSize="12"
                                FontWeight="SemiBold" Margin="8,0,0,0"/>
@@ -481,6 +489,82 @@
                 <DataTrigger Binding="{Binding ShipType}" Value="Submarine"><Setter Property="Data" Value="M0,0 H2 V10 H0 Z M4,1.5 L20,5 L4,8.5 Z"/></DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="HistoryStatsHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Setter Property="Background" Value="{DynamicResource Rail}"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+        <Style x:Key="HistoryNumericHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryStatsHeader}">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="HistoryStatsGrid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="ColumnHeaderStyle" Value="{StaticResource HistoryStatsHeader}"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Edge}"/>
+            <Setter Property="RowBackground" Value="{DynamicResource Surface}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="RowHeight" Value="34"/>
+            <Setter Property="ColumnHeaderHeight" Value="36"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="CanUserSortColumns" Value="True"/>
+            <Setter Property="RowStyle">
+                <Setter.Value>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource Focus}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource Focus}"/>
+                                <Setter Property="BorderThickness" Value="3,0,0,0"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AnalysisAllyInk}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="HistoryShipClass">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0">
+                <Path Width="20" Height="11" Style="{StaticResource ShipClassGlyph}" Stretch="Uniform"
+                      Fill="{DynamicResource Muted}" Margin="0,0,9,0"/>
+                <TextBlock Text="{Binding Class}" Foreground="{DynamicResource Muted}"/>
+            </StackPanel>
+        </DataTemplate>
+        <Style x:Key="HistoryMeter" TargetType="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource Edge}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="3"/>
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="3"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="HistoryShipRateCell">
+            <DockPanel Margin="12,0">
+                <TextBlock DockPanel.Dock="Right" Width="67" TextAlignment="Right" VerticalAlignment="Center"
+                    Text="{Binding Rate, StringFormat={}{0:0.0%}}" Foreground="{DynamicResource AnalysisAllyInk}" FontWeight="SemiBold"/>
+                <ProgressBar Style="{StaticResource HistoryMeter}" Value="{Binding Rate, Mode=OneWay}" Maximum="1"
+                    Foreground="{DynamicResource AnalysisAllyInk}"/>
+            </DockPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="EncounterCountCell">
+            <DockPanel Margin="12,0">
+                <TextBlock DockPanel.Dock="Right" Width="46" TextAlignment="Right" VerticalAlignment="Center"
+                    Text="{Binding RangeCount, TargetNullValue=—}" Foreground="{DynamicResource TrackerInk}" FontWeight="SemiBold"/>
+                <ProgressBar Style="{StaticResource HistoryMeter}" Maximum="{Binding Peak, Mode=OneWay}"
+                    Value="{Binding RangeCount, Mode=OneWay, TargetNullValue=0}" Foreground="{DynamicResource TrackerInk}"/>
+            </DockPanel>
+        </DataTemplate>
         <DataTemplate x:Key="ReportShipClass">
             <Path Width="25" Height="13" Stretch="Uniform"
                   Fill="{Binding ClassBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"

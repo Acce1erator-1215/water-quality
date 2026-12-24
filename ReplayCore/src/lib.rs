@@ -1,4 +1,4 @@
-//! Bounded streaming scanner for WoWS result packets. No persistent state or database access.
+//! Native services for Water Quality.
 mod account_projection;
 mod account_search;
 mod analysis_density;
@@ -20,9 +20,11 @@ mod encounters;
 mod fleet_projection;
 mod game_log_results;
 mod history_merge;
+mod history_view;
 mod history_outcomes;
 mod history_rows;
 mod http_get;
+mod query_control;
 mod online_recent;
 mod player_snapshots;
 mod player_statistics;
@@ -34,6 +36,7 @@ mod recent_report;
 mod rating;
 mod replay_chat_identity;
 mod replay_index;
+mod replay_files;
 mod replay_metadata;
 mod result;
 mod schedule;
@@ -42,8 +45,10 @@ mod shared_history;
 mod ship_catalog;
 mod ship_names;
 mod sqlite_write;
+mod storage;
 mod update_manifest;
 mod update_ranges;
+mod update_files;
 mod windows_startup;
 mod yuyuko_history;
 const MAX_ACCOUNT_ID: u64 = 9_007_199_254_740_991;

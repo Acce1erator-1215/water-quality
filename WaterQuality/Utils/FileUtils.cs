@@ -13,36 +13,14 @@ namespace WaterQuality.Utils
         private static readonly string[] ArenaTextFields =
             ["dateTime", "playerName", "mapDisplayName", "mapName", "matchGroup", "gameType", "scenario"];
 
-        internal static JObject ReadReplayArenaInfo(string filename)
-        {
-            using var stream = Open(filename);
-            using var reader = new BinaryReader(stream);
-            return ReadReplay(reader, out _);
-        }
+        internal static JObject ReadReplayArenaInfo(string filename) =>
+            ParseArena(NativeFileServices.ReadHeader(filename, NativeFileServices.HeaderMode.Replay, out _));
 
-        // Read the optional game-log key from the same stream as the catalog header.
         internal static NativeStatistics.ReplayHeader ReadCatalogHeader(string filename, out string? arenaId, bool useNative = true)
         {
-            using var stream = Open(filename);
-            using var reader = new BinaryReader(stream);
-            var bytes = ReadReplayBytes(reader, out uint blocks);
+            var bytes = NativeFileServices.ReadHeader(filename, NativeFileServices.HeaderMode.Catalog, out var identifier);
             var arena = (useNative ? NativeStatistics.ReplayMetadata(bytes) : null) ?? ReadCatalogHeaderManaged(bytes);
-            arenaId = null;
-            if (blocks >= 3 && arena.HasTwoTeams)
-            {
-                try
-                {
-                    int extra = reader.ReadInt32();
-                    if (extra < 0 || extra > stream.Length - stream.Position - sizeof(int)) return arena;
-                    stream.Seek(extra, SeekOrigin.Current);
-                    int length = reader.ReadInt32();
-                    if (length is < 3 or > 48 || length > stream.Length - stream.Position) return arena;
-                    string identifier = Encoding.ASCII.GetString(reader.ReadBytes(length));
-                    int dot = identifier.IndexOf('.');
-                    if (dot > 0 && identifier.Length == length) arenaId = identifier[(dot + 1)..];
-                }
-                catch (IOException) { /* A growing replay can still provide a usable roster. */ }
-            }
+            arenaId = arena.HasTwoTeams ? identifier : null;
             return arena;
         }
 
@@ -67,42 +45,8 @@ namespace WaterQuality.Utils
                 ParseArena(bytes);
         }
 
-        private static byte[] ReadTempArenaBytes(string filename)
-        {
-            using var stream = Open(filename);
-            using var reader = new BinaryReader(stream);
-            if (stream.ReadByte() == 0x12)
-            {
-                stream.Position = 0;
-                return ReadReplayBytes(reader, out _);
-            }
-            stream.Position = 0;
-            if (stream.Length > MaxArenaBytes) throw Invalid();
-            var bytes = reader.ReadBytes(MaxArenaBytes + 1);
-            if (bytes.Length > MaxArenaBytes) throw Invalid();
-            return bytes;
-        }
-
-        private static FileStream Open(string filename) =>
-            new(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-
-        private static JObject ReadReplay(BinaryReader reader, out uint blocks) =>
-            ParseArena(ReadReplayBytes(reader, out blocks));
-
-        private static byte[] ReadReplayBytes(BinaryReader reader, out uint blocks)
-        {
-            var stream = reader.BaseStream;
-            if (stream.Length < 12 || reader.ReadUInt32() != 0x11343212 || (blocks = reader.ReadUInt32()) == 0)
-                throw Invalid();
-
-            int length = reader.ReadInt32();
-            if (length is <= 0 or > MaxArenaBytes || length > stream.Length - stream.Position)
-                throw Invalid();
-
-            byte[] bytes = reader.ReadBytes(length);
-            if (bytes.Length != length) throw Invalid();
-            return bytes;
-        }
+        private static byte[] ReadTempArenaBytes(string filename) =>
+            NativeFileServices.ReadHeader(filename, NativeFileServices.HeaderMode.ArenaOrReplay, out _);
 
         private static JObject ParseArena(byte[] bytes)
         {

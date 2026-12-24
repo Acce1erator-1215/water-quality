@@ -12,7 +12,6 @@ using System.Windows.Data;
 using System.Windows.Media;
 using WaterQuality.Utils;
 using WaterQuality.Utils.Converters;
-using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using WaterQuality.Models;
@@ -25,10 +24,11 @@ namespace WaterQuality
         private static readonly string PotatoDb = HistoryStore.PotatoDb;
         private static readonly string[] Fields = {"name","ship","battles","win_rate","avg_dmg","battles_ship","win_rate_ship","avg_dmg_ship","karma"};
         private static readonly string[] Headers = {"DataGridHeaderPlayer","ColShip","ColBattles","ColWR","ColDmg","ColSB","ColSW","ColSD","KarmaLabel"};
-        private sealed record MatchEntry(string File, long Id, string Stamp, string Map, string PlayerName, bool Imported,
+        internal sealed record MatchEntry(string File, long Id, string Stamp, string Map, string PlayerName, bool Imported,
             string Outcome, bool ReplayOnly = false, string Region = "", string ShipId = "", string? ReplayPath = null,
             string? ReplayRevision = null, string RecordedShip = "", double? Damage = null, int? Frags = null,
-            int? Planes = null, string MatchGroup = "", int? Experience = null, int? Division = null, bool? InferredWin = null)
+            int? Planes = null, string MatchGroup = "", int? Experience = null, int? Division = null, bool? InferredWin = null,
+            uint[]? EncounteredShips = null, string? ArenaShip = null)
         {
             public bool IsRandom => HistoryResults.IsRandom(MatchGroup);
             public DateOnly? Day => HistoryResults.Day(Stamp);
@@ -50,7 +50,18 @@ namespace WaterQuality
         }
         private string T(string key) => (string)FindResource(key);
 
-        private static SqliteConnection OpenDb(string path, bool readOnly) => HistoryStore.Open(path, readOnly);
+        private static NativeStatistics.HistoryDayResult[] HistoryDays(NativeStatistics.HistoryListRow[] rows,
+            string? mode = null, string? outcome = null) =>
+            NativeStatistics.ProjectHistoryDays(rows, mode, outcome) ??
+            rows.Select((row, index) => (row, index))
+                .GroupBy(item => item.row.Day)
+                .Select(group => new NativeStatistics.HistoryDayResult(group.Key,
+                    HistoryResults.Count(group.Where(item => HistoryResults.IsRandom(item.row.Mode)).Select(item => item.row.Outcome)),
+                    group.Where(item => item.row.SearchMatch &&
+                        HistoryResults.MatchesFilters(item.row.Mode, item.row.Outcome, mode, outcome)).Select(item => item.index).ToArray()))
+                .Where(group => group.Indexes.Length > 0)
+                .OrderBy(group => group.Indexes[0])
+                .ToArray();
 
         private static string[][][] Rows(Battlefield battle) => [
             battle.Allies.Select(player => HistoryRow.FromPlayer(player).Cells()).ToArray(),
@@ -64,123 +75,110 @@ namespace WaterQuality
                 owner?.Name ?? "", map, owner?.ShipName ?? "", Rows(battle), battle.BattleType);
         }
 
-        private static List<MatchEntry> Matches(string path, bool imported, bool background = false)
+        internal static List<MatchEntry> Matches(string path, bool imported, bool background = false)
         {
             var list=new List<MatchEntry>();
             if(!File.Exists(path)) return list;
-            using var db=OpenDb(path,true); using var cmd=db.CreateCommand();
+            var query = imported ? background ? LocalStorage.Query.ImportedHeaders : LocalStorage.Query.ImportedMatches : LocalStorage.Query.LocalMatches;
             var previous = new Dictionary<(string Region, string Player, string Ship), (int Index, ShipSnapshot Stats)>();
-            bool hasSnapshots = false;
-            if (imported && !background)
+            var batch = new List<(MatchEntry Entry, NativeStatistics.HistoryImportRow Raw, string? Snapshot)>(48);
+            int characters = 0;
+            void Flush()
             {
-                cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('matches') WHERE lower(name) IN ('json','statsmode')";
-                hasSnapshots = Convert.ToInt32(cmd.ExecuteScalar()) == 2;
+                if (batch.Count == 0) return;
+                var decoded = NativeStatistics.ProjectImportedHistory(batch.Select(row => row.Raw).ToArray());
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    var (entry, raw, snapshot) = batch[i];
+                    var row = decoded?.Length == batch.Count ? decoded[i] : ReadImportedHistoryManaged(raw);
+                    entry = entry with { Outcome = row.Outcome, Damage = row.Damage, Frags = row.Frags,
+                        Planes = row.Planes, MatchGroup = row.Mode, EncounteredShips = row.Ships,
+                        ArenaShip = row.OwnerShip?.ToString(CultureInfo.InvariantCulture) };
+                    list.Add(entry);
+                    if (!entry.IsRandom || entry.RecordedShip.Length == 0 || entry.PlayerName.Length == 0) continue;
+                    var key = (entry.Region, entry.PlayerName, entry.RecordedShip);
+                    previous.Remove(key, out var prior);
+                    bool known = HistoryResults.IsKnown(entry.Outcome);
+                    if ((prior.Stats == null && known) || snapshot == null ||
+                        ShipSnapshot.FromTeam(snapshot, entry.PlayerName, entry.Stamp) is not { } current) continue;
+                    if (prior.Stats != null && !HistoryResults.IsKnown(list[prior.Index].Outcome))
+                        list[prior.Index] = list[prior.Index] with { InferredWin = prior.Stats.Infer(current) };
+                    if (!known) previous[key] = (list.Count - 1, current);
+                }
+                batch.Clear();
+                characters = 0;
             }
-            cmd.CommandText = imported
-                ? background
-                    // Replay headers provide the mode. Enemy/ally snapshots and win inference are history-only.
-                    ? "SELECT Id,Date,Map,Ship,Player,NULL,Region,MatchGroup,NULL,NULL FROM matches ORDER BY Date,Id"
-                    : "SELECT Id,Date,Map,Ship,Player,ReplaySummary,Region,MatchGroup,ArenaInfo," +
-                  (hasSnapshots ? "CASE WHEN m.StatsMode='pvp' THEN m.Json END" : "NULL") +
-                  " FROM matches m ORDER BY Date,Id"
-                : "SELECT rowid,stamp,map,ship,owner,CASE WHEN json_valid(data) THEN json_extract(data,'$.MatchGroup') END FROM battles";
-            using var reader=cmd.ExecuteReader();
-            while (reader.Read())
+            foreach (var row in LocalStorage.Read(path, query))
             {
-                string outcome = "unknown";
-                double? damage = null;
-                int? frags = null;
-                int? planes = null;
-                if (imported && reader[5].ToString() is string summary && summary.Length > 0)
+                string mode = row[imported ? 7 : 5].ToString() ?? "";
+                var entry = new MatchEntry(path, row[0].GetInt64(), row[1].ToString() ?? "",
+                    row[2].ToString() ?? "", row[4].ToString() ?? "", imported, "unknown",
+                    Region: imported ? row[6].ToString() ?? "" : "", RecordedShip: row[3].ToString() ?? "", MatchGroup: mode);
+                if (!imported || background)
                 {
-                    try
-                    {
-                        var result = JObject.Parse(summary);
-                        outcome = (string?)result["outcome"] ?? "unknown";
-                        var ribbons = result["ribbons"] as JObject;
-                        // Imported histories can contain an empty summary filled with zero counters.
-                        bool recorded = HistoryResults.IsKnown(outcome) || ribbons?.HasValues == true ||
-                            new[] { "damage_dealt", "damage_taken", "damage_spotting", "damage_potential" }.Any(field =>
-                                result[field] is JValue { Type: JTokenType.Integer or JTokenType.Float } counter && counter.Value<double>() > 0);
-                        if (recorded && result["damage_dealt"] is JValue { Type: JTokenType.Integer or JTokenType.Float } value &&
-                            value.Value<double>() is double amount && double.IsFinite(amount) && amount >= 0)
-                            damage = amount;
-                        if (recorded && ribbons != null)
-                        {
-                            frags = RibbonCount(ribbons, "Destroyed");
-                            planes = RibbonCount(ribbons, "PlaneShotDown");
-                        }
-                    }
-                    catch (JsonException) { }
+                    list.Add(entry);
+                    continue;
                 }
-                string mode = reader[imported ? 7 : 5].ToString() ?? "";
-                if (imported && HistoryResults.IsRandom(mode) && reader[8].ToString() is { Length: > 0 } arena)
-                {
-                    try { mode = ReplayCatalog.MatchGroup(arena, mode); }
-                    catch (JsonException) { }
-                }
-                list.Add(new MatchEntry(path, reader.GetInt64(0), reader[1].ToString() ?? "",
-                    reader[2].ToString() ?? "", reader[4].ToString() ?? "", imported, outcome,
-                    Region: imported ? reader[6].ToString() ?? "" : "", RecordedShip: reader[3].ToString() ?? "",
-                    Damage: damage, Frags: frags, Planes: planes, MatchGroup: mode));
-                var entry = list[^1];
-                if (!hasSnapshots || !entry.IsRandom || entry.RecordedShip.Length == 0 || entry.PlayerName.Length == 0) continue;
-                var key = (entry.Region, entry.PlayerName, entry.RecordedShip);
-                previous.Remove(key, out var prior);
-                // A known result only needs a snapshot when resolving the preceding unknown one.
-                if (prior.Stats == null && HistoryResults.IsKnown(entry.Outcome)) continue;
-                if (reader.IsDBNull(9) || ShipSnapshot.FromTeam(reader.GetString(9), entry.PlayerName, entry.Stamp) is not { } current) continue;
-                if (prior.Stats != null && !HistoryResults.IsKnown(list[prior.Index].Outcome))
-                    list[prior.Index] = list[prior.Index] with { InferredWin = prior.Stats.Infer(current) };
-                if (!HistoryResults.IsKnown(entry.Outcome)) previous[key] = (list.Count - 1, current);
+                var import = new NativeStatistics.HistoryImportRow(mode, row[8].ToString() ?? "", row[5].ToString() ?? "", entry.PlayerName);
+                string? snapshot = row[9].GetString();
+                int length = import.Arena.Length + import.Summary.Length + (snapshot?.Length ?? 0);
+                if (batch.Count == 48 || (batch.Count > 0 && characters + length > 1_500_000)) Flush();
+                batch.Add((entry, import, snapshot));
+                characters += length;
             }
+            Flush();
             return list;
+        }
+
+        private static NativeStatistics.HistoryImported ReadImportedHistoryManaged(NativeStatistics.HistoryImportRow row)
+        {
+            string mode = row.Mode, outcome = "unknown";
+            double? damage = null;
+            int? frags = null, planes = null;
+            if (HistoryResults.IsRandom(mode) && row.Arena.Length > 0)
+            {
+                try { mode = ReplayCatalog.MatchGroup(row.Arena, mode); }
+                catch (JsonException) { }
+            }
+            if (row.Summary.Length > 0)
+            {
+                try
+                {
+                    var result = JObject.Parse(row.Summary);
+                    outcome = (string?)result["outcome"] ?? "unknown";
+                    var ribbons = result["ribbons"] as JObject;
+                    bool recorded = HistoryResults.IsKnown(outcome) || ribbons?.HasValues == true ||
+                        new[] { "damage_dealt", "damage_taken", "damage_spotting", "damage_potential" }.Any(field =>
+                            result[field] is JValue { Type: JTokenType.Integer or JTokenType.Float } number && number.Value<double>() > 0);
+                    if (recorded && result["damage_dealt"] is JValue { Type: JTokenType.Integer or JTokenType.Float } value &&
+                        value.Value<double>() is double amount && double.IsFinite(amount) && amount >= 0)
+                        damage = amount;
+                    if (recorded && ribbons != null)
+                    {
+                        int? Count(string key) => !ribbons.TryGetValue(key, out var count) ? 0 :
+                            count is JValue { Type: JTokenType.Integer } number && number.Value<long>() is >= 0 and <= int.MaxValue
+                                ? number.Value<int>() : null;
+                        frags = Count("Destroyed");
+                        planes = Count("PlaneShotDown");
+                    }
+                }
+                catch (JsonException) { }
+            }
+            return new(mode, outcome, damage, frags, planes);
         }
 
         // Hints only. A zero win delta cannot distinguish a defeat from a draw.
         internal sealed record ShipSnapshot(DateTime Time, int AccountBattles, int Battles, int Wins)
         {
-            internal bool? Infer(ShipSnapshot next) =>
-                next.Time - Time >= TimeSpan.FromMinutes(15) && next.AccountBattles > AccountBattles &&
-                next.Battles == Battles + 1L ? (next.Wins - Wins) switch { 1 => true, 0 => false, _ => null } : null;
+            internal bool? Infer(ShipSnapshot next) => NativeStatistics.InferHistoryWin(
+                new(Time.Ticks, AccountBattles, Battles, Wins), new(next.Time.Ticks, next.AccountBattles, next.Battles, next.Wins));
 
-            internal static ShipSnapshot? FromTeam(string raw, string owner, string stamp)
-            {
-                try
-                {
-                    using var doc = System.Text.Json.JsonDocument.Parse(raw);
-                    var players = doc.RootElement.Child("team1").Child("players");
-                    if (players.ValueKind == System.Text.Json.JsonValueKind.Array)
-                        foreach (var player in players.EnumerateArray())
-                            if (player.Scalar("name") == owner) return Parse(player.GetRawText(), stamp);
-                }
-                catch (System.Text.Json.JsonException) { }
-                return null;
-            }
+            internal static ShipSnapshot? FromTeam(string raw, string owner, string stamp) => Parse(raw, stamp, owner);
 
-            internal static ShipSnapshot? Parse(string? json, string stamp)
-            {
-                if (string.IsNullOrEmpty(json) || HistoryResults.Timestamp(stamp) is not DateTime time) return null;
-                try
-                {
-                    var player = JObject.Parse(json);
-                    string? Stat(string name) => (player[name] as JObject)?["string"]?.ToString();
-                    if (!int.TryParse(Stat("battles_ship"), out int n) || n < 0 ||
-                        !int.TryParse(Stat("battles"), out int total) || total < n ||
-                        !decimal.TryParse(Stat("win_rate_ship"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
-                            out decimal rate) || rate is < 0 or > 100) return null;
-                    // Only a unique integer win count at one decimal place is usable.
-                    decimal wins = Math.Ceiling(n * (rate - 0.05m) / 100);
-                    return wins == Math.Floor(n * (rate + 0.05m) / 100) ? new(time, total, n, (int)wins) : null;
-                }
-                catch (JsonException) { return null; }
-            }
+            internal static ShipSnapshot? Parse(string? json, string stamp, string? owner = null) =>
+                !string.IsNullOrEmpty(json) && NativeStatistics.ReadHistoryShipSnapshot(json, owner, stamp) is { } result
+                    ? new(new DateTime(result.Time), result.AccountBattles, result.Battles, result.Wins) : null;
         }
-
-        private static int? RibbonCount(JObject ribbons, string key) =>
-            !ribbons.TryGetValue(key, out var count) ? 0 :
-            count is JValue { Type: JTokenType.Integer } value && value.Value<long>() is >= 0 and <= int.MaxValue
-                ? value.Value<int>() : null;
 
         private static HistoryStore.ReportKey ReportKey(MatchEntry entry)
         {
@@ -211,7 +209,7 @@ namespace WaterQuality
             Division = report.Division ?? entry.Division
         };
 
-        private static (bool Match, HistoryStore.CachedReport? Report) ReadBackupReport(MatchEntry entry, string path, string gamePath,
+        private (bool Match, HistoryStore.CachedReport? Report) ReadBackupReport(MatchEntry entry, string path, string gamePath,
             CancellationToken token)
         {
             var replay = ReplayCatalog.FromKnownFiles([path]).SingleOrDefault();
@@ -234,10 +232,11 @@ namespace WaterQuality
             var saved = new HistoryStore.CachedReport(ReportKey(entry), replay.Revision, report);
             token.ThrowIfCancellationRequested();
             HistoryStore.SaveReports(LocalDb, [saved]);
+            historyMatchStatistics.Recover([entry], [path], token);
             return (true, saved);
         }
 
-        private static int[] ApplySavedBattleReports(List<MatchEntry> entries)
+        internal static int[] ApplySavedBattleReports(List<MatchEntry> entries)
         {
             var saved = HistoryStore.ReadReports(LocalDb);
             var pending = new List<int>();
@@ -247,16 +246,17 @@ namespace WaterQuality
             return pending.ToArray();
         }
 
-        private static HistoryStore.CachedReport? RecoverBattleReport(MatchEntry entry, CancellationToken token)
+        private HistoryStore.CachedReport? RecoverBattleReport(MatchEntry entry, CancellationToken token)
         {
             if (entry.LookupPath is not string path || entry.ReplayRevision is not string revision || ShipId(entry) is not string ship ||
                 ReplayPostBattle.Read(path, revision, entry.PlayerName, ship, token) is not { } report)
                 return null;
+            if (BattlePerformance.SupportsRating(entry.MatchGroup)) historyMatchStatistics.Rank(entry, token);
             if (!HistoryResults.IsKnown(report.Outcome) && ApplyBattleReport(entry, report) == entry) return null;
             return new HistoryStore.CachedReport(ReportKey(entry), revision, report);
         }
 
-        private static List<MatchEntry> CompleteBattleReports(List<MatchEntry> entries, int[] pending, CancellationToken token)
+        private List<MatchEntry> CompleteBattleReports(List<MatchEntry> entries, int[] pending, CancellationToken token)
         {
             var updated = entries.ToArray();
             var recovered = new HistoryStore.CachedReport?[pending.Length];
@@ -270,12 +270,12 @@ namespace WaterQuality
                 recovered[i] = report;
             }
             try { HistoryStore.SaveReports(LocalDb, recovered.OfType<HistoryStore.CachedReport>().ToArray()); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { LogUtils.WriteError("Save battle reports", ex); }
             return updated.ToList();
         }
 
-        private static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null, string? cacheDb = null)
+        internal static List<MatchEntry> AddMissingReplays(List<MatchEntry> entries, string gamePath, string[]? cachedFiles = null, string? cacheDb = null)
         {
             var replays = ReplayCatalog.Scan(gamePath, cacheDb);
             if (cachedFiles is { Length: > 0 })
@@ -330,12 +330,10 @@ namespace WaterQuality
         {
             if (entry.ReplayOnly) return ReplayRows(entry);
 
-            using var db=OpenDb(entry.File,true); using var cmd=db.CreateCommand();
-            cmd.CommandText = entry.Imported ? "SELECT Json,ArenaInfo FROM matches WHERE Id=$id" : "SELECT data FROM battles WHERE rowid=$id";
-            cmd.Parameters.AddWithValue("$id", entry.Id);
-            using var reader = cmd.ExecuteReader();
-            if (!reader.Read()) throw new InvalidDataException("Match not found");
-            string data = reader.GetString(0);
+            var row = LocalStorage.Read(entry.File,
+                entry.Imported ? LocalStorage.Query.ImportedRoster : LocalStorage.Query.LocalRoster, entry.Id).FirstOrDefault()
+                ?? throw new InvalidDataException("Match not found");
+            string data = row[0].GetString() ?? throw new InvalidDataException("Match does not contain a roster.");
 
             JObject? arena = null;
             if (entry.LookupPath is string replay)
@@ -348,9 +346,8 @@ namespace WaterQuality
             string[][][] teams;
             if (entry.Imported)
             {
-                if (arena == null && !reader.IsDBNull(1))
+                if (arena == null && row[1].GetString() is string savedArena)
                 {
-                    string savedArena = reader.GetString(1);
                     if (savedArena.Length is > 0 and <= FileUtils.MaxArenaBytes)
                     {
                         try { arena = JObject.Parse(savedArena); }
@@ -581,20 +578,11 @@ namespace WaterQuality
         private static List<MatchEntry> ResolveHistoryOutcomes(List<MatchEntry> entries, string gamePath, string? cacheDb = null)
         {
             var saved = new Dictionary<(string Stamp, string Player), ReplayOutcomes.BattleResult>();
-            Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
-            using var db = OpenDb(LocalDb, false);
-            using var cmd = db.CreateCommand();
-            cmd.CommandText = "CREATE TABLE IF NOT EXISTS battle_outcomes (stamp TEXT, owner TEXT, outcome TEXT, PRIMARY KEY(stamp, owner))";
-            cmd.ExecuteNonQuery();
-            // Preserve confirmed counters when python.log rotates, without changing the legacy table layout.
-            cmd.CommandText = "CREATE TABLE IF NOT EXISTS battle_log_details (stamp TEXT, owner TEXT, damage INTEGER, frags INTEGER, PRIMARY KEY(stamp, owner))";
-            cmd.ExecuteNonQuery();
-            cmd.CommandText = "SELECT stamp,owner,outcome,damage,frags FROM battle_outcomes LEFT JOIN battle_log_details USING(stamp,owner)";
-            using (var reader = cmd.ExecuteReader())
-                while (reader.Read())
-                    if (HistoryResults.IsKnown(reader.GetString(2)))
-                        saved[HistoryResults.MatchKey(reader.GetString(0), reader.GetString(1))] = new(reader.GetString(2),
-                            reader.IsDBNull(3) ? null : reader.GetInt64(3), reader.IsDBNull(4) ? null : reader.GetInt32(4));
+            foreach (var row in LocalStorage.Read(LocalDb, LocalStorage.Query.Outcomes))
+                if (row[2].GetString() is string outcome && HistoryResults.IsKnown(outcome))
+                    saved[HistoryResults.MatchKey(row[0].GetString()!, row[1].GetString()!)] = new(outcome,
+                        row[3].ValueKind == System.Text.Json.JsonValueKind.Null ? null : row[3].GetInt64(),
+                        row[4].ValueKind == System.Text.Json.JsonValueKind.Null ? null : row[4].GetInt32());
 
             var keys = entries.Select(entry => HistoryResults.MatchKey(entry.Stamp, entry.PlayerName)).ToArray();
             var native = BuildHistoryOutcomes(entries, keys, saved, selectLogs: true);
@@ -609,35 +597,16 @@ namespace WaterQuality
             var discovered = ReplayOutcomes.Find(gamePath, wanted, cacheDb);
             if (discovered.Count > 0)
             {
-                using var transaction = db.BeginTransaction();
-                cmd.Transaction = transaction;
-                using var details = db.CreateCommand();
-                details.Transaction = transaction;
-                cmd.CommandText = "INSERT OR IGNORE INTO battle_outcomes VALUES($stamp,$owner,$outcome)";
-                details.CommandText = """
-                    INSERT INTO battle_log_details VALUES($stamp,$owner,$damage,$frags)
-                    ON CONFLICT(stamp,owner) DO UPDATE SET damage=COALESCE(excluded.damage,damage),
-                        frags=COALESCE(excluded.frags,frags);
-                    """;
+                LocalStorage.WriteBatch(LocalDb, LocalStorage.Mutation.Outcomes, discovered.Select(result => new object?[]
+                {
+                    result.Key.Stamp, result.Key.Player, result.Value.Outcome, result.Value.Damage, result.Value.Frags
+                }).ToArray());
                 foreach (var result in discovered)
                 {
-                    cmd.Parameters.Clear();
-                    cmd.Parameters.AddWithValue("$stamp", result.Key.Stamp);
-                    cmd.Parameters.AddWithValue("$owner", result.Key.Player);
-                    cmd.Parameters.AddWithValue("$outcome", result.Value.Outcome);
-                    cmd.ExecuteWrite();
-
-                    details.Parameters.Clear();
-                    details.Parameters.AddWithValue("$stamp", result.Key.Stamp);
-                    details.Parameters.AddWithValue("$owner", result.Key.Player);
-                    details.Parameters.AddWithValue("$damage", (object?)result.Value.Damage ?? DBNull.Value);
-                    details.Parameters.AddWithValue("$frags", (object?)result.Value.Frags ?? DBNull.Value);
-                    details.ExecuteWrite();
                     saved.TryGetValue(result.Key, out var previous);
                     saved[result.Key] = new(previous?.Outcome ?? result.Value.Outcome,
                         result.Value.Damage ?? previous?.Damage, result.Value.Frags ?? previous?.Frags);
                 }
-                transaction.Commit();
                 native = BuildHistoryOutcomes(entries, keys, saved, selectLogs: false);
             }
             return ApplyHistoryOutcomes(entries, keys, saved, native);
@@ -656,7 +625,12 @@ namespace WaterQuality
             var rows = LoadRows(entry);
             if (snapshot == null) return rows;
 
-            var currentPlayers = snapshot.Rows.SelectMany(team => team)
+            return MergeArchivedRows(rows, snapshot.Rows);
+        }
+
+        private static string[][][] MergeArchivedRows(string[][][] rows, string[][][] snapshot)
+        {
+            var currentPlayers = snapshot.SelectMany(team => team)
                 .ToLookup(row => ArchivedShips.PlayerName(row[0]), StringComparer.OrdinalIgnoreCase);
             foreach (var team in rows)
             {
@@ -669,6 +643,21 @@ namespace WaterQuality
 
                     var copy = new string[Math.Max(20, original.Length)];
                     Array.Copy(original, copy, original.Length);
+                    // Preserve recorded counters and supplement only missing fields for the same profile and ship.
+                    var originalId = WoWsNumbers.AccountId(original.ElementAtOrDefault(17));
+                    var currentId = WoWsNumbers.AccountId(current.ElementAtOrDefault(17));
+                    if (originalId != null && currentId != null && originalId != currentId) continue;
+                    var originalRealm = WoWsNumbers.ReadServer(original.ElementAtOrDefault(18));
+                    var currentRealm = WoWsNumbers.ReadServer(current.ElementAtOrDefault(18));
+                    if (originalRealm != Server.AUTO && currentRealm != Server.AUTO && originalRealm != currentRealm) continue;
+                    bool sameShip = RosterOrdering.ShipKey(original.ElementAtOrDefault(11), original[1]) is string key &&
+                        key == RosterOrdering.ShipKey(current.ElementAtOrDefault(11), current[1]);
+                    for (int field = 2; field <= (sameShip ? 7 : 4); field++)
+                    {
+                        bool rate = field is 3 or 6;
+                        if (HistoryPlayer.ReadMetric(copy[field], rate) < 0 && HistoryPlayer.ReadMetric(current[field], rate) >= 0)
+                            copy[field] = current[field];
+                    }
                     if (HistoryPlayer.ReadMetric(copy[8], false) < 0)
                         copy[14] = current[8];
                     if (string.IsNullOrEmpty(copy[9]) && !string.IsNullOrEmpty(current.ElementAtOrDefault(9)) &&
@@ -690,7 +679,7 @@ namespace WaterQuality
         }
         private readonly Dictionary<string, ReplayStatsSnapshot> replayStats = new(StringComparer.OrdinalIgnoreCase);
 
-        private async System.Threading.Tasks.Task<ReplayStatsSnapshot> QueryReplayStats(MatchEntry entry, Server? fallback, CancellationToken token)
+        private async System.Threading.Tasks.Task<ReplayStatsSnapshot> QueryReplayStats(MatchEntry entry, Server? fallback, CancellationToken token, bool interactive)
         {
             JObject arena = await Task.Run(() => FileUtils.ReadReplayArenaInfo(entry.LookupPath!), token);
             if (arena["vehicles"] is not JArray vehicles || vehicles.Count == 0)
@@ -702,8 +691,11 @@ namespace WaterQuality
             string revision = SnapshotRevision(entry, primary);
             string matchGroup = ReplayCatalog.MatchGroup(arena, entry.MatchGroup);
             Server? secondary = ResolveRosterSecondaryServer(matchGroup, primary);
-            var result = await replayLookupClient.QueryRoster(vehicles, primary, secondary, includeShipStats: entry.ReplayOnly, token: token, background: true);
+            var result = await replayLookupClient.QueryRoster(vehicles, primary, secondary, includeShipStats: entry.ReplayOnly || interactive,
+                token: token, background: true, interactive: interactive);
             var players = result.Players;
+            if (!result.Complete && !players.Any(player => player.IsHidden || player.HasAccountStatistics))
+                throw new System.Net.Http.HttpRequestException("HttpRequestFailed");
             if (settings.ShowDevastatingStrikes)
                 await Task.WhenAll(players.Where(player => !player.IsHidden && !player.Name.StartsWith(":")).Select(async player =>
                     player.DevastatingStrikeCount = await replayLookupClient.QueryDevastatingStrikes(player, player.Server, token, background: true)));
@@ -788,6 +780,7 @@ namespace WaterQuality
         {
             if (historyQueryInProgress || activeArchive is not MatchEntry source || DataContext is not Battlefield battle) return;
             var roster = battle.Allies.Concat(battle.Enemies).ToArray();
+            bool refreshRoster = source.LookupPath != null;
             bool checkStars = Properties.Settings.Default.ShowClanBattleStar && roster.Any(ClanBattles.Eligible);
             var missing = roster.Where(p => !historyUsesSnapshot && CanSupplement(p)).ToArray();
             string? message = null;
@@ -795,6 +788,13 @@ namespace WaterQuality
             UpdateHistoryBanner(source, battle);
             try
             {
+                if (refreshRoster)
+                {
+                    await LoadAndSaveReplayStats(source, force: true);
+                    if (activeArchive == source && DataContext is Battlefield updated && Properties.Settings.Default.ShowClanBattleStar)
+                        await LoadClanBattleStars(updated, refresh: true);
+                    return;
+                }
                 var stars = checkStars ? LoadClanBattleStars(battle, refresh: true) : Task.FromResult(0);
                 var karma = ApiUtils.GetCurrentKarma(missing, ResolveProfileArchiveServer(source));
                 await Task.WhenAll(stars, karma);
@@ -808,6 +808,12 @@ namespace WaterQuality
                     message = string.Format(T("ClanBattlesVerified"), await stars);
                 else if (missing.Length > 0 && values.Count == 0)
                     message = T("KarmaUnavailable");
+            }
+            catch (Exception error) when (error is System.Net.Http.HttpRequestException or IOException or UnauthorizedAccessException or
+                OperationCanceledException or JsonException or InvalidOperationException or FileFormatException)
+            {
+                LogUtils.WriteError("Refresh selected replay", error);
+                message = T("ReplayStatsFailed");
             }
             finally
             {
@@ -902,8 +908,9 @@ namespace WaterQuality
                 HistoryMatchCaption.Text += $" · {T("CurrentKarmaNote")}";
             bool checkStars = Properties.Settings.Default.ShowClanBattleStar && players.Any(ClanBattles.Eligible);
             QueryCurrentKarmaButton.IsEnabled = !historyQueryInProgress &&
-                (checkStars || !historyUsesSnapshot && players.Any(CanSupplement));
-            QueryCurrentKarmaButton.ToolTip = T(checkStars ? "RefreshClanBattles" : "CurrentKarmaLabel");
+                (entry.LookupPath != null || checkStars || !historyUsesSnapshot && players.Any(CanSupplement));
+            QueryCurrentKarmaButton.ToolTip = T(entry.LookupPath != null ? "QueryReplayStats" :
+                checkStars ? "RefreshClanBattles" : "CurrentKarmaLabel");
             if (historyQueryInProgress)
                 HistoryMatchCaption.Text += " · " + T(checkStars ? "CheckingClanBattles" : "QueryingKarma");
             HistoryMatchBanner.Visibility = Visibility.Visible;
@@ -961,6 +968,8 @@ namespace WaterQuality
             var (recentTab, overallTab, setPersonalMatches) = CreatePersonalHistory(win, tabs, accountChoice, accountBar);
             tabs.Items.Add(recentTab);
             tabs.Items.Add(overallTab);
+            var entries = new List<MatchEntry>();
+            tabs.Items.Add(CreateMatchStatisticsTab(win, tabs, accountChoice, () => entries, historyMatchStatistics, reportToken));
             tabs.SelectionChanged += (_, args) =>
             {
                 if (args.Source != tabs || accountBar.Children[0] is not Label label) return;
@@ -1080,7 +1089,6 @@ namespace WaterQuality
                 panel.Children.Add(grid);
                 grids.Add(grid);
             }
-            var entries=new List<MatchEntry>();
             string[][][]? current = null;
             bool filtering = false;
             Dictionary<string[], HistoryPlayer> PreviewRows() =>
@@ -1089,7 +1097,7 @@ namespace WaterQuality
             var restoredReports = new Dictionary<HistoryStore.ReportKey, ReplayPostBattle.Result>();
             CancellationTokenSource? historyDetailsRequest = null;
 
-            async Task LoadHistoryPlayerDetails(HistoryPlayer[] players)
+            async Task LoadHistoryPlayerDetails(MatchEntry entry, HistoryPlayer[] players)
             {
                 historyDetailsRequest?.Cancel();
                 using var request = CancellationTokenSource.CreateLinkedTokenSource(reportToken);
@@ -1098,6 +1106,30 @@ namespace WaterQuality
                 {
                     // Rapid selection changes should not start requests for discarded teams.
                     await Task.Delay(180, request.Token);
+                    if (entry.LookupPath is string path && !SnapshotComplete(entry) &&
+                        players.Any(p => WoWsNumbers.IsPlayer(p.PlayerName)) &&
+                        players.All(p => HistoryPlayer.ReadMetric(p.Cells[2], false) < 0) &&
+                        loadingReplays.Add(path))
+                    {
+                        lookup.IsEnabled = false;
+                        replayDescription.Text = T("QueryingReplayStats");
+                        try
+                        {
+                            await LoadAndSaveReplayStats(entry, force: true, token: reportToken);
+                            return;
+                        }
+                        catch (Exception error) when (error is System.Net.Http.HttpRequestException or IOException or
+                            OperationCanceledException or JsonException or UnauthorizedAccessException or FileFormatException)
+                        {
+                            if (!request.IsCancellationRequested) replayDescription.Text = T("ReplayStatsFailed");
+                            return;
+                        }
+                        finally
+                        {
+                            loadingReplays.Remove(path);
+                            if (list.SelectedItem is MatchEntry active && active.LookupPath == path) lookup.IsEnabled = true;
+                        }
+                    }
                     Task stars = Task.CompletedTask;
                     // Filter-only previews do not open the battle on the main window.
                     if (Properties.Settings.Default.ShowClanBattleStar && players.Any(p => p.StarSource == null))
@@ -1137,7 +1169,7 @@ namespace WaterQuality
                     grids[i].SelectedIndex = -1;
                     _ = System.Threading.Tasks.Task.WhenAll(players.Select(player => player.LoadClanColor(historyServer)));
                 }
-                _ = LoadHistoryPlayerDetails(grids.SelectMany(grid => grid.Items.OfType<HistoryPlayer>()).ToArray());
+                _ = LoadHistoryPlayerDetails(entry, grids.SelectMany(grid => grid.Items.OfType<HistoryPlayer>()).ToArray());
 
                 matchTitle.Text = entry.Label;
                 export.IsEnabled = open.IsEnabled = true;
@@ -1231,6 +1263,8 @@ namespace WaterQuality
             var filteredExpansion = new Dictionary<string, bool>();
             var searchIndex = new Dictionary<(string File, long Id), string[]>();
             List<MatchEntry> accountEntries = [];
+            NativeStatistics.HistoryListRow[] accountRows = [];
+            NativeStatistics.HistoryDayResult[] allDays = [];
             List<MatchEntry> visible = [];
             exportList.Click += (_, _) => ExportHistory(visible, win);
             string[] SearchFields(MatchEntry entry)
@@ -1259,16 +1293,20 @@ namespace WaterQuality
                 string? outcome = (outcomeChoice.SelectedItem as ComboBoxItem)?.Tag as string;
                 bool isFiltered = terms.Length > 0 || mode != null || outcome != null;
                 if (isFiltered && toggle != null) filteredExpansion[toggle.Date] = toggle.IsExpanded;
-                visible = accountEntries.Where(entry => HistoryResults.MatchesFilters(entry.MatchGroup, entry.Outcome, mode, outcome) &&
-                    (terms.Length == 0 || HistoryResults.MatchesSearch(SearchFields(entry), terms))).ToList();
-                var items = new List<object>();
-                foreach (var group in visible.GroupBy(entry => DailyKey(entry.Day)))
+                var rows = terms.Length == 0 ? accountRows : accountRows.Select((row, index) => row with
                 {
-                    var summary = days[group.Key];
+                    SearchMatch = HistoryResults.MatchesSearch(SearchFields(accountEntries[index]), terms)
+                }).ToArray();
+                var filtered = isFiltered ? HistoryDays(rows, mode, outcome) : allDays;
+                visible = filtered.SelectMany(day => day.Indexes).Order().Select(index => accountEntries[index]).ToList();
+                var items = new List<object>();
+                foreach (var group in filtered)
+                {
+                    var summary = days[DailyKey(group.Day)];
                     var header = !isFiltered ? summary :
                         new HistoryDay(summary.Date, summary.Results, filteredExpansion.GetValueOrDefault(summary.Date, true));
                     items.Add(header);
-                    if (header.IsExpanded) items.AddRange(group);
+                    if (header.IsExpanded) items.AddRange(group.Indexes.Select(index => accountEntries[index]));
                 }
                 filtering = true;
                 try
@@ -1313,11 +1351,15 @@ namespace WaterQuality
                 accountPending = false;
                 var selected = accountChoice.SelectedItem as HistoryAccount;
                 accountEntries = selected == null ? [] : entries.Where(selected.Matches).ToList();
+                accountRows = accountEntries.Select(entry => new NativeStatistics.HistoryListRow(entry.Day, entry.MatchGroup, entry.Outcome)).ToArray();
+                allDays = HistoryDays(accountRows);
                 var expanded = keepExpanded ? days.ToDictionary(day => day.Key, day => day.Value.IsExpanded) : null;
                 days.Clear();
-                foreach (var day in accountEntries.GroupBy(entry => DailyKey(entry.Day)))
-                    days.Add(day.Key, new HistoryDay(day.Key, HistoryResults.Count(day.Where(entry => entry.IsRandom).Select(entry => entry.Outcome)),
-                        expanded?.GetValueOrDefault(day.Key) ?? (days.Count == 0)));
+                foreach (var day in allDays)
+                {
+                    var date = DailyKey(day.Day);
+                    days.Add(date, new HistoryDay(date, day.Results, expanded?.GetValueOrDefault(date) ?? (days.Count == 0)));
+                }
                 Filter();
             }
             tabs.SelectionChanged += (_, e) =>
@@ -1365,7 +1407,7 @@ namespace WaterQuality
                     RefreshReportViews();
                 }
                 catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     LogUtils.WriteError("Restore battle results from a backup replay", ex);
                     if (!reportToken.IsCancellationRequested) MessageBox.Show(win, T("HistoryRestoreFailed"), T("History"));
@@ -1439,7 +1481,7 @@ namespace WaterQuality
                     }
                 }
                 catch (OperationCanceledException) when (reportToken.IsCancellationRequested) { }
-                catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException or JsonException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
                 {
                     LogUtils.WriteError("Replay results", ex);
                 }

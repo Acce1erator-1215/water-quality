@@ -22,6 +22,114 @@ internal static partial class Program
     private static void Main(string[] args)
     {
         if (RunWindowsIntegration(args)) return;
+        if (args is ["--measure-match-statistics", string databaseCopies, string gameRoot])
+        {
+            ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+            var local = WaterQuality.MainWindow.Matches(Path.Combine(databaseCopies, "matches.db"), false);
+            local.AddRange(WaterQuality.MainWindow.Matches(Path.Combine(databaseCopies, "match_history.db"), true));
+            var auditCatalog = WaterQuality.MainWindow.AddMissingReplays(local, gameRoot);
+            var owner = auditCatalog.GroupBy(row => row.PlayerName).MaxBy(group => group.Count())!;
+            var realm = owner.Select(row => WoWsNumbers.ReadServer(row.Region)).Where(server => server != Server.AUTO).Distinct().Single();
+            var matches = WaterQuality.MainWindow.ConsolidateHistory(owner.Select(row => row with { Region = realm.ToString() }).ToList()).ToArray();
+            var cachePath = Path.Combine(Directory.CreateTempSubdirectory("wq-rank-test-").FullName, "stats.db");
+            var reader = new WaterQuality.MainWindow.MatchStatistics(cachePath);
+            NativeStatistics.HistoryStatistics? previousStats = null;
+            for (int round = 1; round <= 3; round++)
+            {
+                if (round == 3) reader = new WaterQuality.MainWindow.MatchStatistics(cachePath);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var stats = reader.Read(matches, new Progress<int>(), CancellationToken.None,
+                    (_, _) => Console.WriteLine($"Roster available after {clock.Elapsed.TotalMilliseconds:F0} ms")).Stats!;
+                Console.WriteLine($"Pass {round}: {clock.Elapsed.TotalMilliseconds:F0} ms, {stats.Rosters}/{stats.Matches} rosters, random {stats.Random}, ranked {stats.Ranked}.");
+                Check(previousStats == null || stats.Random == previousStats.Random && stats.Ranked == previousStats.Ranked &&
+                    stats.Ships.SequenceEqual(previousStats.Ships), "Cached and freshly scanned ranks and ships must match");
+                previousStats = stats;
+            }
+            foreach (var mode in matches.Where(row => BattlePerformance.SupportsRating(row.MatchGroup)).GroupBy(row => row.MatchGroup))
+            {
+                var unranked = mode.Where(row => reader.Rank(row, CancellationToken.None) == null).ToArray();
+                var linked = unranked.Where(row => File.Exists(row.LookupPath)).ToArray();
+                var boards = linked.Select(row => ReplayPostBattle.ReadScoreboard(row.LookupPath!)).ToArray();
+                Console.WriteLine($"{mode.Key}: unranked file {unranked.Length - linked.Length}, no scoreboard {boards.Count(board => board == null)}, unmatched or incomplete {boards.Count(board => board != null)}");
+                foreach (var item in linked.Take(16)) Console.WriteLine($"unranked replay {item.Stamp} {item.Map}");
+            }
+            var sampleEntry = matches.First(row => row.LookupPath != null && row.IsRandom && reader.Rank(row, CancellationToken.None) != null);
+            var withoutPath = sampleEntry with { ReplayOnly = false, ReplayPath = null, ReplayRevision = null };
+            var referenceRank = reader.Rank(sampleEntry, CancellationToken.None);
+            Check(reader.Rank(withoutPath, CancellationToken.None) == referenceRank, "Previously verified rank survives a missing file");
+            var restored = new WaterQuality.MainWindow.MatchStatistics(cachePath + ".recovery");
+            Check(restored.Recover([withoutPath with { PlayerName = "Unrelated" }], [sampleEntry.LookupPath!], CancellationToken.None) == 0 &&
+                restored.Recover([withoutPath], [sampleEntry.LookupPath!], CancellationToken.None) == 1 &&
+                restored.Rank(withoutPath, CancellationToken.None) == referenceRank, "Backup import checks player and recovers the same team rank");
+            return;
+        }
+        if (args is ["--verify-archive-roster", string archiveFile])
+        {
+            ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+            NetworkUtils.InitializeHttpClient();
+            var vehiclesForCheck = (JArray)FileUtils.ReadReplayArenaInfo(archiveFile)["vehicles"]!;
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(65));
+            var archiveClient = new ReplayStatsClient();
+            var stats = archiveClient.QueryRoster(vehiclesForCheck, Server.ASIA, null, true, deadline.Token, background: true)
+                .GetAwaiter().GetResult();
+            var visible = stats.Players.Where(player => player.HasAccountStatistics && !player.IsHidden).ToArray();
+            int shipsFound = visible.Count(player => player.ShipBattles >= 0);
+            Console.WriteLine($"Archive roster: {stats.Players.Count} rows, {visible.Length} profiles, {shipsFound} ships, {stats.Players.Count(row => row.IsHidden)} private.");
+            Check(stats.Players.Count == vehiclesForCheck.Count && visible.Any(row => row.Relation == "2") &&
+                visible.Any(row => row.Relation != "2") && shipsFound > 0, "Replay recovered public statistics on both sides");
+            var example = visible.First();
+            var pr = archiveClient.QueryCareerRating(example.Server, example.Name, example.ID, (long)example.Battles,
+                PersonalRating.LocalExpected(), deadline.Token).GetAwaiter().GetResult();
+            Console.WriteLine($"Career PR available: {pr != null}");
+            return;
+        }
+        if (args is ["--verify-account-career", string careerName])
+        {
+            NetworkUtils.InitializeHttpClient();
+            ShipInfoUtils.ReadShipInfoFile(Path.Combine(AppContext.BaseDirectory, "Resources", "Json", "ships.json"));
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+            var career = new ReplayStatsClient().QueryAccountTotals(Server.ASIA, careerName, limit.Token).GetAwaiter().GetResult();
+            Check(career is { Hidden: false, Ships.Length: > 0 } &&
+                NativeStatistics.ProjectCareer(career, PersonalRating.LocalExpected()) is { Classes.Length: > 0 },
+                "Normal career lookup returns an account and ship statistics");
+            Console.WriteLine($"ASIA career query recovered: {career!.Modes.First(mode => mode.Mode == "pvp").Battles:N0} Random battles and {career.Ships.Select(ship => ship.ShipId).Distinct().Count()} ships.");
+            return;
+        }
+        if (args is ["--verify-history-statistics", string historySample])
+        {
+            var board = ReplayPostBattle.ReadScoreboard(historySample) ?? throw new InvalidDataException("No scoreboard in the sample replay.");
+            var own = board.Players.Single(row => row.Account == board.OwnerAccount);
+            var team = board.Players.Where(row => row.Team == board.OwnerTeam).ToArray();
+            var rank = NativeStatistics.CalculateBattleRank(board) ?? throw new InvalidDataException("The sample replay has no complete team rank.");
+            Check(rank.TeamSize == team.Length && rank.Place == 1 + team.Count(row => row.Experience > own.Experience) &&
+                rank.Tied == (team.Count(row => row.Experience == own.Experience) > 1), "Real replay team rank matches allied base XP");
+            Check(NativeStatistics.CalculateBattleRank(board with { Players = board.Players.Select(row =>
+                row.Account == own.Account ? row with { Experience = null } : row).ToArray() }) == null, "Missing base XP gives no rank");
+            var report = NativeStatistics.ProjectHistoryStatistics([
+                new("pvp", ["101", "101", "202"], rank.Place), new("pvp", null, null),
+                new("RankedBattle", ["101"], 4), new("training", ["202"], null)]);
+            Check(report is { Matches: 4, Rosters: 3 } &&
+                report.Ships["101"] == new NativeStatistics.ShipFrequency(2, 3) &&
+                report.Random == new NativeStatistics.RankAverage(2, 1, rank.Place) &&
+                report.Ranked == new NativeStatistics.RankAverage(1, 1, 4), "Appearance rate and rank coverage use their own denominators");
+            Console.WriteLine($"Real replay rank {rank.Place}/{rank.TeamSize}; ship presence, repeat appearances, missing scores and separate ranked coverage passed.");
+            return;
+        }
+        if (args is ["--verify-native-services"])
+        {
+            VerifyNativeServices().GetAwaiter().GetResult();
+            return;
+        }
+        if (args is ["--verify-storage-ownership"] or ["--verify-storage-ownership", _])
+        {
+            VerifyStorageOwnership(args.ElementAtOrDefault(1));
+            return;
+        }
+        if (args is ["--verify-local-history-rust"] or ["--verify-local-history-rust", _])
+        {
+            VerifyLocalHistoryRust(args.ElementAtOrDefault(1));
+            return;
+        }
         if (args is ["--verify-player-statistics" or "--verify-player-statistics-live"])
         {
             VerifyPlayerStatistics(args[0].EndsWith("-live", StringComparison.Ordinal)).GetAwaiter().GetResult();
@@ -752,7 +860,7 @@ internal static partial class Program
         Check(new Battlefield("history", DateTimeOffset.UtcNow, new() { a, b }, archived: true).EnemyAvgAccountWinrate == -1,
             "Empty team has a missing value");
 
-        using (var db = HistoryStore.Open(Path.Combine(root, "regression.db"), false))
+        using (var db = LegacySqliteFixture.Open(Path.Combine(root, "regression.db"), false))
         using (var command = db.CreateCommand())
         {
             command.CommandText = "SELECT 1";
@@ -873,7 +981,7 @@ internal static partial class Program
             "A first lookup cannot act as its own starting point");
         PlayerReports.Capture(Server.ASIA, currentPlayer, secondLookup, sameDayDb);
         PlayerReports.Capture(Server.ASIA, currentPlayer with { Clan = "[NEW]", Karma = 7 }, secondLookup.AddMinutes(1), sameDayDb);
-        using (var stored = HistoryStore.Open(sameDayDb, true))
+        using (var stored = LegacySqliteFixture.Open(sameDayDb, true))
         using (var query = stored.CreateCommand())
         {
             query.CommandText = "SELECT COUNT(*) FROM player_snapshots";
@@ -900,7 +1008,7 @@ internal static partial class Program
         var resetDb = Path.Combine(root, "counter-reset.db");
         PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before with { Battles = 20 }] }, firstLookup, resetDb);
         PlayerReports.Capture(Server.ASIA, savedPlayer with { Modes = [before, before] }, firstLookup.AddMinutes(1), resetDb);
-        using (var stored = HistoryStore.Open(resetDb, false))
+        using (var stored = LegacySqliteFixture.Open(resetDb, false))
         using (var query = stored.CreateCommand())
         {
             query.CommandText = "INSERT INTO reports SELECT region,id,'2026-12-01-invalid',totals FROM player_snapshots LIMIT 1";
@@ -1552,7 +1660,7 @@ internal static partial class Program
     // Opt-in verification against the local database. Never include player names in test output.
     private static void VerifyHistorySnapshots()
     {
-        using var db = HistoryStore.Open(HistoryStore.LocalDb, true);
+        using var db = LegacySqliteFixture.Open(HistoryStore.LocalDb, true);
         using var query = db.CreateCommand();
         query.CommandText = "SELECT data,replay_path FROM replay_supplements";
         var hashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1816,7 +1924,7 @@ internal static partial class Program
         ReplayCatalog.Scan(Path.Combine(root, "alternate"));
         Check(ReplayCatalog.Scan(root, scanDb).Single(x => x.Path == indexed).ArenaId == null,
             "A changed file invalidates the persistent header too");
-        using var database = HistoryStore.Open(scanDb, false);
+        using var database = LegacySqliteFixture.Open(scanDb, false);
         using var corrupt = database.CreateCommand();
         corrupt.CommandText = "UPDATE replay_scan_cache SET data='{' WHERE name='headers'";
         corrupt.ExecuteNonQuery();
@@ -2324,7 +2432,7 @@ internal static partial class Program
         try
         {
             string file = Path.Combine(root.FullName, "test.db");
-            using var db = HistoryStore.Open(file, false);
+            using var db = LegacySqliteFixture.Open(file, false);
             using var command = db.CreateCommand();
             command.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE data(name TEXT PRIMARY KEY COLLATE NOCASE, count INTEGER CHECK(count>=0), note TEXT)";
             command.ExecuteNonQuery();
@@ -2359,7 +2467,7 @@ internal static partial class Program
             command.Parameters["$name"].Value = "Second";
             command.Parameters["$note"].Value = DBNull.Value;
             Check(NativeSqlite.TryWrite(command) == 1, "Rust writes null as SQL NULL");
-            using var read = HistoryStore.Open(file, true);
+            using var read = LegacySqliteFixture.Open(file, true);
             using var query = read.CreateCommand();
             query.CommandText = "SELECT count, note FROM data ORDER BY name";
             using var reader = query.ExecuteReader();
@@ -2374,7 +2482,7 @@ internal static partial class Program
                 throw new Exception("Rust ignored the read-only connection");
             }
             catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 8) { }
-            using var writer = HistoryStore.Open(file, false);
+            using var writer = LegacySqliteFixture.Open(file, false);
             using var writerLock = writer.BeginTransaction();
             Check(NativeSqlite.TryWrite(command) == null, "Contention returns to managed lock wait");
             writerLock.Rollback();

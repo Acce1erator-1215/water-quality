@@ -15,6 +15,14 @@ internal static class SettingsMigration
         try
         {
             var path = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal).FilePath;
+#if WATER_QUALITY_LOCAL_TRIAL
+            string seed = Path.Combine(AppContext.BaseDirectory, "測試資料", "初始設定.config");
+            if (!File.Exists(path) && File.Exists(seed))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Copy(seed, path, overwrite: false);
+            }
+#endif
             if (!File.Exists(path)) return true;
             var doc = XDocument.Load(path, LoadOptions.PreserveWhitespace);
             if (!Migrate(doc)) return true;

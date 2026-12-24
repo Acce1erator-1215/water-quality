@@ -23,6 +23,7 @@ namespace WaterQuality.Utils
             public int CountSince(DateTime? cutoff) => cutoff == null ? Count : Times.Count(time => time >= cutoff);
         }
         internal sealed record Result(Summary[] Players, Summary[] Clans);
+
         private sealed record Appearance(Server Server, string Label, string? Id, DateTime? Time, int BattleIndex, string? ClanTag = null);
 
         private static Participant StoredParticipant(string[] cells) => new(ArchivedShips.PlayerName(cells[0]),
@@ -115,6 +116,16 @@ namespace WaterQuality.Utils
 
         internal static Result Count(IEnumerable<Battle> battles)
         {
+            var input = battles as Battle[] ?? battles.ToArray();
+            var report = NativeStatistics.ProjectEncounters(input);
+            if (report == null) return CountManaged(input);
+            static Summary Item(NativeStatistics.EncounterSummary encounter) => new(encounter.Name, encounter.ClanTag,
+                (Server)encounter.Server, encounter.Id, encounter.Times.Select(ticks => ticks is long time ? (DateTime?)new DateTime(time) : null).ToArray());
+            return new(Sort(report.Players.Select(Item)), Sort(report.Clans.Select(Item)));
+        }
+
+        private static Result CountManaged(IEnumerable<Battle> battles)
+        {
             var players = new List<Appearance>();
             var clans = new List<Appearance>();
             int index = 0;
@@ -129,30 +140,7 @@ namespace WaterQuality.Utils
                 }
                 index++;
             }
-            return new(Summarize(players), Summarize(clans));
-        }
-
-        private static Summary[] Summarize(List<Appearance> appearances)
-        {
-            if (appearances.Count is > 0 and <= 16000)
-            {
-                var rows = appearances.Select(a => new NativeStatistics.EncounterRow((int)a.Server,
-                    a.Label.ToUpperInvariant(), a.Id, a.Time?.Ticks, a.BattleIndex,
-                    !string.IsNullOrWhiteSpace(a.ClanTag))).ToArray();
-                var groups = NativeStatistics.Encounters(rows);
-                if (groups is { Length: > 0 } && groups.Length <= rows.Length && groups.All(g => g != null &&
-                    (uint)g.Source < rows.Length && g.Times is { Length: > 0 } && g.Times.Length <= rows.Length &&
-                    g.Times.All(i => (uint)i < rows.Length && rows[i].Server == rows[g.Source].Server)))
-                {
-                    return Sort(groups.Select(g =>
-                    {
-                        var a = appearances[g.Source];
-                        return new Summary(a.Label, a.ClanTag, a.Server, g.Id,
-                            g.Times.Select(i => appearances[i].Time).ToArray());
-                    }));
-                }
-            }
-            return SummarizeManaged(appearances);
+            return new(SummarizeManaged(players), SummarizeManaged(clans));
         }
 
         private static Summary[] SummarizeManaged(List<Appearance> appearances)

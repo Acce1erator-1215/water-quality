@@ -22,20 +22,9 @@ partial class MainWindow
 
     private static List<MatchEntry>? TryLinkReplays(List<MatchEntry> entries, List<ReplayCatalog.Item> replays)
     {
-        if (entries.Count > 16000 || replays.Count is 0 or > 16000) return null;
-        var keys = new Dictionary<(string, string), int>();
-        int Key(string stamp, string player)
-        {
-            var key = HistoryResults.MatchKey(stamp, player);
-            if (keys.TryGetValue(key, out int index)) return index;
-            index = keys.Count;
-            keys.Add(key, index);
-            return index;
-        }
-
-        var entryKeys = entries.Select(entry => Key(entry.Stamp, entry.PlayerName)).ToArray();
-        var replayKeys = replays.Select(replay => Key(replay.Stamp, replay.Player)).ToArray();
-        var links = LinkHistory(entryKeys, replayKeys);
+        if (replays.Count == 0) return entries;
+        var links = LinkHistoryCatalog(entries.Select(entry => new HistoryLinkRow(entry.Stamp, entry.PlayerName.ToUpperInvariant())).ToArray(),
+            replays.Select(replay => new HistoryLinkRow(replay.Stamp, replay.Player.ToUpperInvariant())).ToArray());
         if (links?.Matched == null || links.Unmatched == null || links.Matched.Length != entries.Count) return null;
         var result = new List<MatchEntry>(entries.Count + replays.Count);
         for (int i = 0; i < entries.Count; i++)
@@ -43,7 +32,7 @@ partial class MainWindow
             var entry = entries[i];
             if (links.Matched[i] is int index)
             {
-                if ((uint)index >= replays.Count || entryKeys[i] != replayKeys[index]) return null;
+                if ((uint)index >= replays.Count) return null;
                 entry = ApplyReplayLink(entry, replays[index]);
             }
             result.Add(entry);
@@ -66,23 +55,21 @@ partial class MainWindow
             stamp == null || entry.PlayerName.Length == 0 ? (entry.File, entry.Id) : ("", 0L));
     }
 
-    private static List<MatchEntry> ConsolidateHistory(List<MatchEntry> entries)
+    internal static List<MatchEntry> ConsolidateHistory(List<MatchEntry> entries)
     {
-        var rows = TryConsolidateHistory(entries) ?? ConsolidateHistoryManaged(entries);
-        return rows.OrderByDescending(entry => entry.Day).ThenByDescending(entry => HistoryResults.Timestamp(entry.Stamp))
+        if (TryConsolidateHistory(entries) is { } projected) return projected.ToList();
+        return ConsolidateHistoryManaged(entries).OrderByDescending(entry => entry.Day)
+            .ThenByDescending(entry => HistoryResults.Timestamp(entry.Stamp))
             .ThenByDescending(entry => entry.Stamp, StringComparer.Ordinal).ToList();
     }
 
     private static MatchEntry[]? TryConsolidateHistory(List<MatchEntry> entries)
     {
-        if (entries.Count is 0 or > 16000) return null;
-        var keys = new Dictionary<(DateTime?, string, string, (string, long)), int>();
-        var sources = new HistorySource[entries.Count];
+        if (entries.Count == 0) return [];
+        var sources = new HistoryConsolidationRow[entries.Count];
         for (int i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
-            var key = HistoryGroupKey(entry);
-            int group = keys.TryAdd(key, keys.Count) ? keys.Count - 1 : keys[key];
             int present = Flag(HistoryField.InferredWin, entry.InferredWin.HasValue)
                 | Flag(HistoryField.Outcome, HistoryResults.IsKnown(entry.Outcome))
                 | Flag(HistoryField.Damage, entry.Damage.HasValue)
@@ -91,20 +78,21 @@ partial class MainWindow
                 | Flag(HistoryField.Experience, entry.Experience.HasValue)
                 | Flag(HistoryField.Division, entry.Division.HasValue)
                 | Flag(HistoryField.MatchGroup, entry.MatchGroup.Length > 0);
-            sources[i] = new HistorySource(group, entry.ReplayOnly, entry.Imported, present);
+            sources[i] = new(entry.Stamp, entry.PlayerName.ToUpperInvariant(), entry.Region, entry.File, entry.Id,
+                entry.ReplayOnly, entry.Imported, present);
         }
 
-        var groups = MergeHistory(sources);
-        if (groups == null || groups.Length != keys.Count) return null;
+        var groups = ConsolidateHistoryRows(sources);
+        if (groups == null || groups.Length > entries.Count) return null;
         var result = new MatchEntry[groups.Length];
         for (int i = 0; i < groups.Length; i++)
         {
             var group = groups[i];
-            if (group?.Sources is not { Length: 8 } || (uint)group.First >= sources.Length || sources[group.First].Key != i)
+            if (group?.Sources is not { Length: 8 } || (uint)group.First >= sources.Length)
                 return null;
             for (int field = 0; field < group.Sources.Length; field++)
                 if (group.Sources[field] is int index && ((uint)index >= sources.Length
-                    || sources[index].Key != i || (sources[index].Present & (1 << field)) == 0)) return null;
+                    || (sources[index].Present & (1 << field)) == 0)) return null;
 
             MatchEntry? Pick(HistoryField field) => group.Sources[(int)field] is int index ? entries[index] : null;
             var first = entries[group.First];

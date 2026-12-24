@@ -14,7 +14,12 @@
     <ApplicationIcon>Resources\Image\water-quality.ico</ApplicationIcon>
     <AssemblyVersion>2.1.1.0</AssemblyVersion>
     <FileVersion></FileVersion>
-    <Version>2.5.20</Version>
+    <Version>2.6.0</Version>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(WaterQualityLocalTrial)' == 'true'">
+    <DefineConstants>$(DefineConstants);WATER_QUALITY_LOCAL_TRIAL</DefineConstants>
+    <AssemblyVersion>2.1.1.1</AssemblyVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -38,8 +43,6 @@
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.Views.WPF" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
-    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.15"/>
-    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5"/>
     <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="RestoreWindowPlace" Version="2.1.0" />

@@ -133,7 +133,7 @@ namespace WaterQuality
                 RenderCurrentSummary();
                 CurrentReplayBanner.Visibility = Visibility.Visible;
             }
-            catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)
+            catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or ArgumentException or Newtonsoft.Json.JsonException)
             { LogUtils.WriteError("Load current match summary", ex); }
             finally { checkingCurrentReplay = false; }
         }
@@ -313,7 +313,7 @@ namespace WaterQuality
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or Newtonsoft.Json.JsonException)
+                catch (Exception ex) when (ex is IOException or FileFormatException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
                 {
                     LogUtils.WriteError("Load battle scoreboards", ex);
                     status.Text = T("BattleReportNoScoreboard");

@@ -12,7 +12,6 @@ using System.Windows.Data;
 using System.Windows.Threading;
 using WaterQuality.Models;
 using WaterQuality.Utils;
-using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -20,7 +19,7 @@ namespace WaterQuality
 {
     partial class MainWindow
     {
-        private static HistoryEncounters.Result ReadEncounters(IEnumerable<MatchEntry> entries,
+        internal static HistoryEncounters.Result ReadEncounters(IEnumerable<MatchEntry> entries,
             CancellationToken token)
         {
             var battles = new List<HistoryEncounters.Battle>();
@@ -52,26 +51,22 @@ namespace WaterQuality
                 var byId = source.ToDictionary(entry => entry.Id);
                 try
                 {
-                    using var db = OpenDb(source.Key, true);
-                    using var query = db.CreateCommand();
                     bool imported = source.First().Imported;
-                    query.CommandText = imported ? "SELECT Id,Json,ArenaInfo FROM matches" : "SELECT rowid,data FROM battles";
-                    using var reader = query.ExecuteReader();
-                    while (reader.Read())
+                    foreach (var row in LocalStorage.Read(source.Key,
+                        imported ? LocalStorage.Query.ImportedRosters : LocalStorage.Query.LocalRosters))
                     {
                         token.ThrowIfCancellationRequested();
-                        if (!byId.TryGetValue(reader.GetInt64(0), out var match)) continue;
+                        if (!byId.TryGetValue(row[0].GetInt64(), out var match)) continue;
                         try
                         {
                             if (!imported)
                             {
-                                Add(match, HistoryEncounters.StoredParticipants(HistoryStore.Decode(reader.GetString(1)), match.PlayerName));
+                                Add(match, HistoryEncounters.StoredParticipants(HistoryStore.Decode(row[1].GetString()!), match.PlayerName));
                                 continue;
                             }
-                            var participants = reader.IsDBNull(1) ? null :
-                                HistoryEncounters.ImportedParticipants(reader.GetString(1), match.PlayerName);
-                            if (participants == null && !reader.IsDBNull(2) &&
-                                reader.GetString(2) is { Length: > 0 and <= FileUtils.MaxArenaBytes } arena)
+                            var participants = row[1].GetString() == null ? null :
+                                HistoryEncounters.ImportedParticipants(row[1].GetString()!, match.PlayerName);
+                            if (participants == null && row[2].GetString() is { Length: > 0 and <= FileUtils.MaxArenaBytes } arena)
                                 participants = HistoryEncounters.ReplayParticipants(JObject.Parse(arena));
                             Add(match, participants);
                         }
@@ -79,7 +74,7 @@ namespace WaterQuality
                         { LogUtils.WriteError("Read encounter roster", ex); }
                     }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 { LogUtils.WriteError("Read encounter history", ex); }
             }
             token.ThrowIfCancellationRequested();
@@ -101,6 +96,7 @@ namespace WaterQuality
             public string DisplayName => tracked ? $"★ {name}" : name;
             public int? Count => summary?.Count ?? (rangeCount.HasValue ? 0 : null);
             public int? RangeCount => rangeCount;
+            public int Peak { get; set; } = 1;
             public DateTime? LastSeen => summary?.LastSeen;
             public string LastSeenText => LastSeen?.ToString(HistoryResults.TimestampFormat, CultureInfo.InvariantCulture) ?? "—";
             public string Elapsed => relativeTime(LastSeen);
@@ -118,15 +114,15 @@ namespace WaterQuality
             var tab = new TabItem { Header = T("PlayerTracker"), Content = body,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
             var toolbar = Toolbar(body);
-            var kind = Choice(toolbar, "EncounterCategory", 180);
+            var kind = Choice(toolbar, "EncounterCategory", 146);
             kind.ItemsSource = new[] { T("EncounterPlayers"), T("EncounterClans"), T("EncounterCurrent") };
             kind.SelectedIndex = 0;
-            var period = Choice(toolbar, "EncounterPeriod", 164);
+            var period = Choice(toolbar, "EncounterPeriod", 144);
             period.ItemsSource = new[] { T("EncounterAllTime"), T("EncounterLast7"), T("EncounterLast30"), T("EncounterLast90") };
             period.SelectedIndex = 0;
             string searchLabel = T("EncounterSearch");
             toolbar.Children.Add(new Label { Content = searchLabel, VerticalAlignment = VerticalAlignment.Center });
-            var search = new TextBox { Width = 210, VerticalAlignment = VerticalAlignment.Center };
+            var search = new TextBox { Width = 180, VerticalAlignment = VerticalAlignment.Center };
             System.Windows.Automation.AutomationProperties.SetName(search, searchLabel);
             toolbar.Children.Add(search);
             var watch = new Button { IsEnabled = false, Margin = new Thickness(9, 0, 4, 0), Content = T("EncounterTrack") };
@@ -134,10 +130,14 @@ namespace WaterQuality
                 Margin = new Thickness(4, 0, 0, 0) };
             toolbar.Children.Add(watch);
             toolbar.Children.Add(watchedOnly);
+            var summary = SummaryStrip(body);
+            var people = new HistoryMetric(summary, T("EncounterPlayers"), "AnalysisAllyInk");
+            var repeated = new HistoryMetric(summary, T("TrackerRepeat"), "TrackerInk");
+            var most = new HistoryMetric(summary, T("TrackerMost"), "Muted");
             var description = new TextBlock { Text = T("EncounterExplanation"), TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(5, 0, 5, 10) };
+                FontSize = 11, Margin = new Thickness(0, 8, 0, 0) };
             description.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            DockPanel.SetDock(description, Dock.Top);
+            DockPanel.SetDock(description, Dock.Bottom);
             body.Children.Add(description);
 
             var recentDates = new ListBox { MaxHeight = 125 };
@@ -147,8 +147,7 @@ namespace WaterQuality
             body.Children.Add(detail);
             var content = new Grid();
             body.Children.Add(content);
-            var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, RowHeight = 35,
-                CanUserAddRows = false, CanUserDeleteRows = false, CanUserSortColumns = true, HeadersVisibility = DataGridHeadersVisibility.Column };
+            var grid = new DataGrid { Style = (Style)FindResource("HistoryStatsGrid") };
             var status = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(18), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
             status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
@@ -158,12 +157,15 @@ namespace WaterQuality
             {
                 var style = new Style(typeof(TextBlock));
                 style.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
-                style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(8, 0, 8, 0)));
+                style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(12, 0, 12, 0)));
+                bool numeric = property is nameof(EncounterRow.Count) or nameof(EncounterRow.AverageDamage);
+                if (numeric) style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right));
                 style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
                 if (tint != null)
                     style.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension(tint)));
                 if (property == nameof(EncounterRow.DisplayName))
                 {
+                    style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
                     var tracked = new DataTrigger { Binding = new Binding(nameof(EncounterRow.Tracked)), Value = true };
                     tracked.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("TrackerInk")));
                     tracked.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
@@ -171,20 +173,23 @@ namespace WaterQuality
                 }
                 style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(property)));
                 var column = new DataGridTextColumn { Header = T(resource),
-                    HeaderTemplate = (DataTemplate)FindResource("WrappedColumnCaption"),
                     Binding = new Binding(property) { TargetNullValue = "—", StringFormat = property == nameof(EncounterRow.AverageDamage) ? "{0:N0}" : null },
                     SortMemberPath = sort,
                     MinWidth = minimum, Width = new DataGridLength(width, DataGridLengthUnitType.Star), ElementStyle = style };
+                if (numeric) column.HeaderStyle = (Style)FindResource("HistoryNumericHeader");
                 grid.Columns.Add(column);
                 return column;
             }
             var nameColumn = Column("DataGridHeaderPlayer", nameof(EncounterRow.DisplayName), nameof(EncounterRow.Name), 135, 2);
-            var clanColumn = Column("EncounterClan", nameof(EncounterRow.Clan), nameof(EncounterRow.Clan), 65, .7);
+            var clanColumn = Column("EncounterClan", nameof(EncounterRow.Clan), nameof(EncounterRow.Clan), 75, .7, "Muted");
             var sideColumn = Column("EncounterSide", nameof(EncounterRow.Side), nameof(EncounterRow.Side), 64, .7);
+            var rangeColumn = new DataGridTemplateColumn { Header = T("EncounterRangeCount"), MinWidth = 142,
+                Width = new DataGridLength(1.55, DataGridLengthUnitType.Star), SortMemberPath = nameof(EncounterRow.RangeCount),
+                HeaderStyle = (Style)FindResource("HistoryNumericHeader"), CellTemplate = (DataTemplate)FindResource("EncounterCountCell") };
+            grid.Columns.Add(rangeColumn);
             var totalColumn = Column("EncounterCount", nameof(EncounterRow.Count), nameof(EncounterRow.Count), 108, .85);
-            var rangeColumn = Column("EncounterRangeCount", nameof(EncounterRow.RangeCount), nameof(EncounterRow.RangeCount), 115, 1, "TrackerInk");
             Column("EncounterElapsed", nameof(EncounterRow.Elapsed), nameof(EncounterRow.LastSeen), 150, 1.15);
-            var dateColumn = Column("EncounterLastSeen", nameof(EncounterRow.LastSeenText), nameof(EncounterRow.LastSeen), 162, 1.4);
+            var dateColumn = Column("EncounterLastSeen", nameof(EncounterRow.LastSeenText), nameof(EncounterRow.LastSeen), 165, 1.4, "Muted");
             var shipColumn = Column("ColShip", nameof(EncounterRow.Ship), nameof(EncounterRow.Ship), 105, 1.35);
             var damageColumn = Column("ColDmg", nameof(EncounterRow.AverageDamage), nameof(EncounterRow.AverageDamage), 81, 1);
 
@@ -233,6 +238,19 @@ namespace WaterQuality
                     (onlyTracked ? row.Tracked : kind.SelectedIndex == 2 || row.RangeCount > 0) &&
                     (row.Name.Contains(phrase, StringComparison.OrdinalIgnoreCase) ||
                         row.Clan?.Contains(phrase, StringComparison.OrdinalIgnoreCase) == true);
+                int count = 0, repeatCount = 0;
+                EncounterRow? top = null;
+                foreach (EncounterRow row in view)
+                {
+                    count++;
+                    if (row.RangeCount > 1) repeatCount++;
+                    if (row.RangeCount > (top?.RangeCount ?? 0)) top = row;
+                }
+                people.Show(count.ToString("N0"), period.SelectedItem as string ?? "",
+                    T(kind.SelectedIndex == 1 ? "TrackerClans" : "TrackerPlayers"));
+                repeated.Show(repeatCount.ToString("N0"), count > 0 ? ((double)repeatCount / count).ToString("0.#%") : "—");
+                most.Show(top?.RangeCount?.ToString("N0") ?? "—", top?.Name ?? "");
+                summary.Visibility = Visibility.Visible;
                 Status(view.IsEmpty ? kind.SelectedIndex == 2 && DataContext is not Battlefield ? "EncounterNoCurrent" :
                     phrase.Length == 0 && watchedOnly.IsChecked != true ? "EncounterEmpty" : "EncounterNoResults" : null);
             }
@@ -240,6 +258,8 @@ namespace WaterQuality
             {
                 bool clans = kind.SelectedIndex == 1;
                 bool current = kind.SelectedIndex == 2;
+                totalColumn.Visibility = period.SelectedIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
+                rangeColumn.Header = T(period.SelectedIndex == 0 ? "EncounterCount" : "EncounterRangeCount");
                 watchedOnly.Visibility = watch.Visibility = clans ? Visibility.Collapsed : Visibility.Visible;
                 description.Text = T(current ? "EncounterCurrentHelp" : "EncounterExplanation");
                 if (!current && (clans || watchedOnly.IsChecked != true) && result == null)
@@ -262,28 +282,42 @@ namespace WaterQuality
                     var lookup = shownAccount?.Name != null && own != null &&
                         string.Equals(shownAccount.Name, own.Name, StringComparison.OrdinalIgnoreCase) &&
                         (shownAccount.Region == Server.AUTO || shownAccount.Region == own.Server) ? result?.Players : null;
-                    rows = battle?.Allies.Concat(battle.Enemies).Where(row => row.Relation != "0" && WoWsNumbers.IsPlayer(row.Name)).Select(player =>
+                    var players = battle?.Allies.Concat(battle.Enemies).Where(row => row.Relation != "0" && WoWsNumbers.IsPlayer(row.Name)).ToArray() ?? [];
+                    var identities = players.Select(player => new NativeStatistics.TrackingIdentity(player.Name, (int)player.Server,
+                        WoWsNumbers.AccountId(player.ID))).ToArray();
+                    var activity = lookup == null ? null : NativeStatistics.ProjectEncounterTracking(lookup, identities, cutoff);
+                    rows = players.Select((player, index) =>
                     {
-                        string? id = WoWsNumbers.AccountId(player.ID);
-                        var match = lookup?.Where(row => row.Server == Server.AUTO || row.Server == player.Server)
-                            .Where(row => id != null && row.Id != null ? id == row.Id :
-                                string.Equals(row.Name, player.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-                        var summary = match is [var unique] ? unique : null;
+                        string? id = identities[index].Id;
+                        int? match = activity?.Matched[index];
+                        var summary = match is int matchIndex ? lookup![matchIndex] : null;
+                        if (activity == null && lookup != null)
+                        {
+                            var candidates = lookup.Where(row => row.Server == Server.AUTO || row.Server == player.Server)
+                                .Where(row => id != null && row.Id != null ? id == row.Id :
+                                    string.Equals(row.Name, player.Name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                            summary = candidates is [var unique] ? unique : null;
+                        }
                         return new EncounterRow(player.Name, string.IsNullOrWhiteSpace(player.ClanTag) ? null : player.ClanTag.Trim('[', ']'),
                             player.Server, id, summary,
-                            summary?.CountSince(cutoff) ?? (lookup == null ? null : 0), IsTracked(player.Server, player.Name, id), RelativeTime,
+                            match is int found ? activity!.Counts[found] : summary?.CountSince(cutoff) ?? (lookup == null ? null : 0),
+                            IsTracked(player.Server, player.Name, id), RelativeTime,
                             T(player.Relation == "2" ? "LabelEnemies" : "LabelAllies"), player);
-                    }).ToArray() ?? [];
+                    }).ToArray();
                 }
                 else
                 {
-                    rows = ((clans ? result?.Clans : result?.Players) ?? []).Select(row => new EncounterRow(row.Name, row.ClanTag,
-                        row.Server, row.Id, row, row.CountSince(cutoff), !clans && IsTracked(row.Server, row.Name, row.Id), RelativeTime)).ToArray();
+                    var summaries = (clans ? result?.Clans : result?.Players) ?? [];
+                    var activity = NativeStatistics.ProjectEncounterTracking(summaries, [], cutoff);
+                    rows = summaries.Select((row, index) => new EncounterRow(row.Name, row.ClanTag, row.Server, row.Id, row,
+                        activity?.Counts[index] ?? row.CountSince(cutoff), !clans && IsTracked(row.Server, row.Name, row.Id), RelativeTime)).ToArray();
                     if (!clans && watchedOnly.IsChecked == true)
                         rows = rows.Concat(trackedPlayers.Where(item => !rows.Any(row => SamePlayer(item, row.Server, row.Name, row.Id)))
                             .Select(item => new EncounterRow(item.Name, null, item.Server, item.Id, null,
                                 result == null ? null : 0, true, RelativeTime))).ToArray();
                 }
+                int peak = Math.Max(1, rows.Max(item => item.RangeCount) ?? 0);
+                foreach (var item in rows) item.Peak = peak;
                 grid.ItemsSource = rows
                     .OrderByDescending(row => row.Tracked).ThenByDescending(row => row.RangeCount).ThenByDescending(row => row.LastSeen).ToArray();
                 foreach (var column in grid.Columns) column.SortDirection = null;
@@ -311,6 +345,7 @@ namespace WaterQuality
                 bool keepRows = background && shownAccount == account && result != null;
                 if (!keepRows)
                 {
+                    summary.Visibility = Visibility.Collapsed;
                     result = null;
                     grid.ItemsSource = null;
                     if (kind.SelectedIndex == 2) Render();
@@ -328,7 +363,7 @@ namespace WaterQuality
                         result = cache[account] = computed;
                     }
                     catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
-                    catch (Exception ex) when (ex is IOException or SqliteException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
                     {
                         LogUtils.WriteError("Build encounter history", ex);
                         if (!keepRows) Status("EncounterFailed");

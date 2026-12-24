@@ -4,29 +4,19 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using WaterQuality.Models;
-using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 
 namespace WaterQuality.Utils
 {
     internal static class HistoryStore
     {
+#if WATER_QUALITY_LOCAL_TRIAL
+        public static readonly string LocalDb = Path.Combine(AppContext.BaseDirectory, "測試資料", "matches.db");
+        public static readonly string PotatoDb = Path.Combine(AppContext.BaseDirectory, "測試資料", "match_history.db");
+#else
         public static readonly string LocalDb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "水質檢測器", "matches.db");
         public static readonly string PotatoDb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PotatoAlert", "Matches", "match_history.db");
-        private static readonly object WriteLock = new();
-
-        static HistoryStore() => SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
-
-        public static SqliteConnection Open(string path, bool readOnly)
-        {
-            var db = new SqliteConnection(new SqliteConnectionStringBuilder
-            {
-                DataSource = path, Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
-                Pooling = false, DefaultTimeout = 5
-            }.ToString());
-            db.Open();
-            return db;
-        }
+#endif
 
         internal sealed record BattleRecord(string Stamp, string Owner, string Map, string Ship, string[][][] Rows, string MatchGroup = "");
         internal readonly record struct ReportKey(string Stamp, string Owner, string Region);
@@ -57,20 +47,14 @@ namespace WaterQuality.Utils
 
             try
             {
-                using var db = Open(path, true);
-                using var query = db.CreateCommand();
-                query.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='battle_reports'";
-                if (query.ExecuteScalar() == null) return reports;
-                query.CommandText = "SELECT stamp,owner,region,revision,report FROM battle_reports";
-                using var reader = query.ExecuteReader();
-                while (reader.Read())
+                foreach (var row in LocalStorage.Read(path, LocalStorage.Query.CachedReports))
                 {
-                    var key = new ReportKey(reader.GetString(0), reader.GetString(1), reader.GetString(2));
-                    stored.Add((key, reader.GetString(3), reader.GetString(4)));
+                    var key = new ReportKey(row[0].GetString()!, row[1].GetString()!, row[2].GetString()!);
+                    stored.Add((key, row[3].GetString()!, row[4].GetString()!));
                     if (stored.Count == NativeStatistics.CachedReportBatchSize) FlushReports();
                 }
             }
-            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { LogUtils.WriteError("Read battle reports", ex); }
             FlushReports();
             return reports;
@@ -79,39 +63,10 @@ namespace WaterQuality.Utils
         internal static void SaveReports(string path, IReadOnlyCollection<CachedReport> reports)
         {
             if (reports.Count == 0) return;
-            lock (WriteLock)
+            LocalStorage.WriteBatch(path, LocalStorage.Mutation.Reports, reports.Select(row => new object?[]
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                using var db = Open(path, false);
-                using var cmd = db.CreateCommand();
-                cmd.CommandText = """
-                    CREATE TABLE IF NOT EXISTS battle_reports (
-                        stamp TEXT NOT NULL, owner TEXT NOT NULL, region TEXT NOT NULL,
-                        revision TEXT NOT NULL, report TEXT NOT NULL, PRIMARY KEY(stamp,owner,region));
-                    """;
-                cmd.ExecuteNonQuery();
-                using var transaction = db.BeginTransaction();
-                cmd.Transaction = transaction;
-                cmd.CommandText = """
-                    INSERT INTO battle_reports VALUES($stamp,$owner,$region,$revision,$report)
-                    ON CONFLICT(stamp,owner,region) DO UPDATE SET revision=excluded.revision, report=excluded.report
-                    """;
-                var stamp = cmd.Parameters.Add("$stamp", SqliteType.Text);
-                var owner = cmd.Parameters.Add("$owner", SqliteType.Text);
-                var region = cmd.Parameters.Add("$region", SqliteType.Text);
-                var revision = cmd.Parameters.Add("$revision", SqliteType.Text);
-                var data = cmd.Parameters.Add("$report", SqliteType.Text);
-                foreach (var row in reports)
-                {
-                    stamp.Value = row.Key.Stamp;
-                    owner.Value = row.Key.Owner;
-                    region.Value = row.Key.Region;
-                    revision.Value = row.Revision;
-                    data.Value = JsonConvert.SerializeObject(row.Report);
-                    cmd.ExecuteWrite();
-                }
-                transaction.Commit();
-            }
+                row.Key.Stamp, row.Key.Owner, row.Key.Region, row.Revision, JsonConvert.SerializeObject(row.Report)
+            }).ToArray());
         }
 
         internal readonly record struct EmptyReplay(string Path, string Revision, string Player, string Ship);
@@ -122,16 +77,10 @@ namespace WaterQuality.Utils
             if (!File.Exists(path)) return null;
             try
             {
-                using var db = Open(path, true);
-                using var cmd = db.CreateCommand();
-                cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type='table' AND name='replay_scan_cache'";
-                if (cmd.ExecuteScalar() == null) return null;
-                cmd.CommandText = "SELECT data FROM replay_scan_cache WHERE name=$name AND build=$build";
-                cmd.Parameters.AddWithValue("$name", key);
-                cmd.Parameters.AddWithValue("$build", typeof(ReplayPostBattle).Module.ModuleVersionId.ToString());
-                return cmd.ExecuteScalar() is string data ? project?.Invoke(data) ?? JsonConvert.DeserializeObject<T>(data) : null;
+                var row = LocalStorage.Read(path, LocalStorage.Query.ScanCache, key, ScanBuild).FirstOrDefault();
+                return row?[0].GetString() is string data ? project?.Invoke(data) ?? JsonConvert.DeserializeObject<T>(data) : null;
             }
-            catch (Exception ex) when (ex is SqliteException or JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
                 LogUtils.WriteError("Read replay scan cache", ex);
                 return null;
@@ -142,20 +91,9 @@ namespace WaterQuality.Utils
         {
             try
             {
-                using var db = Open(path, false);
-                using var cmd = db.CreateCommand();
-                cmd.CommandText = """
-                    CREATE TABLE IF NOT EXISTS replay_scan_cache (
-                        name TEXT PRIMARY KEY, build TEXT NOT NULL, data TEXT NOT NULL);
-                    """;
-                cmd.ExecuteNonQuery();
-                cmd.CommandText = "INSERT OR REPLACE INTO replay_scan_cache(name,build,data) VALUES($name,$build,$data)";
-                cmd.Parameters.AddWithValue("$name", key);
-                cmd.Parameters.AddWithValue("$build", typeof(ReplayPostBattle).Module.ModuleVersionId.ToString());
-                cmd.Parameters.AddWithValue("$data", JsonConvert.SerializeObject(rows));
-                cmd.ExecuteWrite();
+                LocalStorage.Write(path, LocalStorage.Mutation.ScanCache, key, ScanBuild, JsonConvert.SerializeObject(rows));
             }
-            catch (Exception ex) when (ex is SqliteException or JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             { LogUtils.WriteError("Save replay scan cache", ex); }
         }
 
@@ -165,24 +103,13 @@ namespace WaterQuality.Utils
         internal static void SaveEmptyReplays(string path, HashSet<EmptyReplay> rows) =>
             SaveScanCache(path, "empty", rows);
 
-        public static void Save(BattleRecord record)
-        {
-            lock (WriteLock)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(LocalDb)!);
-                using var db = Open(LocalDb, false);
-                using var cmd = db.CreateCommand();
-                cmd.CommandText = "CREATE TABLE IF NOT EXISTS battles (stamp TEXT, owner TEXT, map TEXT, ship TEXT, data TEXT, UNIQUE(stamp,owner,map));";
-                cmd.ExecuteNonQuery();
-                cmd.CommandText = "INSERT INTO battles VALUES($t,$p,$m,$s,$d) ON CONFLICT(stamp,owner,map) DO UPDATE SET data=excluded.data,ship=excluded.ship";
-                cmd.Parameters.AddWithValue("$t", record.Stamp);
-                cmd.Parameters.AddWithValue("$p", record.Owner);
-                cmd.Parameters.AddWithValue("$m", record.Map);
-                cmd.Parameters.AddWithValue("$s", record.Ship);
-                cmd.Parameters.AddWithValue("$d", Encode(record.Rows, record.MatchGroup));
-                cmd.ExecuteWrite();
-            }
-        }
+        private static string ScanBuild => typeof(ReplayPostBattle).Module.ModuleVersionId.ToString();
+
+        public static void Save(BattleRecord record) => Save(LocalDb, record);
+
+        internal static void Save(string path, BattleRecord record) =>
+            LocalStorage.Write(path, LocalStorage.Mutation.Battle, record.Stamp, record.Owner, record.Map, record.Ship,
+                Encode(record.Rows, record.MatchGroup));
 
         internal static bool CsvPrefixRequired(string value) =>
             value.Length > 0 && (char.IsControl(value[0]) || value.TrimStart().FirstOrDefault() is '=' or '+' or '-' or '@');

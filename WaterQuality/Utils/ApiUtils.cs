@@ -11,11 +11,90 @@ namespace WaterQuality.Utils
 {
     static internal class ApiUtils
     {
+        internal static string? ConfiguredApplicationId => Environment.GetEnvironmentVariable("WATER_QUALITY_WG_APP_ID")
+            ?? Environment.GetEnvironmentVariable("WATER_QUALITY_WG_APP_ID", EnvironmentVariableTarget.User);
+
+        internal static async Task<ReplayStatsClient.ShipMode[]> QueryWgFleet(Server server, string id, CancellationToken token)
+        {
+            var app = Uri.EscapeDataString(ConfiguredApplicationId ?? "");
+            var url = $"https://api.{ServerExt.GetFullUrlStringByServer(server)}/wows/ships/stats/?application_id={app}&account_id={id}" +
+                "&fields=ship_id,pvp.battles,pvp.wins,pvp.damage_dealt,pvp.frags,pvp.planes_killed";
+            var response = await NetworkUtils.GetOfficialJson(url, token).ConfigureAwait(false);
+            if ((string?)response["status"] != "ok" || response["data"]?[id] is not JArray rows) return [];
+            var fleet = new List<ReplayStatsClient.ShipMode>();
+            foreach (var row in rows.OfType<JObject>())
+            {
+                if (WoWsNumbers.UInt32Id((string?)row["ship_id"]) is not string ship || row["pvp"] is not JObject stats ||
+                    (long?)stats["battles"] is not long battles || battles <= 0 || (long?)stats["wins"] is not long wins ||
+                    wins < 0 || wins > battles) continue;
+                fleet.Add(new(ship, new("pvp", battles, wins, (long?)stats["damage_dealt"], (long?)stats["frags"], null,
+                    (long?)stats["planes_killed"])));
+            }
+            return fleet.ToArray();
+        }
+
+        internal static async Task<ReplayStatsClient.AccountTotals?> QueryWgCareer(Server server, string name,
+            CancellationToken token, bool includeIdentity, Func<string, CancellationToken, Task<JObject>> request)
+        {
+            string root = $"https://api.{ServerExt.GetFullUrlStringByServer(server)}/wows/";
+            string app = Uri.EscapeDataString(ConfiguredApplicationId ?? "");
+            const string divisions = "pvp_solo,pvp_div2,pvp_div3";
+            string[] modes = ["pvp", "pvp_solo", "pvp_div2", "pvp_div3"];
+            const string counters = "battles,wins,damage_dealt,frags,planes_killed";
+            string Fields(string prefix) => string.Join(",", modes.SelectMany(mode =>
+                counters.Split(',').Select(counter => prefix + mode + "." + counter)));
+            async Task<JToken?> Fetch(string route, string args)
+            {
+                var response = await request(root + route + "/?application_id=" + app + "&" + args, token).ConfigureAwait(false);
+                return (string?)response["status"] == "ok" ? response["data"] :
+                    throw new System.Net.Http.HttpRequestException("HttpRequestFailed");
+            }
+            static long? Count(JToken? value) => value is JValue { Type: JTokenType.Integer } number &&
+                (long?)number is >= 0 and var result ? result : null;
+            IEnumerable<ReplayStatsClient.AccountMode> Modes(JToken? statistics)
+            {
+                foreach (string mode in modes)
+                {
+                    if (statistics?[mode] is not JObject row || Count(row["battles"]) is not long battles ||
+                        Count(row["wins"]) is not long wins || wins > battles) continue;
+                    // The public xp counter is not verified base experience.
+                    yield return new(mode, battles, wins, Count(row["damage_dealt"]), Count(row["frags"]), null, Count(row["planes_killed"]));
+                }
+            }
+            var matches = await Fetch("account/list", "type=exact&search=" + Uri.EscapeDataString(name)).ConfigureAwait(false);
+            var identity = (matches as JArray)?.OfType<JObject>().FirstOrDefault(row =>
+                string.Equals((string?)row["nickname"], name, StringComparison.OrdinalIgnoreCase));
+            if (WoWsNumbers.AccountId((string?)identity?["account_id"]) is not string id) return null;
+            string query = "account_id=" + id;
+            var details = await Fetch("account/info", $"{query}&extra={Uri.EscapeDataString("statistics.pvp_solo,statistics.pvp_div2,statistics.pvp_div3")}" +
+                "&fields=" + Uri.EscapeDataString("hidden_profile," + Fields("statistics."))).ConfigureAwait(false);
+            if (details?[id] is not JObject account) throw new System.Net.Http.HttpRequestException("HttpRequestFailed");
+            if ((bool?)account["hidden_profile"] == true) return new(id, true, [], [], null, null, null);
+            var totals = Modes(account["statistics"]).ToArray();
+            if (totals.All(mode => mode.Mode != "pvp")) throw new System.Net.Http.HttpRequestException("HttpRequestFailed");
+            async Task<JToken?> Optional(string route, string args)
+            {
+                try { return await Fetch(route, args).ConfigureAwait(false); }
+                catch (Exception ex) when (!token.IsCancellationRequested && ex is
+                    System.Net.Http.HttpRequestException or OperationCanceledException or Newtonsoft.Json.JsonException)
+                { return null; }
+            }
+            var fleetTask = Optional("ships/stats", $"{query}&extra={Uri.EscapeDataString(divisions)}&fields=" +
+                Uri.EscapeDataString("ship_id," + Fields("")));
+            var clanTask = includeIdentity ? Optional("clans/accountinfo", $"{query}&extra=clan&fields=clan.tag") : Task.FromResult<JToken?>(null);
+            var fleet = await fleetTask.ConfigureAwait(false);
+            var ships = fleet?[id] is JArray rows ? rows.OfType<JObject>()
+                .SelectMany(row => WoWsNumbers.UInt32Id((string?)row["ship_id"]) is string ship ?
+                    Modes(row).Where(mode => mode.Battles > 0).Select(mode => new ReplayStatsClient.ShipMode(ship, mode)) : []).ToArray() : [];
+            var clan = await clanTask.ConfigureAwait(false);
+            return new(id, false, totals, ships, (string?)clan?[id]?["clan"]?["tag"], null, null);
+        }
+
         internal static async Task<List<Player>?> WgPublicApiGetPlayersStatistics(int playerCount, int relationFilter,
             JObject JObjectPlayers, Server server, bool useYuyukoProxy, CancellationToken token,
             Func<string, CancellationToken, Task<JObject>>? request = null)
         {
-            string? WG_PUBLIC_API_APPLICATION_ID = Environment.GetEnvironmentVariable("WATER_QUALITY_WG_APP_ID");
+            string? WG_PUBLIC_API_APPLICATION_ID = ConfiguredApplicationId;
             async Task<string> FetchOptional(string url)
             {
                 try { return (await (request ?? NetworkUtils.GetJson)(url, token)).ToString(); }
